@@ -1,0 +1,172 @@
+[
+ {
+  "cis": 60904643,
+  "elementPharmaceutique": "CODOLIPRANE 500 mg/30 mg, comprimé",
+  "formePharmaceutique": "comprimé",
+  "voiesAdministration": [
+   "orale"
+  ],
+  "statusAutorisation": "Autorisation active",
+  "typeProcedure": "Procédure nationale",
+  "etatComercialisation": "Commercialisée",
+  "dateAMM": "10/05/2013",
+  "titulaire": "OPELLA HEALTHCARE FRANCE",
+  "surveillanceRenforcee": "Non",
+  "composition": [
+   {
+    "cis": 60904643,
+    "elementPharmaceutique": "comprimé",
+    "codeSubstance": 2202,
+    "denominationSubstance": "PARACÉTAMOL",
+    "dosage": "500 mg",
+    "referenceDosage": "un comprimé",
+    "natureComposant": "SA"
+   },
+   {
+    "cis": 60904643,
+    "elementPharmaceutique": "comprimé",
+    "codeSubstance": 74765,
+    "denominationSubstance": "PHOSPHATE DE CODÉINE HÉMIHYDRATÉ",
+    "dosage": "30 mg",
+    "referenceDosage": "un comprimé",
+    "natureComposant": "SA"
+   }
+  ],
+  "generiques": null,
+  "presentation": [
+   {
+    "cis": 60904643,
+    "cip7": 2756239,
+    "libelle": "plaquette(s) thermoformée(s) PVC PVDC aluminium de 16 comprimé(s)",
+    "statusAdministratif": "Présentation active",
+    "etatComercialisation": "Déclaration de commercialisation",
+    "dateDeclaration": "14/01/2014",
+    "cip13": 3400927562396,
+    "agreement": "oui",
+    "tauxRemboursement": "65%",
+    "prix": 1.72,
+    "prixPublic": 2.74,
+    "honorairesDispensation": 1.02
+   },
+   {
+    "cis": 60904643,
+    "cip7": 5846291,
+    "libelle": "plaquette(s) thermoformée(s) PVC PVDC aluminium de 100 comprimé(s)",
+    "statusAdministratif": "Présentation active",
+    "etatComercialisation": "Déclaration de commercialisation",
+    "dateDeclaration": "14/01/2014",
+    "cip13": 3400958462917,
+    "agreement": "oui",
+    "tauxRemboursement": "",
+    "prix": 0,
+    "prixPublic": null,
+    "honorairesDispensation": null
+   }
+  ],
+  "conditions": [
+   "prescription limitée à 12 semaines",
+   "liste I",
+   "prescription en toutes lettres sur ordonnance sécurisée"
+  ]
+ },
+ {
+  "cis": 64793681,
+  "elementPharmaceutique": "DOLIPRANE 100 mg, poudre pour solution buvable en sachet-dose",
+  "formePharmaceutique": "poudre pour solution buvable",
+  "voiesAdministration": [
+   "orale"
+  ],
+  "statusAutorisation": "Autorisation abrogée",
+  "typeProcedure": "Procédure nationale",
+  "etatComercialisation": "Non commercialisée",
+  "dateAMM": "09/02/1999",
+  "titulaire": "OPELLA HEALTHCARE FRANCE",
+  "surveillanceRenforcee": "Non",
+  "composition": [
+   {
+    "cis": 64793681,
+    "elementPharmaceutique": "poudre",
+    "codeSubstance": 2202,
+    "denominationSubstance": "PARACÉTAMOL",
+    "dosage": "100 mg",
+    "referenceDosage": "un sachet-dose de 0,4 g",
+    "natureComposant": "SA"
+   }
+  ],
+  "generiques": null,
+  "presentation": [
+   {
+    "cis": 64793681,
+    "cip7": 3499833,
+    "libelle": "12 sachet(s)-dose(s) papier aluminium polyéthylène de 0,4 g",
+    "statusAdministratif": "Présentation active",
+    "etatComercialisation": "Déclaration d'arrêt de commercialisation",
+    "dateDeclaration": "31/10/2024",
+    "cip13": 3400934998331,
+    "agreement": "non",
+    "tauxRemboursement": "65%",
+    "prix": 1.43,
+    "prixPublic": 2.45,
+    "honorairesDispensation": 1.02
+   }
+  ],
+  "conditions": null
+ },
+ {
+  "cis": 60234100,
+  "elementPharmaceutique": "DOLIPRANE 1000 mg, comprimé",
+  "formePharmaceutique": "comprimé",
+  "voiesAdministration": [
+   "orale"
+  ],
+  "statusAutorisation": "Autorisation active",
+  "typeProcedure": "Procédure nationale",
+  "etatComercialisation": "Commercialisée",
+  "dateAMM": "09/07/2002",
+  "titulaire": "OPELLA HEALTHCARE FRANCE",
+  "surveillanceRenforcee": "Non",
+  "composition": [
+   {
+    "cis": 60234100,
+    "elementPharmaceutique": "comprimé",
+    "codeSubstance": 2202,
+    "denominationSubstance": "PARACÉTAMOL",
+    "dosage": "1000 mg",
+    "referenceDosage": "un comprimé",
+    "natureComposant": "SA"
+   }
+  ],
+  "generiques": null,
+  "presentation": [
+   {
+    "cis": 60234100,
+    "cip7": 3595583,
+    "libelle": "plaquette(s) thermoformée(s) PVC-aluminium de 8  comprimé(s)",
+    "statusAdministratif": "Présentation active",
+    "etatComercialisation": "Déclaration de commercialisation",
+    "dateDeclaration": "02/01/2003",
+    "cip13": 3400935955838,
+    "agreement": "oui",
+    "tauxRemboursement": "65%",
+    "prix": 1.16,
+    "prixPublic": 2.18,
+    "honorairesDispensation": 1.02
+   },
+   {
+    "cis": 60234100,
+    "cip7": 5636955,
+    "libelle": "plaquette(s) thermoformée(s) PVC-aluminium de 100  comprimé(s)",
+    "statusAdministratif": "Présentation active",
+    "etatComercialisation": "Déclaration de commercialisation",
+    "dateDeclaration": "17/03/2003",
+    "cip13": 3400956369553,
+    "agreement": "oui",
+    "tauxRemboursement": "",
+    "prix": 0,
+    "prixPublic": null,
+    "honorairesDispensation": null
+   }
+  ],
+  "conditions": null
+ }
+]

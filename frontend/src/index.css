@@ -1,0 +1,235 @@
+@import '@fontsource-variable/dm-sans/index.css';
+@import '@fontsource-variable/manrope/index.css';
+@import 'tailwindcss';
+
+@theme inline {
+  --font-sans: 'DM Sans Variable', system-ui, sans-serif;
+  --font-display: 'Manrope Variable', system-ui, sans-serif;
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-canvas: var(--canvas);
+  --color-violet: var(--accent);
+  --color-lavender: var(--accent-tint);
+  --color-danger: var(--danger);
+}
+
+@layer theme {
+  :root {
+    color-scheme: light;
+    --ink: #172440;
+    --muted: #43536d;
+    --line: #bdcce5;
+    --canvas: #eaf2ff;
+    --accent: #294995;
+    --accent-tint: #dce8ff;
+    --action: #294ba7;
+    --action-end: #453fa1;
+    --action-hover: #243e8f;
+    --glass-solid: #f5f8ff;
+    --glass-fill: rgb(248 251 255 / 0.64);
+    --glass-chrome: rgb(245 249 255 / 0.78);
+    --glass-border: rgb(255 255 255 / 0.92);
+    --glass-shine: rgb(255 255 255 / 0.94);
+    --glass-edge: rgb(63 91 155 / 0.14);
+    --glass-shadow: rgb(44 70 134 / 0.14);
+    --glass-inset: #f0f5ff;
+    --glass-layer: rgb(250 252 255 / 0.6);
+    --glass-lens: rgb(255 255 255 / 0.4);
+    --glass-blur: 17px;
+    --glass-radius: 30px;
+    --ribbon-a: #a5bbff;
+    --ribbon-b: #bcf2f8;
+    --ribbon-c: #d4c5ff;
+    --chart-heart: #8145ac;
+    --danger: #b3261e;
+    --chart-sleep: #3b55af;
+    --chart-steps: #1d745e;
+    --chip-heart: #f0e3fc;
+    --chip-sleep: #e0e7ff;
+    --chip-steps: #d9f3ec;
+    --chip-heart-ink: #643189;
+    --chip-sleep-ink: #34438d;
+    --chip-steps-ink: #205d50;
+    --spring: cubic-bezier(0.2, 0.85, 0.3, 1.25);
+  }
+
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+    --ink: #f2f6ff;
+    --muted: #c5d1eb;
+    --line: #576a92;
+    --canvas: #111b31;
+    --accent: #c4d5ff;
+    --accent-tint: #304475;
+    --action: #354fa9;
+    --action-end: #5047a3;
+    --action-hover: #405ab4;
+    --glass-solid: #212d48;
+    --glass-fill: rgb(26 38 65 / 0.79);
+    --glass-chrome: rgb(27 40 67 / 0.88);
+    --glass-border: rgb(201 219 255 / 0.23);
+    --glass-shine: rgb(208 226 255 / 0.24);
+    --glass-edge: rgb(184 203 249 / 0.13);
+    --glass-shadow: rgb(0 4 19 / 0.42);
+    --glass-inset: #273656;
+    --glass-layer: rgb(57 75 113 / 0.36);
+    --glass-lens: rgb(154 181 247 / 0.16);
+    --ribbon-a: #2c478b;
+    --ribbon-b: #144d66;
+    --ribbon-c: #433a75;
+    --chart-heart: #e2b6ff;
+    --danger: #ffb4ab;
+    --chart-sleep: #b7c8ff;
+    --chart-steps: #86e2c6;
+    --chip-heart: #49335d;
+    --chip-sleep: #2b3f70;
+    --chip-steps: #214d46;
+    --chip-heart-ink: #f0cdfd;
+    --chip-sleep-ink: #d6e0ff;
+    --chip-steps-ink: #aeefdc;
+  }
+}
+
+@utility glass-surface {
+  border: 1px solid var(--glass-border);
+  background-color: var(--glass-solid);
+  box-shadow:
+    inset 0 1px 0 var(--glass-shine),
+    inset 0 -1px 0 var(--glass-edge),
+    0 1px 2px var(--glass-edge),
+    0 14px 38px -21px var(--glass-shadow);
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    background-color: var(--surface-fill, var(--glass-fill));
+    background-image: linear-gradient(135deg, var(--glass-lens), transparent 44%);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(145%);
+    backdrop-filter: blur(var(--glass-blur)) saturate(145%);
+  }
+  @media (max-width: 767px), (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    background-color: var(--glass-solid);
+    background-image: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  @media (forced-colors: active), (prefers-contrast: more) {
+    border-color: var(--muted);
+    box-shadow: none;
+  }
+}
+
+@utility glass-chrome {
+  --surface-fill: var(--glass-chrome);
+  --glass-blur: 20px;
+}
+
+@utility glass-layer {
+  border: 1px solid var(--line);
+  background: var(--glass-inset);
+  box-shadow: inset 0 1px 0 var(--glass-shine);
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    background: var(--glass-layer);
+  }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    background: var(--glass-inset);
+  }
+  @media (forced-colors: active), (prefers-contrast: more) {
+    border-color: var(--muted);
+  }
+}
+
+@utility glass-button {
+  transition:
+    transform 260ms var(--spring),
+    background-color 160ms ease,
+    box-shadow 160ms ease;
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    &:hover:not(:disabled) {
+      transform: translateY(-1px);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    &:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+@utility glass-enter {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: glass-arrive 350ms var(--spring) backwards;
+  }
+}
+
+/* Body map: always dark, like the renders it shows. */
+@utility body-stage {
+  --zone-grid: rgb(143 178 255 / 0.16);
+  --zone-idle: rgb(226 236 255 / 0.2);
+  --zone-ring: rgb(145 179 255 / 0.82);
+  --zone-point: #3a66d6;
+  background: radial-gradient(ellipse at 50% 52%, #0c1a2c, #03070e 75%);
+  box-shadow: inset 0 1px 2px var(--glass-edge);
+}
+
+@keyframes glass-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(7px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@layer base {
+  body {
+    @apply min-h-screen bg-canvas text-ink antialiased;
+    background-image:
+      radial-gradient(ellipse at 15% 10%, var(--ribbon-b), transparent 48%),
+      radial-gradient(ellipse at 96% 20%, var(--ribbon-c), transparent 47%),
+      radial-gradient(ellipse at 48% 100%, var(--ribbon-a), transparent 61%);
+    background-attachment: fixed;
+  }
+  @media (max-width: 767px) {
+    body {
+      background-attachment: scroll;
+    }
+  }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    body {
+      background-image: none;
+    }
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+  option {
+    background-color: var(--glass-solid);
+    color: var(--ink);
+  }
+}
+
+/* The browser puts its arrow against the edge, whatever the padding: ours has room. Drawn
+ * with gradients because the Content-Security-Policy allows no inline image. Outside the
+ * layers, to win over the background of the glass utilities. */
+@media not (forced-colors: active) {
+  select {
+    appearance: none;
+    padding-inline-end: 2.5rem;
+    background-image:
+      linear-gradient(45deg, transparent 42%, currentcolor 42% 58%, transparent 58%),
+      linear-gradient(135deg, transparent 42%, currentcolor 42% 58%, transparent 58%);
+    background-position:
+      right 21px center,
+      right 16px center;
+    background-repeat: no-repeat;
+    background-size: 6px 6px;
+  }
+}

@@ -1,0 +1,21 @@
+# Local Postgres, to run the app (and the adapter tests) against a real database.
+#   docker compose up -d
+#   DATABASE_URL=postgresql://corpus:corpus@localhost:5433/corpus
+# Port 5433, reachable from this machine only. Synthetic data only.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: corpus
+      POSTGRES_PASSWORD: corpus
+      POSTGRES_DB: corpus
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - corpus-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U corpus"]
+      interval: 2s
+      retries: 15
+volumes:
+  corpus-pg:

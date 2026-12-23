@@ -1,0 +1,46 @@
+# Data inventory
+
+Every personal data field, why it is kept, and how it goes away. Update this page with any new field.
+
+| Data | Purpose | Where | Protection | Retention |
+| --- | --- | --- | --- | --- |
+| Name, email | Show who is signed in, check the allowlist | `identity.accounts` | Encrypted with the master key | Until account erasure; refreshed at each sign-in |
+| Address of the Google picture | Show who is signed in | `identity.accounts` | Encrypted with the master key; the image itself is not stored | Until account erasure; refreshed at each sign-in |
+| Birth date (optional) | Show it in the settings | `identity.accounts` | Encrypted with the master key | Until the user clears it, or account erasure |
+| Display language | Show the app in the chosen language | `identity.accounts`, and the browser | Encrypted with the master key; readable in the browser | Until account erasure; in the browser, until its storage is cleared |
+| Measurement system | Show and type measurements in metric or imperial units | `identity.accounts` | Encrypted with the master key | Until account erasure |
+| Google subject | Find the account again | `identity.accounts` | Keyed hash only | Until account erasure |
+| Link to the twin | Reach one's own health data | `identity.accounts` | Encrypted with the master key | Until account erasure |
+| Sessions | Keep the user signed in | `identity.sessions` | Keyed hash of the token | 12 hours at most, purged at the next sign-in |
+| Consents | Prove what was accepted, when, for which text | `identity.consents` | Holds no health data | Until account erasure |
+| Dates and author of each health entry (creation, last change) | Keep track of the data | `health.records` | Encrypted with the entry; the author is the twin id or `agent` | With the entry |
+| Export links | One download | `identity.export_tickets` | Keyed hash | Single use, 5 minutes |
+| Conditions, symptoms, notes, measurements, medications, food supplements, activities, appointments, analyses, and the links between them | The service itself | `health.records` | AES-256-GCM with a key per twin | Until deleted by the user, or account erasure |
+| Documents: anonymised images and PDF, and the text read in them | Keep reports and imaging with the appointment or condition they are about | Private Vercel Blob store, under a random name; name, description, type, sizes, links and text in `health.records` | Anonymised in the browser, the original is never received. AES-256-GCM with a key per twin | Until deleted by the user, or account erasure. An upload never finished: deleted at the first upload made more than a day later |
+| Garmin daily summaries: steps, distance, floors, calories, heart rate, intensity minutes, stress, Body Battery, respiration, blood oxygen | Show them in the charts and the timeline | `health.records` | AES-256-GCM with a key per twin | Until account erasure |
+| Garmin API key, date of the last sync | Import the daily summaries | `health.trackers` | AES-256-GCM with a key per twin; only the last 3 characters of the key are shown | Until the user disconnects Garmin, or account erasure. Not in the export |
+| Imported appointments: title, date, location, category, Google event id, whether it is hidden | Show health appointments and trips in the timeline | `health.records` | AES-256-GCM with a key per twin; the user's own name and email addresses are removed from the title and the location | Until the event is deleted in Google Calendar, or account erasure |
+| Google Calendar refresh token, date of the last import, keyed hashes of irrelevant titles | Import the appointments, and send each title to the AI only once | `health.calendars` | AES-256-GCM with a key per twin | Until the user disconnects the calendar, or account erasure. Not in the export |
+| Address of the calendar | Link to its events | `identity.accounts` | Encrypted with the master key | Until the user disconnects the calendar, or account erasure |
+| IP address, account id | Limit abuse | `ops.rate_limits` | Keyed hash | About 2 days |
+| Security events | Detect abuse | Server logs | Keyed hash of the account, no health data | Set by the hosting plan |
+
+Export: all `health.records` of the user, in JSON and CSV, and the files of the documents. Erasure: the files of the documents, the twin key and records, then the account and everything attached to it. Database backups follow the retention of the hosting plan.
+
+## Recipients
+
+| Recipient | Receives | When |
+| --- | --- | --- |
+| Vercel (documents included), Neon | Encrypted data; the function decrypts in memory | Always |
+| Google | Sign-in request; picture request, from the server | At sign-in; when the picture is shown |
+| Google Maps | The location of one appointment, from the browser | When the user clicks on its map button |
+| Google Calendar | The access given by the user and the dates asked, from the server | When the calendar is connected, at each import, and when it is disconnected |
+| Médicaments API | Search text or medication code, from the server | Medication search |
+| Garmin | The user's own API key and the dates asked, from the server | When a key is saved, and at each sync |
+| Anthropic | Entries of the last 90 days, and conditions, medications and food supplements still going on then, without identity. No appointments (medical tests included), no documents, no Garmin data | Only when the user asks for an analysis and has agreed |
+| Anthropic | Anonymised images and PDF of documents, without their name, description, links or any identifier. What the user left visible goes with them | Once per document, to read its text, if the user agreed to the AI |
+| Anthropic | Titles of the calendar events of the last year and the next six months, each one once, without the user's name nor email addresses | At an import, if the user connected a calendar and agreed to the AI |
+
+## Before opening to other people
+
+These are organisational steps that code cannot do: a data protection impact assessment, processing agreements with each recipient above, a privacy policy, a breach notification procedure, a check of health data hosting rules (HDS in France), and a review of the consent texts by a qualified person.

@@ -1,0 +1,43 @@
+import type { components } from './schema';
+
+type Schemas = components['schemas'];
+
+export type AuthConfig = Schemas['AuthConfigResponse'];
+export type Session = Schemas['SessionResponse'];
+export type Language = Schemas['Language'];
+export type BodyModel = Schemas['BodyModel'];
+export type UnitSystem = Schemas['UnitSystem'];
+export type ConsentPurpose = Schemas['ConsentPurpose'];
+export type EntryPage = Schemas['EntryPageResponse'];
+export type Entry = EntryPage['items'][number];
+export type EntryKind = Entry['kind'];
+export type EntrySearch = Schemas['EntrySearchRequest'];
+/** An entry that stands somewhere on the body. */
+export type PlacedEntry = Extract<Entry, { kind: 'symptom' | 'condition' | 'note' }> & {
+  zone: Zone;
+};
+export type Analysis = Schemas['AnalysisResponse'];
+export type EntryRequest =
+  | Schemas['ConditionRequest']
+  | Schemas['SymptomRequest']
+  | Schemas['NoteRequest']
+  | Schemas['MeasurementRequest']
+  | Schemas['MedicationRequest']
+  | Schemas['FoodSupplementRequest']
+  | Schemas['ActivityRequest']
+  | Schemas['AppointmentRequest'];
+export type AppointmentCategory = Schemas['AppointmentCategory'];
+export type DocumentEntry = Schemas['DocumentResponse'];
+export type DocumentRequest = Schemas['DocumentRequest'];
+export type DocumentUpdate = Schemas['DocumentUpdateRequest'];
+export type MimeType = Schemas['DocumentType'];
+export type Sport = Schemas['Sport'];
+export type Zone = Schemas['BodyZone'];
+export type BodyPin = Schemas['BodyPinRequest'];
+export type Metric = Schemas['Metric'];
+export type MetricSeries = Schemas['MetricSeriesResponse'];
+export type Medication = Schemas['MedicationResponse'];
+export type MedicationSource = Schemas['MedicationSourceResponse'];
+export type TrackerStatus = Schemas['TrackerStatusResponse'];
+export type CalendarStatus = Schemas['CalendarStatusResponse'];
+export type ErrorResponse = Schemas['ErrorResponse'];

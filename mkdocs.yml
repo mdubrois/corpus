@@ -1,0 +1,34 @@
+site_name: corpus
+site_description: Documentation for corpus, a private digital twin for health data.
+docs_dir: docs
+strict: true
+
+nav:
+  - Home: index.md
+  - Development: development.md
+  - Deployment: deployment.md
+  - Data inventory: data-inventory.md
+  - Product:
+      - Health agent: health-agent.md
+      - Documents: documents.md
+      - Medications: medications.md
+      - Trackers: trackers.md
+      - Google Calendar: calendar.md
+      - Internationalization: i18n.md
+  - Security:
+      - Checklist: security-checklist.md
+      - Guidelines: security-guidelines.md
+
+theme:
+  name: material
+
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - toc:
+      permalink: true
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format

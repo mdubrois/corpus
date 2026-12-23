@@ -1,0 +1,96 @@
+"""Table definitions for queries. The schema itself comes from ``migrations/``."""
+
+# third-party imports
+from sqlalchemy import (
+    Boolean,
+    Column,
+    DateTime,
+    Integer,
+    LargeBinary,
+    MetaData,
+    Table,
+    Text,
+    Uuid,
+)
+
+metadata = MetaData()
+_timestamp = DateTime(timezone=True)
+_uuid: Uuid[str] = Uuid(as_uuid=False)
+
+accounts = Table(
+    "accounts",
+    metadata,
+    Column("id", _uuid, primary_key=True),
+    Column("subject_hash", LargeBinary),
+    Column("key_version", Integer),
+    Column("sealed", LargeBinary),
+    schema="identity",
+)
+sessions = Table(
+    "sessions",
+    metadata,
+    Column("token_hash", LargeBinary, primary_key=True),
+    Column("account_id", _uuid),
+    Column("signed_in_at", _timestamp),
+    Column("last_seen_at", _timestamp),
+    Column("expires_at", _timestamp),
+    schema="identity",
+)
+consents = Table(
+    "consents",
+    metadata,
+    Column("id", Integer, primary_key=True),
+    Column("account_id", _uuid),
+    Column("purpose", Text),
+    Column("granted", Boolean),
+    Column("text_version", Text),
+    Column("recorded_at", _timestamp),
+    schema="identity",
+)
+export_tickets = Table(
+    "export_tickets",
+    metadata,
+    Column("ticket_hash", LargeBinary, primary_key=True),
+    Column("account_id", _uuid),
+    Column("expires_at", _timestamp),
+    schema="identity",
+)
+twins = Table(
+    "twins",
+    metadata,
+    Column("id", _uuid, primary_key=True),
+    Column("key_version", Integer),
+    Column("wrapped_key", LargeBinary),
+    schema="health",
+)
+records = Table(
+    "records",
+    metadata,
+    Column("id", _uuid, primary_key=True),
+    Column("twin_id", _uuid),
+    Column("blob", LargeBinary),
+    schema="health",
+)
+trackers = Table(
+    "trackers",
+    metadata,
+    Column("twin_id", _uuid, primary_key=True),
+    Column("blob", LargeBinary),
+    schema="health",
+)
+calendars = Table(
+    "calendars",
+    metadata,
+    Column("twin_id", _uuid, primary_key=True),
+    Column("blob", LargeBinary),
+    schema="health",
+)
+rate_limits = Table(
+    "rate_limits",
+    metadata,
+    Column("key", LargeBinary, primary_key=True),
+    Column("window_seconds", Integer, primary_key=True),
+    Column("window_start", _timestamp, primary_key=True),
+    Column("hits", Integer),
+    schema="ops",
+)

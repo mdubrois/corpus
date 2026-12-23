@@ -1,0 +1,281 @@
+"""Test doubles and a small HTTP client that behaves like the frontend."""
+
+# system imports
+from datetime import UTC, date, datetime, timedelta
+from typing import Any
+from urllib.parse import parse_qs, urlencode, urlsplit
+
+# third-party imports
+from fastapi.testclient import TestClient
+from httpx import Response
+
+# local imports
+from app.adapters.inbound.dependencies import Overrides
+from app.adapters.outbound.files.encrypted import FileStorage
+from app.application.ports.calendar import CalendarAttempt
+from app.application.ports.files import DocumentReader
+from app.application.ports.identity import SignInAttempt
+from app.config import Settings
+from app.domain.account import CONSENT_TEXT_VERSION, ExternalIdentity, Picture
+from app.domain.calendar import CalendarEvent, CalendarEvents
+from app.domain.errors import DomainError, InvalidCredential, InvalidState
+from app.domain.medication import Medication, MedicationSource
+from app.domain.records import (
+    AppointmentCategory,
+    DailyHeartRate,
+    DailySteps,
+    DailySummary,
+    DocumentText,
+    DocumentType,
+)
+from app.main import create_app
+
+ORIGIN = "http://localhost:5173"
+T0 = datetime(2026, 1, 15, 12, 0, tzinfo=UTC)
+
+
+class FakeClock:
+    def __init__(self, start: datetime = T0) -> None:
+        self.current = start
+
+    def now(self) -> datetime:
+        return self.current
+
+    def tick(self, **delta: float) -> None:
+        self.current += timedelta(**delta)
+
+
+class FakeGoogle:
+    """Accepts codes of the form ``name@example.com``."""
+
+    def authorization_url(self, attempt: SignInAttempt) -> str:
+        query = {"state": attempt.state, "nonce": attempt.nonce}
+        return "https://accounts.google.com/fake?" + urlencode(query)
+
+    async def exchange(self, code: str, attempt: SignInAttempt) -> ExternalIdentity:
+        if "@" not in code:
+            raise InvalidCredential("sign_in_failed")
+        name = code.split("@")[0]
+        return ExternalIdentity(f"google:{code}", name, code, f"https://pics/{name}")
+
+    async def picture(self, url: str) -> Picture | None:
+        return Picture(url.encode(), "image/png")
+
+
+class FakeMedications:
+    source = MedicationSource(
+        id="fr-bdpm",
+        country="FR",
+        name="Test source",
+        licence="Etalab 2.0",
+        url="https://example.com",
+        language="fr",
+        capabilities=frozenset({"search"}),
+    )
+    item = Medication(
+        id="fr-bdpm:60234100",
+        name="DOLIPRANE 1000 mg, comprimé",
+        form="comprimé",
+        routes=["orale"],
+        ingredients=["PARACÉTAMOL"],
+        strengths=["1000 mg"],
+        presentations=[],
+        marketed=True,
+        source="fr-bdpm",
+        country="FR",
+        language="fr",
+    )
+
+    async def search(self, query: str) -> list[Medication]:
+        return [self.item] if query.casefold() in self.item.name.casefold() else []
+
+    async def get(self, medication_id: str) -> Medication | None:
+        return self.item if medication_id == self.item.id else None
+
+    async def get_by_code(self, code_type: str, code: str) -> Medication | None:
+        return None
+
+
+class FakeTracker:
+    """A watch with data every day. Set ``error`` to make the source fail."""
+
+    id = "garmin"
+
+    def __init__(self) -> None:
+        self.error: DomainError | None = None
+        self.asked: list[tuple[str, date, date]] = []
+        self.steps = 8000
+
+    async def check_key(self, api_key: str) -> None:
+        if self.error:
+            raise self.error
+
+    async def daily_summaries(
+        self, api_key: str, start: date, end: date
+    ) -> list[DailySummary]:
+        if self.error:
+            raise self.error
+        self.asked.append((api_key, start, end))
+        return [
+            DailySummary(
+                date=start + timedelta(days=index),
+                source=self.id,
+                steps=DailySteps(count=self.steps),
+                heart_rate=DailyHeartRate(resting_bpm=55),
+            )
+            for index in range((end - start).days)  # nothing yet for the last day
+        ]
+
+
+class FakeCalendar:
+    """A calendar with the events of ``items``. Set ``error`` to make it fail."""
+
+    id = "google_calendar"
+    address = "marie.private@example.com"
+
+    def __init__(self) -> None:
+        self.error: DomainError | None = None
+        self.items: list[CalendarEvent] = []
+        self.asked: list[tuple[str, datetime, datetime]] = []
+        self.revoked: list[str] = []
+
+    def authorization_url(self, attempt: CalendarAttempt) -> str:
+        return "https://accounts.google.com/fake?" + urlencode({"state": attempt.state})
+
+    async def exchange(self, code: str, attempt: CalendarAttempt) -> str:
+        if code == "forged":
+            raise InvalidState("calendar_connection_failed")
+        return f"refresh-{code}"
+
+    async def events(
+        self, refresh_token: str, start: datetime, end: datetime
+    ) -> CalendarEvents:
+        self.asked.append((refresh_token, start, end))
+        if self.error:
+            raise self.error
+        return CalendarEvents(list(self.items), self.address)
+
+    async def revoke(self, refresh_token: str) -> None:
+        self.revoked.append(refresh_token)
+
+    def event_url(self, event_id: str, address: str) -> str:
+        return f"https://calendar.example/{event_id}/{address}"
+
+
+class FakeReader:
+    """Answers ``text``, and records what it is given."""
+
+    def __init__(self) -> None:
+        self.text = "Ménisque interne fissuré"
+        self.asked: list[tuple[DocumentType, list[bytes]]] = []
+
+    async def read(self, mime_type: DocumentType, files: list[bytes]) -> DocumentText:
+        self.asked.append((mime_type, files))
+        return DocumentText(self.text)
+
+
+class FakeCategorizer:
+    """Knows a few words, and records what it is asked."""
+
+    def __init__(self) -> None:
+        self.asked: list[list[str]] = []
+
+    async def categorize(self, titles: list[str]) -> list[AppointmentCategory | None]:
+        self.asked.append(titles)
+        words = {
+            "kiné": AppointmentCategory.PHYSIOTHERAPIST,
+            "dr": AppointmentCategory.DOCTOR,
+            "vol": AppointmentCategory.TRAVEL,
+        }
+        return [words.get(title.casefold().split()[0]) for title in titles]
+
+
+def make_app(
+    clock: FakeClock | None = None,
+    tracker: FakeTracker | None = None,
+    calendar: FakeCalendar | None = None,
+    categorizer: FakeCategorizer | None = None,
+    files: FileStorage | None = None,
+    reader: DocumentReader | None = None,
+    **settings: Any,
+) -> Any:
+    overrides = Overrides(
+        identity_provider=FakeGoogle(),
+        medications=[FakeMedications()],
+        clock=clock or FakeClock(),
+        trackers=[tracker or FakeTracker()],
+        calendar=calendar or FakeCalendar(),
+        categorizer=categorizer or FakeCategorizer(),
+        files=files,
+        reader=reader,
+    )
+    return create_app(Settings(_env_file=None, **settings), overrides=overrides)
+
+
+class Browser:
+    """One browser: keeps cookies, sends the origin and the CSRF token."""
+
+    def __init__(self, app: Any) -> None:
+        self.http = TestClient(
+            app,
+            base_url=ORIGIN,
+            headers={"Origin": ORIGIN},
+            follow_redirects=False,
+            raise_server_exceptions=False,
+        )
+        self.csrf = ""
+
+    def call(self, method: str, path: str, **kwargs: Any) -> Response:
+        headers = {"X-CSRF-Token": self.csrf, **kwargs.pop("headers", {})}
+        return self.http.request(method, f"/api{path}", headers=headers, **kwargs)
+
+    def sign_in(self, name: str = "Marie", *, consent: bool = True) -> "Browser":
+        assert self.call("POST", "/auth/dev", json={"name": name}).status_code == 204
+        self.csrf = self.call("GET", "/session").json()["csrf_token"]
+        if consent:
+            assert self.consent("health_storage").status_code == 204
+        return self
+
+    def consent(self, purpose: str, granted: bool = True) -> Response:
+        body = {
+            "purpose": purpose,
+            "granted": granted,
+            "version": CONSENT_TEXT_VERSION,
+        }
+        return self.call("POST", "/consents", json=body)
+
+    def connect_calendar(self, code: str = "code") -> Response:
+        started = self.call("POST", "/calendar/authorization").json()
+        state = parse_qs(urlsplit(started["url"]).query)["state"][0]
+        return self.call("PUT", "/calendar", json={"code": code, "state": state})
+
+    def add(self, **entry: Any) -> Response:
+        """Add an entry. Its name and its date, if not given, are filled in."""
+        kind = entry.get("kind")
+        if kind in {"condition", "medication", "food_supplement"}:
+            when = {"start_date": T0.date().isoformat()}
+        elif kind == "activity":
+            start = T0 - timedelta(hours=1)
+            when = {"start_time": start.isoformat(), "end_time": T0.isoformat()}
+        else:
+            when = {"date_time": T0.isoformat()}
+        return self.call("POST", "/entries", json={"name": "Entrée", **when, **entry})
+
+
+def png(*chunks: tuple[bytes, bytes], size: int = 60) -> bytes:
+    """A PNG as far as the checks go, of ``size`` bytes at least."""
+    parts = [(b"IHDR", b"\0" * 13), *chunks, (b"IDAT", b"\1" * size), (b"IEND", b"")]
+    return b"\x89PNG\r\n\x1a\n" + b"".join(
+        len(data).to_bytes(4) + name + data + b"\0" * 4 for name, data in parts
+    )
+
+
+SYMPTOM = {
+    "kind": "symptom",
+    "name": "Douleur au genou",
+    "zone": "left_knee",
+    "severity": 4,
+    "description": "Gêne après une marche",
+}
+
+TRACKER_KEY = "test-tracker-key-for-tests-xyz"  # gitleaks:allow

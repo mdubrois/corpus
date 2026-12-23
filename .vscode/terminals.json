@@ -1,0 +1,43 @@
+{
+    "autorun": false,
+    "terminals": [
+        {
+            "name": "corpus",
+            "icon": "git-branch",
+            "focus": true,
+            "command": ""
+        },
+        {
+            "name": "corpus | backend lint",
+            "icon": "rocket",
+            "focus": true,
+            "commands": [
+                "cd ${workspaceFolder}",
+                "(cd backend && uv run ruff format --check .)"
+            ]
+        },
+        {
+            "name": "corpus | backend start",
+            "icon": "rocket",
+            "focus": true,
+            "commands": [
+                "cd ${workspaceFolder}",
+                "docker compose up -d",
+                "lsof -ti tcp:8000 -sTCP:LISTEN | xargs kill; sleep 1",
+                "(cd backend && uv run --env-file .env python -m app.adapters.outbound.postgres.migrate)",
+                "(cd backend && uv run --env-file .env uvicorn app.main:app --reload)"
+            ]
+        },
+        {
+            "name": "corpus | frontend start",
+            "icon": "rocket",
+            "focus": true,
+            "commands": [
+                "cd ${workspaceFolder}",
+                "(cd frontend && npm install)",
+                "lsof -ti tcp:5173 -sTCP:LISTEN | xargs kill; sleep 1",
+                "(cd frontend && __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=md-macbookpro-2020.local npm run dev -- --host)"
+            ]
+        }
+    ]
+}

@@ -1,0 +1,59 @@
+import { QueryClientProvider } from '@tanstack/react-query';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
+
+import AgentPage from './features/agent/AgentPage';
+import AppointmentsPage from './features/appointments/AppointmentsPage';
+import LoginPage from './features/auth/LoginPage';
+import RequireSession from './features/auth/RequireSession';
+import BodyPage from './features/body/BodyPage';
+import CalendarReturnPage from './features/calendar/CalendarReturnPage';
+import DocumentsPage from './features/documents/DocumentsPage';
+import AppShell from './features/layout/AppShell';
+import MedicationsPage from './features/medications/MedicationsPage';
+import MetricsPage from './features/metrics/MetricsPage';
+import OverviewPage from './features/overview/OverviewPage';
+import TimelinePage from './features/timeline/TimelinePage';
+import { queryClient } from './shared/api/queryClient';
+
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route
+        path="/google-calendar"
+        element={
+          <RequireSession>
+            <CalendarReturnPage />
+          </RequireSession>
+        }
+      />
+      <Route
+        element={
+          <RequireSession>
+            <AppShell />
+          </RequireSession>
+        }
+      >
+        <Route path="/" element={<OverviewPage />} />
+        <Route path="/body" element={<BodyPage />} />
+        <Route path="/metrics" element={<MetricsPage />} />
+        <Route path="/timeline" element={<TimelinePage />} />
+        <Route path="/appointments" element={<AppointmentsPage />} />
+        <Route path="/documents" element={<DocumentsPage />} />
+        <Route path="/medications" element={<MedicationsPage />} />
+        <Route path="/agent" element={<AgentPage />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
+
+export default function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
+        <AppRoutes />
+      </BrowserRouter>
+    </QueryClientProvider>
+  );
+}

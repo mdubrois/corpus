@@ -1,0 +1,385 @@
+"""Use cases on the digital twin: records, metrics, medications, analyses."""
+
+# system imports
+import asyncio
+from dataclasses import dataclass, replace
+from datetime import UTC, date, datetime, time, timedelta
+from typing import Any
+
+# local imports
+from app.application.ports.health import (
+    AgentRequest,
+    HealthAgent,
+    HealthRepository,
+    MedicationProvider,
+)
+from app.application.ports.system import Clock, Secrets
+from app.domain.errors import InvalidState, NotFound, Unavailable
+from app.domain.medication import Medication, MedicationSource
+from app.domain.records import (
+    AGENT,
+    DAY_TOTALS,
+    LINK_KINDS,
+    MAX_RECORDS_PER_TWIN,
+    Analysis,
+    Appointment,
+    AppointmentCategory,
+    DailySummary,
+    Document,
+    HealthRecord,
+    Measurement,
+    MedicationIntake,
+    Metric,
+    RecordData,
+    UserEntry,
+    check_entry,
+    links,
+    map_links,
+    without_links_to,
+)
+
+_ANALYSIS_WINDOW = timedelta(days=90)
+_ANALYSIS_MAX_RECORDS = 300
+_ANALYSIS_TIMEOUT_SECONDS = 100
+"""Well below the 300 s the Vercel function may run."""
+
+
+@dataclass(frozen=True)
+class RecordPage:
+    items: list[HealthRecord]
+    total: int
+
+
+@dataclass(frozen=True)
+class MetricPoint:
+    occurred_at: datetime
+    value: float
+
+
+@dataclass(frozen=True)
+class MetricSeries:
+    metric: Metric
+    points: list[MetricPoint]
+    average: float | None
+    change: float | None
+    """Last value minus first value of the range."""
+
+
+class TwinService:
+    def __init__(
+        self,
+        *,
+        health: HealthRepository,
+        medications: list[MedicationProvider],
+        agent: HealthAgent | None,
+        clock: Clock,
+        secrets: Secrets,
+    ) -> None:
+        self._health = health
+        self._medications = medications
+        self._agent = agent
+        self._clock = clock
+        self._secrets = secrets
+
+    # ------------------------------------------------------------ records
+
+    async def list_records(
+        self,
+        twin_id: str,
+        *,
+        kind: str | None,
+        limit: int,
+        offset: int,
+        include_hidden: bool = False,
+        name: str = "",
+        start: datetime | None = None,
+        end: datetime | None = None,
+        condition_id: str | None = None,
+    ) -> RecordPage:
+        """Without a kind, daily summaries are left out, which would bury the rest, and
+        so are documents, which are shown with what they are linked to. A document whose
+        content is not complete is never listed.
+        ``name``, ``start``, ``end`` and ``condition_id`` narrow the list; the last one
+        keeps the records linked to that condition."""
+        records = [
+            record
+            for record in await self._health.all(twin_id)
+            if (
+                record.data.kind == kind
+                or (
+                    kind is None
+                    and not isinstance(record.data, DailySummary | Document)
+                )
+            )
+            and getattr(record.data, "ready", True)
+            and (include_hidden or not getattr(record.data, "hidden", False))
+            and record.is_named(name)
+            and record.is_between(start, end)
+            and (
+                condition_id is None
+                or (condition_id, "condition") in links(record.data)
+            )
+        ]
+        return RecordPage(items=records[offset : offset + limit], total=len(records))
+
+    async def add_record(
+        self, twin_id: str, data: UserEntry | Document
+    ) -> HealthRecord:
+        check_entry(data, self._clock.now())
+        await self.check_links(twin_id, links(data))
+        return await self._store(twin_id, data, author=twin_id)
+
+    async def update_record(
+        self, twin_id: str, record_id: str, data: UserEntry
+    ) -> HealthRecord:
+        """Correct an entry. Its kind cannot change."""
+        now = self._clock.now()
+        check_entry(data, now)
+        current = await self._health.get(twin_id, record_id)
+        if current is None:
+            raise NotFound("not_found")
+        if current.data.kind != data.kind:
+            raise InvalidState("kind_cannot_change")
+        if isinstance(data, Appointment) and isinstance(current.data, Appointment):
+            if current.data.source:
+                raise InvalidState("imported_entry")
+            data = replace(data, hidden=current.data.hidden)
+        # Links it already had were checked when they were added.
+        await self.check_links(twin_id, links(data) - links(current.data))
+        record = replace(current, data=data, updated_at=now, updated_by=twin_id)
+        if not await self._health.replace(twin_id, record):
+            raise NotFound("not_found")
+        return record
+
+    async def set_hidden(
+        self, twin_id: str, record_id: str, hidden: bool
+    ) -> HealthRecord:
+        """Hide an appointment, or show it again. Imports keep this choice."""
+        record, data = await self._appointment(twin_id, record_id)
+        return await self._save_appointment(
+            twin_id, record, replace(data, hidden=hidden)
+        )
+
+    async def correct_appointment(
+        self,
+        twin_id: str,
+        record_id: str,
+        *,
+        category: AppointmentCategory,
+        condition_ids: list[str],
+    ) -> HealthRecord:
+        """What can be corrected on an imported appointment too: imports keep it."""
+        record, current = await self._appointment(twin_id, record_id)
+        data = replace(
+            current,
+            category=category,
+            category_edited=current.category_edited or category != current.category,
+            condition_ids=condition_ids,
+        )
+        await self.check_links(twin_id, links(data) - links(current))
+        return await self._save_appointment(twin_id, record, data)
+
+    async def _appointment(
+        self, twin_id: str, record_id: str
+    ) -> tuple[HealthRecord, Appointment]:
+        record = await self._health.get(twin_id, record_id)
+        if record is None or not isinstance(record.data, Appointment):
+            raise NotFound("not_found")
+        return record, record.data
+
+    async def _save_appointment(
+        self, twin_id: str, current: HealthRecord, data: Appointment
+    ) -> HealthRecord:
+        record = replace(
+            current, data=data, updated_at=self._clock.now(), updated_by=twin_id
+        )
+        if not await self._health.replace(twin_id, record):
+            raise NotFound("not_found")
+        return record
+
+    async def delete_record(self, twin_id: str, record_id: str) -> None:
+        """Delete a record, and the links other records have to it. An imported one
+        cannot be deleted: the next sync could bring it back. Documents are deleted by
+        ``DocumentService``, with their content."""
+        now = self._clock.now()
+        records = await self._health.all(twin_id)
+        if any(r.id == record_id and r.is_imported for r in records):
+            raise InvalidState("imported_entry")
+        if any(r.id == record_id and isinstance(r.data, Document) for r in records):
+            raise NotFound("not_found")
+        updates = without_links_to({record_id}, records, now, twin_id)
+        if not await self._health.delete(twin_id, record_id, updates):
+            raise NotFound("not_found")
+
+    async def check_links(self, twin_id: str, wanted: set[tuple[str, str]]) -> None:
+        """Links must point to records of this twin, of the right kind. The answer is
+        the same whether a record is missing, someone else's or of another kind."""
+        if not wanted:
+            return
+        existing = {(r.id, r.data.kind) for r in await self._health.all(twin_id)}
+        if not wanted <= existing:
+            raise NotFound("linked_item_not_found")
+
+    async def _store(
+        self, twin_id: str, data: RecordData, *, author: str
+    ) -> HealthRecord:
+        if await self._health.count(twin_id) >= MAX_RECORDS_PER_TWIN:
+            raise InvalidState("too_many_records")
+        now = self._clock.now()
+        record = HealthRecord(
+            id=self._secrets.new_id(),
+            data=data,
+            created_at=now,
+            updated_at=now,
+            created_by=author,
+            updated_by=author,
+        )
+        await self._health.add(twin_id, record)
+        return record
+
+    # ------------------------------------------------------------ metrics
+
+    async def metrics(self, twin_id: str, days: int) -> list[MetricSeries]:
+        """One series per metric over the last ``days`` days, oldest point first.
+        Combines what the user typed with the days imported from trackers. Totals of
+        the day still going on are left out: they would look like a sudden drop."""
+        now = self._clock.now()
+        since = now - timedelta(days=days)
+        points: dict[Metric, list[MetricPoint]] = {metric: [] for metric in Metric}
+        for record in await self._health.all(twin_id):
+            data = record.data
+            if isinstance(data, DailySummary) and data.date > since.date():
+                # Noon: the same day in (almost) every time zone.
+                noon = datetime.combine(data.date, time(12), UTC)
+                for metric, value in data.metrics.items():
+                    if metric not in DAY_TOTALS or data.date < now.date():
+                        points[metric].append(MetricPoint(noon, value))
+            elif (
+                isinstance(data, Measurement)
+                and data.metric is not None
+                and data.date_time >= since
+            ):
+                points[data.metric].append(MetricPoint(data.date_time, data.value))
+        for series in points.values():
+            series.sort(key=lambda point: point.occurred_at)
+        return [
+            MetricSeries(
+                metric=metric,
+                points=series,
+                average=sum(p.value for p in series) / len(series) if series else None,
+                change=series[-1].value - series[0].value if len(series) > 1 else None,
+            )
+            for metric, series in points.items()
+        ]
+
+    # ------------------------------------------------------------ medications
+
+    @property
+    def medication_sources(self) -> list[MedicationSource]:
+        return [provider.source for provider in self._medications]
+
+    async def search_medications(self, query: str) -> list[Medication]:
+        """First source that answers wins; the others are fallbacks."""
+        for provider in self._medications:
+            try:
+                return await provider.search(query)
+            except Unavailable:
+                continue
+        raise Unavailable("medications_unavailable")
+
+    async def resolve_medication(
+        self,
+        medication_id: str,
+        *,
+        start_date: date,
+        end_date: date | None,
+        posology: str,
+        description: str,
+        condition_ids: list[str],
+    ) -> MedicationIntake:
+        """Snapshot the reference data server-side rather than trust the client."""
+        for provider in self._medications:
+            if medication_id.startswith(f"{provider.source.id}:"):
+                found = await provider.get(medication_id)
+                if found is not None:
+                    return MedicationIntake(
+                        medication_id=found.id,
+                        name=found.name,
+                        source=found.source,
+                        country=found.country,
+                        ingredients=found.ingredients,
+                        start_date=start_date,
+                        end_date=end_date,
+                        posology=posology,
+                        description=description,
+                        condition_ids=condition_ids,
+                    )
+        raise NotFound("medication_not_found")
+
+    # ------------------------------------------------------------ agent
+
+    async def analyze(self, twin_id: str, language: str) -> HealthRecord:
+        """Ask the agent about recent data and keep its answer."""
+        if self._agent is None:
+            raise Unavailable("agent_disabled")
+        now = self._clock.now()
+        recent = [
+            record
+            for record in await self._health.all(twin_id)
+            if record.concerns(now - _ANALYSIS_WINDOW)
+            and not isinstance(
+                record.data, Analysis | Appointment | DailySummary | Document
+            )
+        ]
+        # What is still going on may have started long ago: it must not be the part
+        # that the limit cuts off.
+        recent.sort(key=lambda record: not hasattr(record.data, "end_date"))
+        records = recent[:_ANALYSIS_MAX_RECORDS]
+        if not records:
+            raise InvalidState("nothing_to_analyze")
+        # Short references instead of database ids: the model needs nothing more.
+        by_reference = {f"e{index}": record for index, record in enumerate(records, 1)}
+        references = {record.id: ref for ref, record in by_reference.items()}
+        sent = [
+            replace(record, id=ref, data=map_links(record.data, references.get))
+            for ref, record in by_reference.items()
+        ]
+        try:
+            async with asyncio.timeout(_ANALYSIS_TIMEOUT_SECONDS):
+                analysis = await self._agent.analyze(AgentRequest(sent, language, now))
+        except TimeoutError as error:
+            raise Unavailable("agent_unavailable") from error
+        findings = [
+            replace(
+                finding,
+                evidence=[
+                    by_reference[ref].id
+                    for ref in finding.evidence
+                    if ref in by_reference
+                ],
+            )
+            for finding in analysis.findings
+        ]
+        used = {link for finding in findings for link in finding.evidence}
+        return await self._store(
+            twin_id,
+            _link_sources(
+                replace(analysis, findings=findings),
+                [record for record in records if record.id in used],
+            ),
+            author=AGENT,
+        )
+
+
+def _link_sources(analysis: Analysis, sources: list[HealthRecord]) -> Analysis:
+    """Fill the links of an analysis with the records its findings rely on."""
+    by_kind: dict[str, list[str]] = {}
+    for record in sources:
+        by_kind.setdefault(record.data.kind, []).append(record.id)
+    conditions = by_kind.pop("condition", [])
+    lists: dict[str, Any] = {
+        name: by_kind[kind] for name, kind in LINK_KINDS.items() if kind in by_kind
+    }
+    # An analysis is about one condition at most: with several, none is singled out.
+    condition_id = conditions[0] if len(conditions) == 1 else None
+    return replace(analysis, condition_id=condition_id, **lists)

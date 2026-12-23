@@ -1,0 +1,96 @@
+/** One function per backend route. Components use these through feature hooks. */
+import { request, requestBlob } from './client';
+import type {
+  Analysis,
+  AppointmentCategory,
+  AuthConfig,
+  CalendarStatus,
+  ConsentPurpose,
+  DocumentEntry,
+  DocumentRequest,
+  DocumentUpdate,
+  Entry,
+  EntryKind,
+  EntryPage,
+  EntryRequest,
+  EntrySearch,
+  Language,
+  BodyModel,
+  Medication,
+  MedicationSource,
+  MetricSeries,
+  Session,
+  TrackerStatus,
+  UnitSystem,
+} from './types';
+
+/** A page navigation, not a fetch: Google has to open in the browser. */
+export const googleSignInUrl = (next: string) =>
+  `/api/auth/google/start?next=${encodeURIComponent(next)}`;
+
+/** An image address, not a fetch. Relayed by the API: the browser never calls Google. */
+export const pictureUrl = '/api/session/picture';
+
+export const api = {
+  authConfig: () => request<AuthConfig>('GET', '/auth/config'),
+  signInForDevelopment: (name: string) => request<void>('POST', '/auth/dev', { name }),
+  session: () => request<Session>('GET', '/session'),
+  signOut: () => request<void>('DELETE', '/session'),
+  savePreferences: (preferences: {
+    language?: Language;
+    body_model?: BodyModel;
+    unit_system?: UnitSystem;
+    birth_date?: string | null;
+  }) => request<void>('PUT', '/preferences', preferences),
+  recordConsent: (purpose: ConsentPurpose, granted: boolean, version: string) =>
+    request<void>('POST', '/consents', { purpose, granted, version }),
+  requestExport: () => request<{ url: string }>('POST', '/exports'),
+  deleteAccount: () => request<void>('DELETE', '/account'),
+
+  entries: (kind: EntryKind | null, limit: number, offset = 0, includeHidden = false) =>
+    request<EntryPage>(
+      'GET',
+      `/entries?limit=${limit}${kind ? `&kind=${kind}` : ''}${offset ? `&offset=${offset}` : ''}${includeHidden ? '&include_hidden=true' : ''}`,
+    ),
+  /** A name is health data: it goes in the body, never in the address. */
+  searchEntries: (search: EntrySearch) => request<EntryPage>('POST', '/entries/search', search),
+  addEntry: (entry: EntryRequest) => request<Entry>('POST', '/entries', entry),
+  updateEntry: (id: string, entry: EntryRequest) => request<Entry>('PUT', `/entries/${id}`, entry),
+  deleteEntry: (id: string) => request<void>('DELETE', `/entries/${id}`),
+  hideAppointment: (id: string, hidden: boolean) =>
+    request<Entry>('PUT', `/appointments/${id}/hidden`, { hidden }),
+  correctAppointment: (
+    id: string,
+    correction: { category: AppointmentCategory; condition_ids: string[] },
+  ) => request<Entry>('PUT', `/appointments/${id}/correction`, correction),
+  startDocument: (document: DocumentRequest) =>
+    request<DocumentEntry>('POST', '/documents', document),
+  putDocumentPart: (id: string, number: number, part: Blob) =>
+    request<void>('PUT', `/documents/${id}/parts/${number}`, part),
+  finishDocument: (id: string) => request<DocumentEntry>('POST', `/documents/${id}/completion`),
+  /** Read its text with the AI, so that its content can be searched. */
+  readDocument: (id: string) => request<DocumentEntry>('POST', `/documents/${id}/text`),
+  documentPart: (id: string, number: number) => requestBlob(`/documents/${id}/parts/${number}`),
+  updateDocument: (id: string, document: DocumentUpdate) =>
+    request<DocumentEntry>('PUT', `/documents/${id}`, document),
+  deleteDocument: (id: string) => request<void>('DELETE', `/documents/${id}`),
+  metrics: (days: number) => request<MetricSeries[]>('GET', `/metrics?days=${days}`),
+
+  garmin: () => request<TrackerStatus>('GET', '/trackers/garmin'),
+  connectGarmin: (apiKey: string) =>
+    request<TrackerStatus>('PUT', '/trackers/garmin', { api_key: apiKey }),
+  disconnectGarmin: () => request<void>('DELETE', '/trackers/garmin'),
+  syncGarmin: () => request<TrackerStatus>('POST', '/trackers/garmin/sync'),
+
+  calendar: () => request<CalendarStatus>('GET', '/calendar'),
+  authorizeCalendar: () => request<{ url: string }>('POST', '/calendar/authorization'),
+  connectCalendar: (code: string, state: string) =>
+    request<CalendarStatus>('PUT', '/calendar', { code, state }),
+  disconnectCalendar: () => request<void>('DELETE', '/calendar'),
+  syncCalendar: () => request<CalendarStatus>('POST', '/calendar/sync'),
+
+  medicationSources: () => request<MedicationSource[]>('GET', '/medication-sources'),
+  searchMedications: (query: string) =>
+    request<{ items: Medication[] }>('POST', '/medications/search', { query }),
+  analyze: (language: Language) => request<Analysis>('POST', '/analyses', { language }),
+};

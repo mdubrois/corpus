@@ -1,0 +1,178 @@
+"""In-memory adapters, for tests and local development without a database."""
+
+# system imports
+from collections.abc import Sequence
+from datetime import datetime
+
+# local imports
+from app.adapters.outbound.encryption import Sealed
+from app.adapters.outbound.health_repository import ConnectionSlot
+from app.application.ports.system import Limit
+from app.domain.account import Account, Consent, Session
+
+
+class InMemoryRecordStore:
+    def __init__(self) -> None:
+        self.keys: dict[str, Sealed] = {}
+        self.records: dict[str, dict[str, bytes]] = {}
+        self.connections: dict[tuple[ConnectionSlot, str], bytes] = {}
+
+    async def add_twin(self, twin_id: str, key: Sealed) -> None:
+        self.keys.setdefault(twin_id, key)
+        self.records.setdefault(twin_id, {})
+
+    async def twin_key(self, twin_id: str) -> Sealed | None:
+        return self.keys.get(twin_id)
+
+    async def delete_twin(self, twin_id: str) -> None:
+        self.keys.pop(twin_id, None)
+        self.records.pop(twin_id, None)
+        self.connections.pop(("trackers", twin_id), None)
+        self.connections.pop(("calendars", twin_id), None)
+
+    async def rows(self, twin_id: str) -> list[tuple[str, bytes]]:
+        return list(self.records.get(twin_id, {}).items())
+
+    async def count(self, twin_id: str) -> int:
+        return len(self.records.get(twin_id, {}))
+
+    async def row(self, twin_id: str, record_id: str) -> bytes | None:
+        return self.records.get(twin_id, {}).get(record_id)
+
+    async def insert(self, twin_id: str, record_id: str, blob: bytes) -> None:
+        self.records[twin_id][record_id] = blob
+
+    async def update(self, twin_id: str, record_id: str, blob: bytes) -> bool:
+        if record_id not in self.records.get(twin_id, {}):
+            return False
+        self.records[twin_id][record_id] = blob
+        return True
+
+    async def delete(
+        self, twin_id: str, record_id: str, updates: dict[str, bytes]
+    ) -> bool:
+        if self.records.get(twin_id, {}).pop(record_id, None) is None:
+            return False
+        for updated_id, blob in updates.items():
+            await self.update(twin_id, updated_id, blob)
+        return True
+
+    async def connection(self, slot: ConnectionSlot, twin_id: str) -> bytes | None:
+        return self.connections.get((slot, twin_id))
+
+    async def swap_connection(
+        self,
+        slot: ConnectionSlot,
+        twin_id: str,
+        expected: bytes | None,
+        blob: bytes,
+        inserts: dict[str, bytes],
+        updates: dict[str, bytes],
+        deletes: Sequence[str] = (),
+    ) -> bool:
+        if self.connections.get((slot, twin_id)) != expected:
+            return False
+        self.connections[slot, twin_id] = blob
+        for record_id in deletes:
+            self.records[twin_id].pop(record_id, None)
+        self.records[twin_id].update(inserts)
+        for record_id, updated in updates.items():
+            await self.update(twin_id, record_id, updated)
+        return True
+
+
+class InMemoryIdentityRepository:
+    def __init__(self) -> None:
+        self.accounts: dict[str, Account] = {}
+        self._subjects: dict[bytes, str] = {}
+        self._sessions: dict[bytes, tuple[Session, datetime]] = {}
+        self._consents: dict[str, list[Consent]] = {}
+        self._tickets: dict[bytes, tuple[str, datetime]] = {}
+
+    async def find_by_subject(self, subject_hash: bytes) -> Account | None:
+        return self.accounts.get(self._subjects.get(subject_hash, ""))
+
+    async def get(self, account_id: str) -> Account | None:
+        return self.accounts.get(account_id)
+
+    async def save(self, account: Account, subject_hash: bytes) -> Account:
+        owner = self._subjects.setdefault(subject_hash, account.id)
+        if owner != account.id:
+            return self.accounts[owner]
+        self.accounts[account.id] = account
+        return account
+
+    async def update(self, account: Account) -> None:
+        if account.id in self.accounts:
+            self.accounts[account.id] = account
+
+    async def delete(self, account_id: str) -> None:
+        self.accounts.pop(account_id, None)
+        self._consents.pop(account_id, None)
+        self._subjects = {k: v for k, v in self._subjects.items() if v != account_id}
+        self._sessions = {
+            k: v for k, v in self._sessions.items() if v[0].account_id != account_id
+        }
+        self._tickets = {k: v for k, v in self._tickets.items() if v[0] != account_id}
+
+    async def add_session(self, session: Session, expires_at: datetime) -> None:
+        self._sessions[session.token_hash] = (session, expires_at)
+
+    async def get_session(self, token_hash: bytes) -> Session | None:
+        found = self._sessions.get(token_hash)
+        return found[0] if found else None
+
+    async def touch_session(self, token_hash: bytes, now: datetime) -> None:
+        found = self._sessions.get(token_hash)
+        if found:
+            session = found[0]
+            updated = Session(
+                token_hash=session.token_hash,
+                account_id=session.account_id,
+                signed_in_at=session.signed_in_at,
+                last_seen_at=now,
+            )
+            self._sessions[token_hash] = (updated, found[1])
+
+    async def delete_session(self, token_hash: bytes) -> None:
+        self._sessions.pop(token_hash, None)
+
+    async def add_consent(self, account_id: str, consent: Consent) -> None:
+        self._consents.setdefault(account_id, []).append(consent)
+
+    async def consents(self, account_id: str) -> list[Consent]:
+        return list(self._consents.get(account_id, []))
+
+    async def add_export_ticket(
+        self, ticket_hash: bytes, account_id: str, expires_at: datetime
+    ) -> None:
+        self._tickets[ticket_hash] = (account_id, expires_at)
+
+    async def take_export_ticket(
+        self, ticket_hash: bytes, account_id: str, now: datetime
+    ) -> bool:
+        ticket = self._tickets.get(ticket_hash)
+        if ticket is None or ticket[0] != account_id:
+            return False
+        del self._tickets[ticket_hash]
+        return ticket[1] > now
+
+    async def purge_expired(self, now: datetime) -> None:
+        self._sessions = {k: v for k, v in self._sessions.items() if v[1] > now}
+        self._tickets = {k: v for k, v in self._tickets.items() if v[1] > now}
+
+
+class InMemoryRateLimiter:
+    def __init__(self) -> None:
+        self._counts: dict[tuple[bytes, int, int], int] = {}
+
+    async def hit(self, key: bytes, limits: tuple[Limit, ...], now: datetime) -> int:
+        wait = 0
+        for limit in limits:
+            seconds = int(limit.window.total_seconds())
+            window = int(now.timestamp()) // seconds
+            bucket = (key, seconds, window)
+            self._counts[bucket] = self._counts.get(bucket, 0) + 1
+            if self._counts[bucket] > limit.count:
+                wait = max(wait, (window + 1) * seconds - int(now.timestamp()))
+        return wait

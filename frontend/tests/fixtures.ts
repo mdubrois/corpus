@@ -1,0 +1,101 @@
+import type { CalendarStatus, Entry, Session, TrackerStatus } from '../src/shared/api/types';
+
+export function makeSession(overrides: Partial<Session> = {}): Session {
+  return {
+    name: 'Marie',
+    email: 'marie@example.com',
+    has_picture: false,
+    language: 'fr',
+    body_model: 'female',
+    unit_system: 'metric',
+    birth_date: null,
+    csrf_token: 'csrf',
+    recent_sign_in: true,
+    consent_version: '2026-12-23.2',
+    consents: { health_storage: true, ai_analysis: false },
+    agent: 'sample',
+    documents_enabled: true,
+    ...overrides,
+  };
+}
+
+export const symptom: Extract<Entry, { kind: 'symptom' }> = {
+  id: '00000000-0000-4000-8000-000000000001',
+  created_at: '2026-01-15T12:00:00Z',
+  updated_at: '2026-01-15T12:00:00Z',
+  kind: 'symptom',
+  name: '',
+  date_time: '2026-01-15T12:00:00Z',
+  zone: 'left_knee',
+  severity: 4,
+  description: 'Gêne après une marche',
+  condition_ids: [],
+};
+
+export const document: Extract<Entry, { kind: 'document' }> = {
+  id: '00000000-0000-4000-8000-000000000004',
+  created_at: '2026-01-15T12:00:00Z',
+  updated_at: '2026-01-15T12:00:00Z',
+  kind: 'document',
+  name: 'IRM du genou',
+  description: '',
+  mime_type: 'image/png',
+  sizes: [1_500_000, 500_000],
+  appointment_ids: ['00000000-0000-4000-8000-000000000003'],
+  condition_ids: [],
+  text_read: false,
+  text_partial: false,
+};
+
+export const garminOff: TrackerStatus = {
+  connected: false,
+  key_ending: null,
+  last_synced_at: null,
+};
+
+export const garminOn: TrackerStatus = {
+  connected: true,
+  key_ending: 'xyz',
+  last_synced_at: '2026-01-15T12:00:00Z',
+};
+
+export const garminDay: Entry = {
+  id: '00000000-0000-4000-8000-000000000002',
+  created_at: '2026-01-15T12:00:00Z',
+  updated_at: '2026-01-15T12:00:00Z',
+  kind: 'daily_summary',
+  date: '2026-01-15',
+  source: 'garmin',
+  steps: { count: 8000, distance_m: 6100 },
+  floors: null,
+  calories: null,
+  heart_rate: { min_bpm: 50, max_bpm: 140, resting_bpm: 55 },
+  intensity_minutes: null,
+  stress: null,
+  body_battery: null,
+  respiration: null,
+  spo2: null,
+};
+
+export const calendarOff: CalendarStatus = { connected: false, last_synced_at: null };
+export const calendarOn: CalendarStatus = {
+  connected: true,
+  last_synced_at: '2026-01-15T12:00:00Z',
+};
+
+export const importedAppointment: Extract<Entry, { kind: 'appointment' }> = {
+  id: '00000000-0000-4000-8000-000000000003',
+  created_at: '2026-01-15T12:00:00Z',
+  updated_at: '2026-01-15T12:00:00Z',
+  kind: 'appointment',
+  name: 'RDV Martin',
+  description: '',
+  date_time: '2026-01-20T12:00:00Z',
+  condition_ids: [],
+  hidden: false,
+  all_day: false,
+  category: 'physiotherapist',
+  source: 'google_calendar',
+  location: '12 rue de la Paix, Paris',
+  calendar_url: 'https://www.google.com/calendar/event?eid=abc',
+};

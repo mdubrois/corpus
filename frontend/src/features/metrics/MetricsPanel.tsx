@@ -1,0 +1,142 @@
+import { useQuery } from '@tanstack/react-query';
+import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { api } from '../../shared/api/endpoints';
+import type { MetricSeries } from '../../shared/api/types';
+import { formatChange, formatDate, formatNumber } from '../../shared/i18n/format';
+import { LoadError, Loading } from '../../shared/ui/States';
+import { panel, sectionTitle, subtle } from '../../shared/ui/styles';
+import MetricChart from './MetricChart';
+import { toDisplayed, useUnits } from './metricDisplay';
+import { metricStyles } from './metricStyles';
+import Sparkline from './Sparkline';
+
+const ranges = { week: 7, month: 30, quarter: 90, year: 365 } as const;
+type Range = keyof typeof ranges;
+
+/** Every metric over a chosen period when detailed. Otherwise, for the home page: the last
+ * 7 days, and only the metrics that have measurements. */
+export default function MetricsPanel({ detailed = false }: { detailed?: boolean }) {
+  const { t } = useTranslation();
+  const [range, setRange] = useState<Range>('week');
+  const days = ranges[range];
+  const metrics = useQuery({ queryKey: ['metrics', days], queryFn: () => api.metrics(days) });
+  const to = new Date(metrics.dataUpdatedAt || 0);
+  const from = new Date(to.getTime() - days * 86_400_000);
+  const shown = metrics.data?.filter((series) => detailed || series.points.length > 0);
+
+  return (
+    <section className={`${panel} p-5 sm:p-6`} aria-labelledby="metrics-heading">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 id="metrics-heading" className={sectionTitle}>
+            {t(detailed ? 'metrics.heading' : 'overview.vitals')}
+          </h2>
+          <p className="mt-1 text-sm text-muted">
+            {t(detailed ? 'metrics.subtitle' : 'overview.period')}
+          </p>
+        </div>
+        {detailed && (
+          <select
+            aria-label={t('metrics.range')}
+            value={range}
+            onChange={(event) => setRange(event.target.value as Range)}
+            className={`${subtle} max-w-full`}
+          >
+            {(Object.keys(ranges) as Range[]).map((key) => (
+              <option key={key} value={key}>
+                {t(`metrics.${key}`)}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+      {metrics.isPending && <Loading />}
+      {metrics.isError && (
+        <LoadError error={metrics.error} onRetry={() => void metrics.refetch()} />
+      )}
+      <div
+        className={`mt-5 grid gap-3 ${detailed ? 'xl:grid-cols-3' : 'sm:grid-cols-2 xl:grid-cols-3'}`}
+      >
+        {shown?.map((series) => (
+          <MetricCard key={series.metric} series={series} from={from} to={to} detailed={detailed} />
+        ))}
+      </div>
+      {shown?.length === 0 && <p className="text-sm text-muted">{t('metrics.empty')}</p>}
+    </section>
+  );
+}
+
+function MetricCard({
+  series,
+  from,
+  to,
+  detailed,
+}: {
+  series: MetricSeries;
+  from: Date;
+  to: Date;
+  detailed: boolean;
+}) {
+  const { t } = useTranslation();
+  const { icon: Icon, color, chip, digits } = metricStyles[series.metric];
+  const { system, unitOf } = useUnits();
+  const unit = unitOf(series.metric);
+  const shown = (value: number) => toDisplayed(series.metric, value, system);
+  const { change } = series;
+  const ChangeIcon = !change ? Minus : change > 0 ? ArrowUpRight : ArrowDownRight;
+  return (
+    <article className="glass-layer min-w-0 rounded-[21px] p-3.5">
+      <div className="flex items-center gap-2.5">
+        <span className={`grid size-8 shrink-0 place-items-center rounded-[9px] ${chip}`}>
+          <Icon size={17} aria-hidden="true" />
+        </span>
+        <h3 className="text-sm font-bold">{t(`metric.${series.metric}`)}</h3>
+      </div>
+      {series.average === null ? (
+        <p className="mt-2 text-sm text-muted">{t('metrics.empty')}</p>
+      ) : (
+        <>
+          <div className="mt-2 flex flex-wrap items-end justify-between gap-1">
+            <div>
+              <div className="flex flex-wrap items-baseline gap-x-1.5">
+                <span className="font-display text-[28px] leading-8 font-extrabold tracking-tight">
+                  {formatNumber(shown(series.average), digits)}
+                </span>
+                <span className="text-sm text-muted">{unit}</span>
+              </div>
+              {change !== null && (
+                <span
+                  title={t('metrics.change')}
+                  className={`mt-1 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-bold ${chip}`}
+                >
+                  <ChangeIcon size={13} aria-hidden="true" />
+                  {formatChange(shown(change), digits)} {unit}
+                </span>
+              )}
+            </div>
+            {!detailed && <Sparkline points={series.points} from={from} to={to} color={color} />}
+          </div>
+          {detailed && (
+            <>
+              <MetricChart
+                points={series.points}
+                from={from}
+                to={to}
+                color={color}
+                label={t(`metric.${series.metric}`)}
+                formatValue={(value) => `${formatNumber(shown(value), digits)} ${unit}`}
+              />
+              <div className="flex justify-between text-xs text-muted">
+                <span>{formatDate(from, { day: 'numeric', month: 'short' })}</span>
+                <span>{t('common.today')}</span>
+              </div>
+            </>
+          )}
+        </>
+      )}
+    </article>
+  );
+}

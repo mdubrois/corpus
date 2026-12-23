@@ -1,0 +1,608 @@
+"""HTTP request and response schemas. The OpenAPI schema generated from these is the
+contract."""
+
+# system imports
+from datetime import date, datetime
+from typing import Annotated, Literal
+from uuid import UUID
+
+# third-party imports
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    Secret,
+    StringConstraints,
+    model_validator,
+)
+
+# local imports
+from app.domain.account import BodyModel, ConsentPurpose, Language, UnitSystem
+from app.domain.records import (
+    MAX_DOCUMENT_BYTES,
+    MAX_LINKS,
+    MAX_NAME,
+    MAX_SEQUENCE,
+    MAX_SEVERITY,
+    MAX_TEXT,
+    MAX_UNIT,
+    PIN_RANGE,
+    AppointmentCategory,
+    BodyZone,
+    DocumentType,
+    Metric,
+    Sport,
+)
+
+
+class Request(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Response(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ErrorBody(BaseModel):
+    code: str
+
+
+class ErrorResponse(BaseModel):
+    error: ErrorBody
+
+
+# ---------------------------------------------------------------- account
+
+
+class AuthConfigResponse(Response):
+    google_enabled: bool
+    dev_login_enabled: bool
+
+
+class DevSignInRequest(Request):
+    name: str = Field(min_length=1, max_length=40)
+
+
+class ConsentsResponse(Response):
+    health_storage: bool
+    ai_analysis: bool
+
+
+class SessionResponse(Response):
+    name: str
+    email: str | None
+    has_picture: bool = Field(description="Whether /session/picture has an image.")
+    language: Language
+    body_model: BodyModel
+    unit_system: UnitSystem
+    birth_date: date | None
+    csrf_token: str = Field(description="Send as X-CSRF-Token on every change.")
+    recent_sign_in: bool = Field(description="Needed to export or delete the data.")
+    consent_version: str
+    consents: ConsentsResponse
+    agent: Literal["claude", "sample", "disabled"]
+    documents_enabled: bool = Field(description="Whether files can be stored.")
+
+
+class PreferencesRequest(Request):
+    """What to change. A field left out keeps its saved value; one is needed.
+    A null birth date erases it."""
+
+    language: Language | None = None
+    body_model: BodyModel | None = None
+    unit_system: UnitSystem | None = None
+    birth_date: date | None = None
+
+    @model_validator(mode="after")
+    def _something_to_save(self) -> "PreferencesRequest":
+        if (
+            self.language is None
+            and self.body_model is None
+            and self.unit_system is None
+            and "birth_date" not in self.model_fields_set
+        ):
+            raise ValueError("nothing_to_save")
+        return self
+
+
+class ConsentRequest(Request):
+    purpose: ConsentPurpose
+    granted: bool
+    version: str = Field(max_length=20, description="Version of the text shown.")
+
+
+# ---------------------------------------------------------------- entries
+
+Name = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_NAME)
+]
+Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=MAX_TEXT)]
+Unit = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_UNIT)
+]
+Links = Annotated[list[UUID], Field(max_length=MAX_LINKS)]
+Coordinate = Annotated[float, Field(ge=-PIN_RANGE, le=PIN_RANGE, allow_inf_nan=False)]
+Direction = Annotated[float, Field(ge=-1, le=1, allow_inf_nan=False)]
+
+
+class BodyPinRequest(Request):
+    """A point on the 3D body. Model space in metres: y up, the figure faces +z."""
+
+    position: tuple[Coordinate, Coordinate, Coordinate]
+    normal: tuple[Direction, Direction, Direction]
+
+
+class _EntryRequest(Request):
+    name: Name
+    description: Text = ""
+
+
+class ConditionRequest(_EntryRequest):
+    kind: Literal["condition"]
+    start_date: date
+    end_date: date | None = None
+    zone: BodyZone | None = None
+    pin: BodyPinRequest | None = Field(default=None, description="Needs a zone.")
+
+
+class SymptomRequest(_EntryRequest):
+    kind: Literal["symptom"]
+    date_time: AwareDatetime
+    zone: BodyZone
+    severity: int = Field(ge=0, le=MAX_SEVERITY)
+    pin: BodyPinRequest | None = None
+    condition_ids: Links = []
+
+
+class NoteRequest(_EntryRequest):
+    kind: Literal["note"]
+    date_time: AwareDatetime
+    zone: BodyZone | None = None
+    pin: BodyPinRequest | None = Field(default=None, description="Needs a zone.")
+    condition_ids: Links = []
+    activity_ids: Links = []
+    medication_ids: Links = []
+    food_supplement_ids: Links = []
+    analysis_ids: Links = []
+    appointment_ids: Links = []
+
+
+class MeasurementRequest(_EntryRequest):
+    kind: Literal["measurement"]
+    date_time: AwareDatetime
+    value: float = Field(allow_inf_nan=False)
+    metric: Metric | None = None
+    unit: Unit | None = Field(
+        default=None, description="Required without a metric, which has its own unit."
+    )
+
+
+class MedicationRequest(Request):
+    """Either a medication from a source, or a name typed by the user."""
+
+    kind: Literal["medication"]
+    medication_id: str | None = Field(
+        default=None, max_length=60, pattern=r"^[a-z]+(-[a-z]+)*:[A-Za-z0-9-]+$"
+    )
+    name: Name | None = None
+    description: Text = ""
+    start_date: date
+    end_date: date | None = None
+    posology: str = Field(default="", max_length=200)
+    condition_ids: Links = []
+
+
+class FoodSupplementRequest(_EntryRequest):
+    kind: Literal["food_supplement"]
+    start_date: date
+    end_date: date | None = None
+
+
+class ActivityRequest(_EntryRequest):
+    kind: Literal["activity"]
+    sport: Sport
+    start_time: AwareDatetime
+    end_time: AwareDatetime
+    distance_m: float | None = Field(
+        default=None, ge=0, le=2_000_000, allow_inf_nan=False
+    )
+    calories_kcal: float | None = Field(
+        default=None, ge=0, le=50_000, allow_inf_nan=False
+    )
+
+
+class AppointmentRequest(_EntryRequest):
+    kind: Literal["appointment"]
+    date_time: AwareDatetime
+    condition_ids: Links = []
+    category: AppointmentCategory | None = None
+
+
+EntryRequest = Annotated[
+    ConditionRequest
+    | SymptomRequest
+    | NoteRequest
+    | MeasurementRequest
+    | MedicationRequest
+    | FoodSupplementRequest
+    | ActivityRequest
+    | AppointmentRequest,
+    Field(discriminator="kind"),
+]
+
+
+class _Entry(Response):
+    id: UUID
+    name: str = Field(description="Empty in old entries: show a default title.")
+    description: str
+    created_at: datetime | None = Field(description="Unknown for old entries.")
+    updated_at: datetime | None
+
+
+class BodyPinResponse(Response):
+    position: tuple[float, float, float]
+    normal: tuple[float, float, float]
+
+
+class ConditionResponse(_Entry):
+    kind: Literal["condition"]
+    start_date: date
+    end_date: date | None
+    zone: BodyZone | None = None
+    pin: BodyPinResponse | None = None
+
+
+class SymptomResponse(_Entry):
+    kind: Literal["symptom"]
+    date_time: datetime
+    zone: BodyZone
+    severity: int
+    pin: BodyPinResponse | None = None
+    condition_ids: list[UUID]
+
+
+class NoteResponse(_Entry):
+    kind: Literal["note"]
+    date_time: datetime
+    zone: BodyZone | None = None
+    pin: BodyPinResponse | None = None
+    condition_ids: list[UUID]
+    activity_ids: list[UUID]
+    medication_ids: list[UUID]
+    food_supplement_ids: list[UUID]
+    analysis_ids: list[UUID]
+    appointment_ids: list[UUID]
+
+
+class MeasurementResponse(_Entry):
+    kind: Literal["measurement"]
+    date_time: datetime
+    metric: Metric | None
+    value: float
+    unit: str
+
+
+class MedicationEntryResponse(_Entry):
+    kind: Literal["medication"]
+    medication_id: str
+    source: str
+    country: str | None
+    ingredients: list[str]
+    start_date: date
+    end_date: date | None
+    posology: str
+    condition_ids: list[UUID]
+
+
+class FoodSupplementResponse(_Entry):
+    kind: Literal["food_supplement"]
+    start_date: date
+    end_date: date | None
+
+
+class ActivityResponse(_Entry):
+    kind: Literal["activity"]
+    sport: Sport
+    start_time: datetime
+    end_time: datetime
+    distance_m: float | None
+    calories_kcal: float | None
+
+
+class AppointmentResponse(_Entry):
+    kind: Literal["appointment"]
+    date_time: datetime
+    condition_ids: list[UUID]
+    hidden: bool
+    all_day: bool = Field(description="Show the UTC day of date_time, without a time.")
+    category: AppointmentCategory | None
+    source: Literal["google_calendar"] | None = Field(
+        description="Set if imported: then change it with /appointments only."
+    )
+    location: str = Field(description="From the calendar; empty if unknown.")
+    calendar_url: str | None = Field(description="Page of the event in the calendar.")
+
+
+class DocumentResponse(_Entry):
+    kind: Literal["document"]
+    mime_type: DocumentType
+    sizes: list[int] = Field(description="Bytes of each file; several for a sequence.")
+    text_read: bool = Field(description="Whether its content can be searched.")
+    text_partial: bool = Field(description="Some pages could not be read.")
+    appointment_ids: list[UUID]
+    condition_ids: list[UUID]
+
+
+class FindingResponse(Response):
+    title: str
+    explanation: str
+    uncertainty: str
+    evidence: list[UUID]
+
+
+class AnalysisResponse(_Entry):
+    kind: Literal["analysis"]
+    date_time: datetime
+    findings: list[FindingResponse]
+    questions: list[str]
+    urgent: bool
+    urgent_reason: str
+    is_sample: bool
+    condition_id: UUID | None
+    symptom_ids: list[UUID]
+    measurement_ids: list[UUID]
+    appointment_ids: list[UUID]
+    medication_ids: list[UUID]
+    food_supplement_ids: list[UUID]
+    note_ids: list[UUID]
+    activity_ids: list[UUID]
+
+
+TrackerSourceId = Literal["garmin"]
+
+
+class DailyStepsResponse(Response):
+    count: int | None
+    distance_m: float | None
+
+
+class DailyFloorsResponse(Response):
+    ascended: int | None
+    descended: int | None
+
+
+class DailyCaloriesResponse(Response):
+    resting_kcal: int | None
+    active_kcal: int | None
+
+
+class DailyHeartRateResponse(Response):
+    min_bpm: int | None
+    max_bpm: int | None
+    resting_bpm: int | None
+
+
+class DailyIntensityMinutesResponse(Response):
+    moderate: int | None
+    vigorous: int | None
+
+
+class DailyStressResponse(Response):
+    average: int | None
+    max: int | None
+
+
+class DailyBodyBatteryResponse(Response):
+    min: int | None
+    max: int | None
+    charged: int | None
+    drained: int | None
+
+
+class DailyRespirationResponse(Response):
+    average: int | None
+    min: int | None
+    max: int | None
+
+
+class DailySpo2Response(Response):
+    average_pct: int | None
+    min_pct: int | None
+
+
+class DailySummaryResponse(Response):
+    """One day imported from a tracker. Read-only."""
+
+    id: UUID
+    created_at: datetime | None
+    updated_at: datetime | None
+    kind: Literal["daily_summary"]
+    date: date
+    source: TrackerSourceId
+    steps: DailyStepsResponse | None
+    floors: DailyFloorsResponse | None
+    calories: DailyCaloriesResponse | None
+    heart_rate: DailyHeartRateResponse | None
+    intensity_minutes: DailyIntensityMinutesResponse | None
+    stress: DailyStressResponse | None
+    body_battery: DailyBodyBatteryResponse | None
+    respiration: DailyRespirationResponse | None
+    spo2: DailySpo2Response | None
+
+
+EntryResponse = Annotated[
+    ConditionResponse
+    | SymptomResponse
+    | NoteResponse
+    | MeasurementResponse
+    | MedicationEntryResponse
+    | FoodSupplementResponse
+    | ActivityResponse
+    | AppointmentResponse
+    | DocumentResponse
+    | AnalysisResponse
+    | DailySummaryResponse,
+    Field(discriminator="kind"),
+]
+EntryKind = Literal[
+    "condition",
+    "symptom",
+    "note",
+    "measurement",
+    "medication",
+    "food_supplement",
+    "activity",
+    "appointment",
+    "document",
+    "analysis",
+    "daily_summary",
+]
+
+
+class DocumentUpdateRequest(_EntryRequest):
+    appointment_ids: Links = []
+    condition_ids: Links = []
+
+
+class DocumentRequest(DocumentUpdateRequest):
+    """Announces a document; its content then comes in parts."""
+
+    mime_type: DocumentType
+    sizes: list[Annotated[int, Field(ge=1, le=MAX_DOCUMENT_BYTES)]] = Field(
+        min_length=1,
+        max_length=MAX_SEQUENCE,
+        description="Bytes of each file; several for an image sequence.",
+    )
+
+
+class HiddenRequest(Request):
+    hidden: bool
+
+
+class AppointmentCorrectionRequest(Request):
+    category: AppointmentCategory
+    condition_ids: Links
+
+
+class EntrySearchRequest(Request):
+    """Filters of the timeline. In a body because a name is health data, and addresses
+    end up in logs."""
+
+    kind: EntryKind | None = None
+    limit: int = Field(default=50, ge=1, le=100)
+    offset: int = Field(default=0, ge=0, le=10_000)
+    include_hidden: bool = False
+    name: Annotated[
+        str, StringConstraints(strip_whitespace=True, max_length=MAX_NAME)
+    ] = Field(
+        default="",
+        description="Words of the name, or written in a document. Case and accents "
+        "are ignored.",
+    )
+    start: AwareDatetime | None = Field(
+        default=None,
+        description="Included, with the offset of the user's time zone. Entries that "
+        "have a day only are compared with this day.",
+    )
+    end: AwareDatetime | None = Field(default=None, description="Like start.")
+    condition_id: UUID | None = Field(
+        default=None, description="Only the entries linked to this condition."
+    )
+
+
+class EntryPageResponse(Response):
+    items: list[EntryResponse]
+    total: int
+
+
+# ---------------------------------------------------------------- metrics
+
+
+class MetricPointResponse(Response):
+    occurred_at: datetime
+    value: float
+
+
+class MetricSeriesResponse(Response):
+    metric: Metric
+    points: list[MetricPointResponse]
+    average: float | None
+    change: float | None
+
+
+# ---------------------------------------------------------------- trackers
+
+ApiKey = Annotated[
+    str, StringConstraints(min_length=20, max_length=512, pattern=r"^[\x21-\x7e]+$")
+]
+
+
+class ConnectTrackerRequest(Request):
+    api_key: Secret[ApiKey] = Field(description="Personal API key. Never returned.")
+
+
+class TrackerStatusResponse(Response):
+    connected: bool
+    key_ending: str | None = Field(description="Last three characters of the key.")
+    last_synced_at: datetime | None
+
+
+# ---------------------------------------------------------------- calendar
+
+
+class CalendarAuthorizationResponse(Response):
+    url: str = Field(description="Address of Google where the user gives access.")
+
+
+class ConnectCalendarRequest(Request):
+    """What Google added to the address of the page. In the body, not in the URL."""
+
+    code: Secret[Annotated[str, StringConstraints(min_length=1, max_length=2000)]]
+    state: str = Field(max_length=200)
+
+
+class CalendarStatusResponse(Response):
+    connected: bool
+    last_synced_at: datetime | None
+
+
+# ---------------------------------------------------------------- medications
+
+
+class MedicationSearchRequest(Request):
+    """In the body rather than the URL, so searches never reach access logs."""
+
+    query: str = Field(min_length=3, max_length=100)
+
+
+class MedicationResponse(Response):
+    id: str
+    name: str
+    form: str
+    ingredients: list[str]
+    marketed: bool
+    language: str
+
+
+class MedicationSourceResponse(Response):
+    id: str
+    country: str
+    name: str
+    licence: str
+    url: str
+
+
+class MedicationSearchResponse(Response):
+    items: list[MedicationResponse]
+
+
+# ---------------------------------------------------------------- agent, export
+
+
+class AnalysisRequest(Request):
+    language: Language = Language.ENGLISH
+
+
+class ExportResponse(Response):
+    url: str = Field(description="Single-use download link, valid five minutes.")

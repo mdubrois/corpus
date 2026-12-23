@@ -1,0 +1,265 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { document as scan, importedAppointment, makeSession } from '../../../tests/fixtures';
+import { renderWithProviders } from '../../../tests/render';
+import { ApiError } from '../../shared/api/client';
+import { api } from '../../shared/api/endpoints';
+import EntryRow from '../timeline/EntryRow';
+import { detect, openReader } from './anonymize/detect';
+import { openSource, type Source } from './anonymize/source';
+import DocumentsPage from './DocumentsPage';
+import TextLayer from './TextLayer';
+
+vi.mock('../../shared/api/endpoints', () => ({
+  api: {
+    session: vi.fn(),
+    entries: vi.fn(),
+    startDocument: vi.fn(),
+    putDocumentPart: vi.fn(),
+    finishDocument: vi.fn(),
+    deleteDocument: vi.fn(),
+    updateDocument: vi.fn(),
+    documentPart: vi.fn(),
+    readDocument: vi.fn(),
+    searchEntries: vi.fn(),
+  },
+}));
+// jsdom draws nothing and has no WebAssembly text recognition.
+vi.mock('./anonymize/detect', () => ({ detect: vi.fn(), openReader: vi.fn() }));
+vi.mock('./anonymize/source', async (original) => ({
+  ...(await original<typeof import('./anonymize/source')>()),
+  openSource: vi.fn(),
+}));
+
+const mocked = vi.mocked(api);
+const found = { x: 0.1, y: 0.1, width: 0.2, height: 0.05 };
+const source = {
+  kind: 'image',
+  mimeType: 'image/png',
+  pageCount: 1,
+  page: vi.fn(),
+  anonymize: vi.fn(),
+  close: vi.fn(),
+} satisfies Source;
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  mocked.session.mockResolvedValue(makeSession());
+  mocked.entries.mockImplementation((kind) => {
+    const items = kind === 'document' ? [scan] : [importedAppointment];
+    return Promise.resolve({ items, total: 1 });
+  });
+  mocked.startDocument.mockResolvedValue(scan);
+  mocked.finishDocument.mockResolvedValue(scan);
+  mocked.deleteDocument.mockResolvedValue(undefined);
+  mocked.readDocument.mockResolvedValue({ ...scan, text_read: true });
+  mocked.searchEntries.mockResolvedValue({ items: [], total: 0 });
+  source.page.mockImplementation(() => Promise.resolve(document.createElement('canvas')));
+  source.anonymize.mockResolvedValue([new Blob(['clean'])]);
+  vi.mocked(openSource).mockResolvedValue(source);
+  vi.mocked(detect).mockResolvedValue([[found]]);
+});
+
+async function choose() {
+  await userEvent.click(await screen.findByRole('button', { name: 'Ajouter des documents' }));
+  const file = new File(['original'], 'marie-irm.png', { type: 'image/png' });
+  await userEvent.upload(await screen.findByLabelText('Choisir des fichiers'), file);
+  await userEvent.click(screen.getByRole('button', { name: 'Anonymiser' }));
+}
+
+describe('adding a document', () => {
+  it('saves the checked and anonymised content, linked to the appointment', async () => {
+    renderWithProviders(<EntryRow entry={importedAppointment} />);
+    await userEvent.click(screen.getByRole('button', { name: 'RDV Martin' }));
+    await choose();
+
+    const name = await screen.findByLabelText('Nom');
+    expect(name).toHaveValue('irm'); // "marie-irm.png", without the name of the patient
+    expect(vi.mocked(detect).mock.calls[0]![1]).toMatchObject({ name: 'Marie' });
+    expect(screen.getByRole('button', { name: /^Cadre 1/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Ajouter un cadre' }));
+    await userEvent.clear(name);
+    await userEvent.type(name, 'IRM');
+
+    const save = screen.getByRole('button', { name: 'Enregistrer' });
+    expect(save).toBeDisabled();
+    await userEvent.click(screen.getByLabelText(/J’ai vérifié chaque page/));
+    await userEvent.click(save);
+
+    await waitFor(() => expect(mocked.finishDocument).toHaveBeenCalled());
+    const [boxesOf] = source.anonymize.mock.calls[0]! as Parameters<Source['anonymize']>;
+    expect(boxesOf(0)).toHaveLength(2);
+    expect(mocked.startDocument).toHaveBeenCalledWith({
+      name: 'IRM',
+      description: '',
+      mime_type: 'image/png',
+      sizes: [5],
+      appointment_ids: [importedAppointment.id],
+      condition_ids: [],
+    });
+    expect(await mocked.putDocumentPart.mock.calls[0]![2].text()).toBe('clean');
+  });
+
+  it('can still be done by hand when detection fails, box by box', async () => {
+    vi.mocked(detect).mockRejectedValue(new Error('no worker'));
+    renderWithProviders(<DocumentsPage />);
+    await choose();
+    expect(await screen.findByText(/détection automatique n’a pas fonctionné/)).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Ajouter un cadre' }));
+    screen.getByRole('button', { name: /^Cadre 1/ }).focus();
+    await userEvent.keyboard('{ArrowRight}');
+    await userEvent.keyboard('{Delete}');
+    expect(screen.queryByRole('button', { name: /^Cadre 1/ })).toBeNull();
+  });
+
+  it('explains a file that cannot be opened, and sends nothing', async () => {
+    vi.mocked(openSource).mockRejectedValue(new ApiError(0, 'unreadable_file'));
+    renderWithProviders(<DocumentsPage />);
+    await choose();
+    expect(await screen.findByRole('alert')).toHaveTextContent('ne peut pas être ouvert');
+    await userEvent.click(screen.getByRole('button', { name: 'Passer ce fichier' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(mocked.startDocument).not.toHaveBeenCalled();
+  });
+
+  it('is not offered without a storage', async () => {
+    mocked.session.mockResolvedValue(makeSession({ documents_enabled: false }));
+    renderWithProviders(<DocumentsPage />);
+    expect(await screen.findByText(/n’est pas configurée/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ajouter des documents' })).toBeNull();
+  });
+});
+
+describe('a saved document', () => {
+  it('is listed with its appointment', async () => {
+    renderWithProviders(<EntryRow entry={importedAppointment} />);
+    await userEvent.click(screen.getByRole('button', { name: 'RDV Martin' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(await dialog.findByRole('button', { name: /IRM du genou/ })).toBeInTheDocument();
+  });
+
+  it('can be found with the filters', async () => {
+    const report = {
+      ...scan,
+      id: '00000000-0000-4000-8000-000000000005',
+      name: 'Compte rendu',
+      mime_type: 'application/pdf' as const,
+      appointment_ids: [],
+    };
+    mocked.entries.mockImplementation((kind) => {
+      const items =
+        kind === 'document' ? [scan, report] : kind === 'appointment' ? [importedAppointment] : [];
+      return Promise.resolve({ items, total: items.length });
+    });
+    renderWithProviders(<DocumentsPage />);
+    const listed = () => screen.getAllByRole('listitem').map((item) => item.textContent);
+    expect(await screen.findByText('Compte rendu')).toBeInTheDocument();
+
+    await userEvent.selectOptions(screen.getByLabelText('Type de fichier'), 'PDF');
+    expect(listed()).toEqual([expect.stringContaining('Compte rendu')]);
+    const appointment = await screen.findByLabelText('Lié à un rendez-vous');
+    await userEvent.selectOptions(appointment, importedAppointment.id);
+    expect(screen.getByText('Aucun document ne correspond à ces filtres.')).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Type de fichier'), '');
+    expect(listed()).toEqual([expect.stringContaining('IRM du genou')]);
+    // No document is linked to a condition: there is nothing to choose.
+    expect(screen.queryByLabelText('Liées à une maladie')).toBeNull();
+  });
+
+  it('can be renamed and deleted', async () => {
+    mocked.updateDocument.mockResolvedValue(scan);
+    renderWithProviders(<DocumentsPage />);
+    expect(await screen.findByText('Séquence d’images · 2 images · 2 Mo')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^Modifier/ }));
+    const name = await screen.findByLabelText('Nom');
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Genou droit');
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(mocked.updateDocument).toHaveBeenCalledWith(scan.id, {
+      name: 'Genou droit',
+      description: '',
+      appointment_ids: scan.appointment_ids,
+      condition_ids: [],
+    });
+    await userEvent.click(screen.getByRole('button', { name: /^Supprimer/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Supprimer' }));
+    await waitFor(() => expect(mocked.deleteDocument).toHaveBeenCalledWith(scan.id));
+  });
+});
+
+describe('the content of documents', () => {
+  const agreed = makeSession({
+    agent: 'claude',
+    consents: { health_storage: true, ai_analysis: true },
+  });
+
+  it('is read once a document is saved', async () => {
+    mocked.session.mockResolvedValue(agreed);
+    renderWithProviders(<DocumentsPage />);
+    await choose();
+    await userEvent.click(await screen.findByLabelText(/J’ai vérifié chaque page/));
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(mocked.readDocument).toHaveBeenCalledWith(scan.id));
+  });
+
+  it('can be read for the documents saved before', async () => {
+    mocked.session.mockResolvedValue(agreed);
+    renderWithProviders(<DocumentsPage />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Lire leur texte avec l’IA' }));
+    await waitFor(() => expect(mocked.readDocument).toHaveBeenCalledWith(scan.id));
+  });
+
+  it('is not sent to the AI without consent', async () => {
+    renderWithProviders(<DocumentsPage />);
+    await choose();
+    await userEvent.click(await screen.findByLabelText(/J’ai vérifié chaque page/));
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(mocked.finishDocument).toHaveBeenCalled());
+    expect(mocked.readDocument).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Lire leur texte avec l’IA' })).toBeNull();
+  });
+
+  it('cannot be searched until the AI is agreed to, and the page says so', async () => {
+    mocked.session.mockResolvedValue(makeSession({ agent: 'claude' }));
+    renderWithProviders(<DocumentsPage />);
+    expect(await screen.findByText(/ne peut pas encore être recherché/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'J’accepte' })).toBeInTheDocument();
+  });
+
+  it('is searched by the server', async () => {
+    mocked.searchEntries.mockResolvedValue({ items: [scan], total: 1 });
+    renderWithProviders(<DocumentsPage />);
+    const search = await screen.findByLabelText('Rechercher par nom ou contenu');
+    await userEvent.type(search, 'ménisque');
+    await waitFor(() =>
+      expect(mocked.searchEntries).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: 'document', name: 'ménisque' }),
+      ),
+    );
+    expect(await screen.findByText('IRM du genou')).toBeInTheDocument();
+  });
+});
+
+describe('the text of a PDF page', () => {
+  it('is laid over its picture, word by word, and the reader is stopped', async () => {
+    const box = { x: 0.1, y: 0.2, width: 0.3, height: 0.02 };
+    const reader = {
+      read: vi.fn().mockResolvedValue([[{ text: 'Ménisque', box }]]),
+      close: vi.fn(),
+    };
+    vi.mocked(openReader).mockResolvedValue(reader);
+    const { unmount } = renderWithProviders(<TextLayer source={source} page={0} />);
+    const word = await screen.findByText('Ménisque');
+    expect(word).toHaveStyle({ left: '10%', top: '20%' });
+    unmount();
+    await waitFor(() => expect(reader.close).toHaveBeenCalled());
+  });
+
+  it('says when it cannot be read', async () => {
+    vi.mocked(openReader).mockRejectedValue(new Error('no WebAssembly'));
+    renderWithProviders(<TextLayer source={source} page={0} />);
+    expect(await screen.findByText(/ne peut pas être sélectionné/)).toBeInTheDocument();
+  });
+});
