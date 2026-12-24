@@ -471,8 +471,8 @@ export interface paths {
     put?: never;
     /**
      * Answer From Documents
-     * @description Write an answer from what a search found. Separate, so that the documents are
-     *     shown without waiting for it.
+     * @description Write an answer from what a search found, sent as it is written. Separate from
+     *     the search, so that the documents are shown without waiting for it.
      */
     post: operations['answer_from_documents_api_documents_answer_post'];
     delete?: never;
@@ -818,6 +818,80 @@ export interface components {
       note_ids: string[];
       /** Activity Ids */
       activity_ids: string[];
+    };
+    /** AnswerDoneEvent */
+    AnswerDoneEvent: {
+      /**
+       * Type
+       * @default done
+       * @constant
+       */
+      type: 'done';
+      /** Source Ids */
+      source_ids: string[];
+      /** Urgent */
+      urgent: boolean;
+    };
+    /** AnswerErrorEvent */
+    AnswerErrorEvent: {
+      /**
+       * Type
+       * @default error
+       * @constant
+       */
+      type: 'error';
+      /**
+       * Code
+       * @description The answer could not be finished.
+       */
+      code: string;
+    };
+    /**
+     * AnswerLine
+     * @description One line of an answer, sent as it is written.
+     */
+    AnswerLine:
+      | components['schemas']['AnswerStartedEvent']
+      | components['schemas']['AnswerUrgentEvent']
+      | components['schemas']['AnswerTextEvent']
+      | components['schemas']['AnswerDoneEvent']
+      | components['schemas']['AnswerErrorEvent'];
+    /** AnswerStartedEvent */
+    AnswerStartedEvent: {
+      /**
+       * Type
+       * @default start
+       * @constant
+       */
+      type: 'start';
+      /**
+       * Documents
+       * @description Documents read to answer. 0: none has a text, nothing follows.
+       */
+      documents: number;
+    };
+    /** AnswerTextEvent */
+    AnswerTextEvent: {
+      /**
+       * Type
+       * @default text
+       * @constant
+       */
+      type: 'text';
+      /**
+       * Text
+       * @description The next piece of the answer.
+       */
+      text: string;
+    };
+    /** AnswerUrgentEvent */
+    AnswerUrgentEvent: {
+      /**
+       * Type
+       * @default urgent
+       * @constant
+       */
+      type: 'urgent';
     };
     /**
      * AppointmentCategory
@@ -1558,11 +1632,6 @@ export interface components {
        * @description What a search found, best first.
        */
       sources: components['schemas']['DocumentSource'][];
-    };
-    /** DocumentAnswerResponse */
-    DocumentAnswerResponse: {
-      /** @description Null: none of these documents has a text. */
-      answer: components['schemas']['WrittenAnswer'] | null;
     };
     /** DocumentMatchResponse */
     DocumentMatchResponse: {
@@ -2374,15 +2443,6 @@ export interface components {
      * @enum {string}
      */
     UnitSystem: 'metric' | 'imperial';
-    /** WrittenAnswer */
-    WrittenAnswer: {
-      /** Text */
-      text: string;
-      /** Source Ids */
-      source_ids: string[];
-      /** Urgent */
-      urgent: boolean;
-    };
   };
   responses: never;
   parameters: never;
@@ -4719,7 +4779,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['DocumentAnswerResponse'];
+          'application/x-ndjson': components['schemas']['AnswerLine'];
         };
       };
       /** @description Unauthorized */
@@ -4728,7 +4788,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['ErrorResponse'];
+          'application/x-ndjson': components['schemas']['ErrorResponse'];
         };
       };
       /** @description Forbidden */
@@ -4737,7 +4797,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['ErrorResponse'];
+          'application/x-ndjson': components['schemas']['ErrorResponse'];
         };
       };
       /** @description Not Found */
@@ -4746,7 +4806,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['ErrorResponse'];
+          'application/x-ndjson': components['schemas']['ErrorResponse'];
         };
       };
       /** @description Conflict */
@@ -4755,7 +4815,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['ErrorResponse'];
+          'application/x-ndjson': components['schemas']['ErrorResponse'];
         };
       };
       /** @description Unprocessable Content */
@@ -4764,7 +4824,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['ErrorResponse'];
+          'application/x-ndjson': components['schemas']['ErrorResponse'];
         };
       };
       /** @description Too Many Requests */
@@ -4773,7 +4833,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['ErrorResponse'];
+          'application/x-ndjson': components['schemas']['ErrorResponse'];
         };
       };
       /** @description Service Unavailable */
@@ -4782,7 +4842,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['ErrorResponse'];
+          'application/x-ndjson': components['schemas']['ErrorResponse'];
         };
       };
     };

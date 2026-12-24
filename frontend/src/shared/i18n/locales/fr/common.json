@@ -696,6 +696,10 @@
       "answer": "Réponse",
       "sources": "D’après : {{names}}",
       "urgent": "Cela peut nécessiter un avis médical rapide.",
+      "searching": "Recherche dans vos documents…",
+      "preparing": "Préparation de la réponse…",
+      "reading_one": "Lecture de {{count}} document…",
+      "reading_other": "Lecture de {{count}} documents…",
       "writing": "Rédaction de la réponse…",
       "answerFailed": "La réponse n’a pas pu être rédigée. Les documents trouvés sont listés ci-dessous.",
       "disclaimer": "Rédigé par une IA, qui peut se tromper. Ce n’est ni un diagnostic ni un avis médical : vérifiez les documents et parlez-en à un professionnel de santé."

@@ -3,6 +3,7 @@
 # system imports
 import asyncio
 import io
+import json
 import zipfile
 from typing import Any
 
@@ -358,6 +359,10 @@ def add_read(browser: Browser, reader: FakeReader, text: str) -> str:
     return document_id
 
 
+def lines(response: Any) -> list[dict[str, Any]]:
+    return [json.loads(line) for line in response.text.splitlines()]
+
+
 def search(
     browser: Browser, query: str, *, ai: bool = True
 ) -> list[tuple[str, str | None]]:
@@ -490,18 +495,22 @@ def test_an_answer_is_written_from_what_a_search_found() -> None:
     sources = [{k: item[k] for k in ("document_id", "positions")} for item in items]
     body = {"query": "genou de Marie", "sources": sources}
     response = browser.call("POST", "/documents/answer", json=body)
-    assert response.json()["answer"] == {
-        "text": "Answer",
-        "source_ids": [second],
-        "urgent": False,
-    }
+    assert response.headers["content-type"] == "application/x-ndjson"
+    assert response.headers["cache-control"] == "no-store"
+    assert lines(response) == [
+        {"type": "start", "documents": 1},
+        {"type": "text", "text": "Ans"},
+        {"type": "text", "text": "wer"},
+        {"type": "done", "source_ids": [second], "urgent": False},
+    ]
     [(question, excerpts, _)] = writer.asked
     assert question == "genou de […]"
     assert [excerpt.text for excerpt in excerpts] == ["Genou opéré"]
 
     writer.error = Unavailable("agent_busy")
     response = browser.call("POST", "/documents/answer", json=body)
-    assert code(response) == (503, "agent_busy")
+    # Already sending: the failure is a line.
+    assert lines(response)[-1] == {"type": "error", "code": "agent_busy"}
     browser.consent("ai_analysis", granted=False)
     response = browser.call("POST", "/documents/answer", json=body)
     assert code(response) == (403, "ai_consent_required")
@@ -519,5 +528,6 @@ def test_an_answer_is_not_written_from_the_documents_of_someone_else() -> None:
         "query": "genou",
         "sources": [{"document_id": document_id, "positions": [0]}],
     }
-    assert other.call("POST", "/documents/answer", json=body).json() == {"answer": None}
+    response = other.call("POST", "/documents/answer", json=body)
+    assert lines(response) == [{"type": "start", "documents": 0}]
     assert writer.asked == []

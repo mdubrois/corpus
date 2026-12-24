@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { request, setCsrfToken, setSignedOutHandler } from './client';
+import { request, setCsrfToken, setSignedOutHandler, requestLines } from './client';
 
 const fetchMock = vi.fn();
 const reply = (status: number, body: unknown) =>
@@ -38,5 +38,22 @@ describe('request', () => {
   it('reports a network failure', async () => {
     fetchMock.mockRejectedValue(new TypeError('offline'));
     await expect(request('GET', '/entries')).rejects.toMatchObject({ code: 'network_error' });
+  });
+});
+
+describe('an answer sent as it is written', () => {
+  it('is read line by line, however it is cut', async () => {
+    const bytes = new TextEncoder().encode('{"t":"é"}\n{"t":2}\n');
+    const body = new ReadableStream({
+      start(controller) {
+        for (const byte of bytes) controller.enqueue(new Uint8Array([byte]));
+        controller.close();
+      },
+    });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body)));
+    const lines: unknown[] = [];
+    await requestLines('POST', '/x', {}, (line) => lines.push(line));
+    expect(lines).toEqual([{ t: 'é' }, { t: 2 }]);
+    vi.unstubAllGlobals();
   });
 });

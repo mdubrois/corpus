@@ -1,11 +1,14 @@
 """Documents of the signed-in user: anonymised in the browser, sent in parts."""
 
 # system imports
+from collections.abc import AsyncIterator
 from typing import Annotated
 from uuid import UUID
 
 # third-party imports
 from fastapi import APIRouter, Depends, Path, Request, Response, status
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
 
 from app.adapters.inbound.dependencies import (
     ANSWER_LIMITS,
@@ -22,16 +25,30 @@ from app.adapters.inbound.dependencies import (
 )
 from app.adapters.inbound.routers.twin import to_response, unique_ids
 from app.adapters.inbound.schemas import (
+    AnswerDoneEvent,
+    AnswerErrorEvent,
+    AnswerLine,
+    AnswerStartedEvent,
+    AnswerTextEvent,
+    AnswerUrgentEvent,
     DocumentAnswerRequest,
-    DocumentAnswerResponse,
     DocumentRequest,
     DocumentResponse,
     DocumentSearchRequest,
     DocumentSearchResponse,
     DocumentUpdateRequest,
 )
+from app.adapters.inbound.security import log_exception
 
 # local imports
+from app.domain.errors import Unavailable
+from app.domain.search import (
+    AnswerDone,
+    AnswerEvent,
+    AnswerStarted,
+    TextWritten,
+    UrgentFound,
+)
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 _write = Depends(limit_by_account("write", WRITE_LIMITS))
@@ -98,9 +115,16 @@ async def search_documents(
     return {"items": matches}
 
 
+class NdjsonResponse(StreamingResponse):
+    """One JSON object per line."""
+
+    media_type = "application/x-ndjson"
+
+
 @router.post(
     "/answer",
-    response_model=DocumentAnswerResponse,
+    response_class=NdjsonResponse,
+    responses={200: {"model": AnswerLine}},
     status_code=status.HTTP_200_OK,
     dependencies=[
         Depends(require_ai_consent),
@@ -109,14 +133,15 @@ async def search_documents(
 )
 async def answer_from_documents(
     body: DocumentAnswerRequest,
+    request: Request,
     caller: CallerDep,
     twin_id: TwinDep,
     container: ContainerDep,
-) -> object:
-    """Write an answer from what a search found. Separate, so that the documents are
-    shown without waiting for it."""
+) -> NdjsonResponse:
+    """Write an answer from what a search found, sent as it is written. Separate from
+    the search, so that the documents are shown without waiting for it."""
     account = caller.account
-    answer = await container.documents.answer(
+    events = await container.documents.answer(
         twin_id,
         body.query,
         [(str(source.document_id), source.positions) for source in body.sources],
@@ -125,7 +150,35 @@ async def answer_from_documents(
         birth_date=account.birth_date,
         language=account.language,
     )
-    return {"answer": answer}
+    return NdjsonResponse(_lines(request, events))
+
+
+async def _lines(
+    request: Request, events: AsyncIterator[AnswerEvent]
+) -> AsyncIterator[str]:
+    """The status is already sent when a failure happens here: it is told in a line."""
+    try:
+        async for event in events:
+            yield _line(event).model_dump_json() + "\n"
+    except Unavailable as error:
+        yield AnswerErrorEvent(code=error.code).model_dump_json() + "\n"
+    except Exception as error:
+        log_exception(request, error)
+        yield AnswerErrorEvent(code="internal_error").model_dump_json() + "\n"
+
+
+def _line(event: AnswerEvent) -> BaseModel:
+    match event:
+        case AnswerStarted(documents):
+            return AnswerStartedEvent(documents=documents)
+        case UrgentFound():
+            return AnswerUrgentEvent()
+        case TextWritten(text):
+            return AnswerTextEvent(text=text)
+        case AnswerDone(source_ids, urgent):
+            return AnswerDoneEvent.model_validate(
+                {"source_ids": source_ids, "urgent": urgent}
+            )
 
 
 @router.put(

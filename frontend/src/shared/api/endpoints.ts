@@ -1,12 +1,12 @@
 /** One function per backend route. Components use these through feature hooks. */
-import { request, requestBlob } from './client';
+import { request, requestLines, requestBlob } from './client';
 import type {
+  AnswerLine,
   Analysis,
   AppointmentCategory,
   AuthConfig,
   CalendarStatus,
   ConsentPurpose,
-  DocumentAnswer,
   DocumentAnswerRequest,
   DocumentEntry,
   DocumentRequest,
@@ -77,9 +77,12 @@ export const api = {
   /** What is searched is health data: in the body, never in the address. */
   searchDocuments: (search: DocumentSearchRequest) =>
     request<DocumentSearch>('POST', '/documents/search', search),
-  /** Written by the AI from what a search found. */
-  answerFromDocuments: (question: DocumentAnswerRequest) =>
-    request<DocumentAnswer>('POST', '/documents/answer', question),
+  /** Written by the AI from what a search found, and received as it is written. */
+  answerFromDocuments: (
+    question: DocumentAnswerRequest,
+    onLine: (line: AnswerLine) => void,
+    signal?: AbortSignal,
+  ) => requestLines<AnswerLine>('POST', '/documents/answer', question, onLine, signal),
   documentPart: (id: string, number: number) => requestBlob(`/documents/${id}/parts/${number}`),
   updateDocument: (id: string, document: DocumentUpdate) =>
     request<DocumentEntry>('PUT', `/documents/${id}`, document),

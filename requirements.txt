@@ -68,7 +68,9 @@ idna==3.22
     #   httpx2
     #   requests
 jiter==0.21.0
-    # via anthropic
+    # via
+    #   anthropic
+    #   corpus-backend
 joserfc==1.8.0
     # via authlib
 opentelemetry-api==1.46.2

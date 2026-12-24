@@ -1,11 +1,12 @@
 """Ports of the search of documents by meaning."""
 
 # system imports
+from collections.abc import AsyncIterator
 from typing import Protocol
 
 # local imports
 from app.domain.account import Language
-from app.domain.search import Chunk, Excerpt, Written
+from app.domain.search import AnswerPiece, Chunk, Excerpt
 
 
 class Embedder(Protocol):
@@ -32,10 +33,11 @@ class QueryExpander(Protocol):
 class AnswerWriter(Protocol):
     """Answers a question from excerpts of the user's documents."""
 
-    async def answer(
+    def answer(
         self, question: str, excerpts: list[Excerpt], language: Language
-    ) -> Written:
-        """Raises ``Unavailable``."""
+    ) -> AsyncIterator[AnswerPiece]:
+        """The answer as it is written, then ``Written`` once it is whole. Raises
+        ``Unavailable``, possibly after some pieces."""
         ...
 
 

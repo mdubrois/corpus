@@ -16,7 +16,7 @@ import type { Period, Range } from '../timeline/period';
 import PeriodFields from '../timeline/PeriodFields';
 import { extensions } from './documentType';
 import { filterDocuments } from './filter';
-import SearchAnswer from './SearchAnswer';
+import SearchAnswer, { SearchProgress } from './SearchAnswer';
 import { useDocumentAnswer, useDocumentSearch } from './useDocuments';
 
 interface Option {
@@ -117,7 +117,12 @@ export default function DocumentList({ documents }: { documents: DocumentEntry[]
       : scoped;
   // While searching, the best match first; a match on a part of the name stays on top.
   const rank = (id: string) => matches.get(id)?.rank ?? -1;
-  const shown = [...filtered].sort((a, b) => rank(a.id) - rank(b.id));
+  // Once the answer is written, only the documents the AI took it from are listed. Until
+  // then, and if there is no answer, everything found is.
+  const written = ai && result && !answer.isError && answer.data?.done ? answer.data : null;
+  const shown = filtered
+    .filter(({ id }) => !written || written.sourceIds.includes(id))
+    .sort((a, b) => rank(a.id) - rank(b.id));
 
   return (
     <>
@@ -191,17 +196,30 @@ export default function DocumentList({ documents }: { documents: DocumentEntry[]
           )}
         </div>
       </div>
-      {search.isFetching && <Loading />}
+      {search.isFetching &&
+        (ai ? <SearchProgress step={t('documents.ai.searching')} /> : <Loading />)}
       <FormError error={search.error} />
       {answer.isFetching && (
-        <p role="status" className="mt-3 text-sm text-muted">
-          {t('documents.ai.writing')}
-        </p>
+        <SearchProgress
+          step={
+            !answer.data
+              ? t('documents.ai.preparing')
+              : answer.data.text
+                ? t('documents.ai.writing')
+                : t('documents.ai.reading', { count: answer.data.documents })
+          }
+        />
       )}
       {ai && result && answer.isError && (
-        <p className="mt-3 text-sm font-bold">{t('documents.ai.answerFailed')}</p>
+        <div className="mt-3 space-y-1 text-sm font-bold">
+          {/* What was written is dropped, but not a warning already given. */}
+          {answer.data?.urgent && <p role="alert">{t('documents.ai.urgent')}</p>}
+          <p>{t('documents.ai.answerFailed')}</p>
+        </div>
       )}
-      {ai && result && answer.data && <SearchAnswer answer={answer.data} documents={documents} />}
+      {ai && result && !answer.isError && answer.data && (
+        <SearchAnswer answer={answer.data} documents={documents} />
+      )}
       <ul className="mt-3 divide-y divide-line">
         {shown.map((document) => (
           <EntryRow

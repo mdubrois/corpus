@@ -696,6 +696,10 @@
       "answer": "Answer",
       "sources": "From: {{names}}",
       "urgent": "This may need prompt medical attention.",
+      "searching": "Searching your documents…",
+      "preparing": "Preparing the answer…",
+      "reading_one": "Reading {{count}} document…",
+      "reading_other": "Reading {{count}} documents…",
       "writing": "Writing the answer…",
       "answerFailed": "The answer could not be written. The documents found are listed below.",
       "disclaimer": "Written by an AI, which can make mistakes. This is neither a diagnosis nor medical advice: check the documents and talk to a healthcare professional."

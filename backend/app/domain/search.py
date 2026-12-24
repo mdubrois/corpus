@@ -59,19 +59,44 @@ class Excerpt:
 
 
 @dataclass(frozen=True)
-class Written:
-    """An answer of the AI. ``sources`` are positions in the excerpts, from 0."""
+class AnswerStarted:
+    """An answer is about to be written from this many documents. 0: none of those
+    found has a text, and nothing else follows."""
+
+    documents: int
+
+
+@dataclass(frozen=True)
+class UrgentFound:
+    """Told as soon as the AI says so, without waiting for the whole answer."""
+
+
+@dataclass(frozen=True)
+class TextWritten:
+    """The next piece of an answer."""
 
     text: str
+
+
+@dataclass(frozen=True)
+class Written:
+    """End of an answer of the AI. ``sources`` are positions in the excerpts,
+    from 0."""
+
     sources: list[int]
     urgent: bool
 
 
 @dataclass(frozen=True)
-class Answer:
-    text: str
+class AnswerDone:
+    """End of an answer, with the documents it relies on."""
+
     source_ids: list[str]
     urgent: bool
+
+
+type AnswerPiece = UrgentFound | TextWritten | Written
+type AnswerEvent = AnswerStarted | UrgentFound | TextWritten | AnswerDone
 
 
 def context_around(text: str, positions: Sequence[int]) -> str:

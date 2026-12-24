@@ -35,10 +35,13 @@ from app.domain.records import (
 )
 from app.domain.search import (
     MAX_SOURCES,
-    Answer,
+    AnswerDone,
+    AnswerEvent,
+    AnswerStarted,
     Chunk,
     Excerpt,
     Match,
+    Written,
     context_around,
     find_terms,
     find_words,
@@ -272,10 +275,13 @@ class DocumentService:
         email: str | None,
         birth_date: date | None,
         language: Language,
-    ) -> Answer | None:
+    ) -> AsyncIterator[AnswerEvent]:
         """Write an answer from what was found, as (document id, positions), best
         first. The query and excerpts are sent to an AI, without the user's identity:
-        it needs their consent. None if no document has a text."""
+        it needs their consent.
+
+        What can be refused is checked here; the returned events are then written
+        as the AI answers."""
         if self._writer is None:
             raise Unavailable("agent_disabled")
         documents = {
@@ -297,12 +303,26 @@ class DocumentService:
             excerpts.append(Excerpt(title, context))
             if len(sources) == MAX_SOURCES:
                 break
-        if not excerpts:
-            return None
         sent = redact_identity(query, name, email, birth_date)
-        written = await self._writer.answer(sent, excerpts, language)
-        cited = [sources[n] for n in written.sources if 0 <= n < len(sources)]
-        return Answer(written.text, list(dict.fromkeys(cited)), written.urgent)
+        return self._write(self._writer, sent, sources, excerpts, language)
+
+    async def _write(
+        self,
+        writer: AnswerWriter,
+        query: str,
+        sources: list[str],
+        excerpts: list[Excerpt],
+        language: Language,
+    ) -> AsyncIterator[AnswerEvent]:
+        yield AnswerStarted(len(excerpts))
+        if not excerpts:
+            return
+        async for piece in writer.answer(query, excerpts, language):
+            if isinstance(piece, Written):
+                cited = [sources[n] for n in piece.sources if 0 <= n < len(sources)]
+                yield AnswerDone(list(dict.fromkeys(cited)), piece.urgent)
+            else:
+                yield piece
 
     async def _expand(self, query: str) -> list[str]:
         if self._expander is None:

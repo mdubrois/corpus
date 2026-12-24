@@ -1,6 +1,7 @@
 """Test doubles and a small HTTP client that behaves like the frontend."""
 
 # system imports
+from collections.abc import AsyncIterator
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from urllib.parse import parse_qs, urlencode, urlsplit
@@ -29,7 +30,13 @@ from app.domain.records import (
     DocumentText,
     DocumentType,
 )
-from app.domain.search import Excerpt, Written, normalize
+from app.domain.search import (
+    AnswerPiece,
+    Excerpt,
+    TextWritten,
+    Written,
+    normalize,
+)
 from app.main import create_app
 
 ORIGIN = "http://localhost:5173"
@@ -221,11 +228,13 @@ class FakeWriter:
 
     async def answer(
         self, question: str, excerpts: list[Excerpt], language: Language
-    ) -> Written:
+    ) -> AsyncIterator[AnswerPiece]:
         self.asked.append((question, excerpts, language))
+        yield TextWritten("Ans")
         if self.error:
             raise self.error
-        return Written("Answer", [0, 9], False)
+        yield TextWritten("wer")
+        yield Written([0, 9], False)
 
 
 class FakeCategorizer:

@@ -1,7 +1,13 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { ApiError } from '../../shared/api/client';
 import { api } from '../../shared/api/endpoints';
-import type { DocumentEntry, DocumentSearch, DocumentUpdate } from '../../shared/api/types';
+import type {
+  AnswerLine,
+  DocumentEntry,
+  DocumentSearch,
+  DocumentUpdate,
+} from '../../shared/api/types';
 import { useSession } from '../auth/useSession';
 import { allEntries, useRefreshTwin } from '../entries/useEntries';
 import { downloadDocument } from './upload';
@@ -65,14 +71,51 @@ export function useDocumentSearch(query: string, ai: boolean, scope: string[] | 
   });
 }
 
-/** The answer of the AI, asked once the documents are found and shown. */
+export interface WrittenAnswer {
+  /** How many documents it is written from. */
+  documents: number;
+  text: string;
+  urgent: boolean;
+  sourceIds: string[];
+  done: boolean;
+}
+
+/** The answer of the AI, asked once the documents are found and shown. ``data`` grows
+ * while it is written; null: none of the documents has a text. */
 export function useDocumentAnswer(query: string, found: DocumentSearch['items'] | undefined) {
+  const client = useQueryClient();
   const sources = (found ?? [])
     .slice(0, 20)
     .map(({ document_id, positions }) => ({ document_id, positions }));
   return useQuery({
     queryKey: ['entries', 'document-answer', query, sources],
-    queryFn: async () => (await api.answerFromDocuments({ query, sources })).answer,
+    queryFn: async ({ queryKey, signal }): Promise<WrittenAnswer | null> => {
+      let answer: WrittenAnswer | null = null;
+      let failure: string | null = null;
+      const onLine = (line: AnswerLine) => {
+        if (line.type === 'error') failure = line.code ?? 'unknown';
+        else if (line.type === 'start') {
+          if (line.documents > 0) {
+            const { documents } = line;
+            answer = { documents, text: '', urgent: false, sourceIds: [], done: false };
+          }
+        } else if (answer) {
+          if (line.type === 'urgent') answer = { ...answer, urgent: true };
+          else if (line.type === 'text') answer = { ...answer, text: answer.text + line.text };
+          else {
+            const { source_ids: sourceIds, urgent } = line;
+            answer = { ...answer, sourceIds, urgent, done: true };
+          }
+        }
+        client.setQueryData(queryKey, answer);
+      };
+      await api.answerFromDocuments({ query, sources }, onLine, signal);
+      if (failure) throw new ApiError(200, failure);
+      // Cut before the end: what was received is not a whole answer.
+      const whole = answer as WrittenAnswer | null;
+      if (whole && !whole.done) throw new ApiError(0, 'network_error');
+      return whole;
+    },
     enabled: sources.length > 0,
     gcTime: 0,
     staleTime: Infinity,

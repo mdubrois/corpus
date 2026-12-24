@@ -12,6 +12,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    RootModel,
     Secret,
     StringConstraints,
     model_validator,
@@ -616,16 +617,43 @@ class DocumentAnswerRequest(Request):
     )
 
 
-class WrittenAnswer(Response):
-    text: str
+class AnswerStartedEvent(Response):
+    type: Literal["start"] = "start"
+    documents: int = Field(
+        description="Documents read to answer. 0: none has a text, nothing follows."
+    )
+
+
+class AnswerUrgentEvent(Response):
+    type: Literal["urgent"] = "urgent"
+
+
+class AnswerTextEvent(Response):
+    type: Literal["text"] = "text"
+    text: str = Field(description="The next piece of the answer.")
+
+
+class AnswerDoneEvent(Response):
+    type: Literal["done"] = "done"
     source_ids: list[UUID]
     urgent: bool
 
 
-class DocumentAnswerResponse(Response):
-    answer: WrittenAnswer | None = Field(
-        description="Null: none of these documents has a text."
-    )
+class AnswerErrorEvent(Response):
+    type: Literal["error"] = "error"
+    code: str = Field(description="The answer could not be finished.")
+
+
+class AnswerLine(
+    RootModel[
+        AnswerStartedEvent
+        | AnswerUrgentEvent
+        | AnswerTextEvent
+        | AnswerDoneEvent
+        | AnswerErrorEvent
+    ]
+):
+    """One line of an answer, sent as it is written."""
 
 
 class MedicationSearchRequest(Request):

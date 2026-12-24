@@ -13,6 +13,7 @@ dependencies = [
     "pyjwt[crypto]>=2.10",
     "httpx>=0.28",
     "anthropic>=0.75",
+    "jiter>=0.8",
     "garmin-connect-personal-api-python>=1.1.0",
     "vercel-blob>=0.6.6",
     "pypdf>=5",

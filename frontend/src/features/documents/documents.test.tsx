@@ -1,10 +1,11 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { document as scan, importedAppointment, makeSession } from '../../../tests/fixtures';
 import { renderWithProviders } from '../../../tests/render';
 import { ApiError } from '../../shared/api/client';
+import type { AnswerLine } from '../../shared/api/types';
 import { api } from '../../shared/api/endpoints';
 import EntryRow from '../timeline/EntryRow';
 import { detect, openReader } from './anonymize/detect';
@@ -265,23 +266,75 @@ describe('the content of documents', () => {
     mocked.searchDocuments.mockResolvedValue({
       items: [{ document_id: scan.id, passage: null, positions: [0] }],
     });
-    let write: (value: Awaited<ReturnType<typeof api.answerFromDocuments>>) => void = () => {};
-    mocked.answerFromDocuments.mockReturnValue(new Promise((resolve) => (write = resolve)));
+    let send: (line: AnswerLine) => void = () => {};
+    let end: () => void = () => {};
+    mocked.answerFromDocuments.mockImplementation((_, onLine) => {
+      send = (line) => act(() => onLine(line));
+      return new Promise((resolve) => (end = resolve));
+    });
     renderWithProviders(<DocumentsPage />);
     await userEvent.click(await screen.findByRole('button', { name: 'IA' }));
     await userEvent.type(screen.getByLabelText(/Rechercher par nom/), 'mon genou ?');
     expect(mocked.searchDocuments).not.toHaveBeenCalled(); // only on Enter
     await userEvent.keyboard('{Enter}');
-    expect(await screen.findByText('Rédaction de la réponse…')).toBeInTheDocument();
+    expect(await screen.findByText('Préparation de la réponse…')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'IRM du genou' })).toBeInTheDocument();
-    expect(mocked.answerFromDocuments).toHaveBeenCalledWith({
-      query: 'mon genou ?',
-      sources: [{ document_id: scan.id, positions: [0] }],
-    });
-    write({ answer: { text: 'Une fissure est décrite.', source_ids: [scan.id], urgent: false } });
-    expect(await screen.findByText('Une fissure est décrite.')).toBeInTheDocument();
-    expect(screen.getByText(/D’après : IRM du genou/)).toBeInTheDocument();
+    expect(mocked.answerFromDocuments).toHaveBeenCalledWith(
+      { query: 'mon genou ?', sources: [{ document_id: scan.id, positions: [0] }] },
+      expect.any(Function),
+      expect.any(AbortSignal),
+    );
+    send({ type: 'start', documents: 1 });
+    expect(await screen.findByText('Lecture de 1 document…')).toBeInTheDocument();
+    send({ type: 'text', text: '## Genou\n\n- Une **fiss' });
+    expect(await screen.findByRole('heading', { name: 'Genou' })).toBeInTheDocument();
+    expect(screen.getByText('Rédaction de la réponse…')).toBeInTheDocument();
     expect(screen.getByText(/ni un diagnostic/)).toBeInTheDocument();
+    send({ type: 'text', text: 'ure** est décrite.' });
+    send({ type: 'done', source_ids: [scan.id], urgent: false });
+    end();
+    expect(await screen.findByText(/D’après : IRM du genou/)).toBeInTheDocument();
+    expect(screen.getByText('fissure').tagName).toBe('STRONG');
+    await waitFor(() => expect(screen.queryByText('Rédaction de la réponse…')).toBeNull());
+  });
+
+  it('lists only the documents the AI took its answer from', async () => {
+    mocked.session.mockResolvedValue(agreed);
+    const other = { ...scan, id: 'other', name: 'Facture' };
+    mocked.entries.mockResolvedValue({ items: [scan, other], total: 2 });
+    mocked.searchDocuments.mockResolvedValue({
+      items: [scan, other].map(({ id }) => ({ document_id: id, passage: null, positions: [0] })),
+    });
+    mocked.answerFromDocuments.mockImplementation(async (_, onLine) => {
+      onLine({ type: 'start', documents: 2 });
+      onLine({ type: 'text', text: 'Une fissure.' });
+      onLine({ type: 'done', source_ids: [scan.id], urgent: false });
+    });
+    renderWithProviders(<DocumentsPage />);
+    await userEvent.click(await screen.findByRole('button', { name: 'IA' }));
+    await userEvent.type(screen.getByLabelText(/Rechercher par nom/), 'genou{Enter}');
+    expect(await screen.findByText('Une fissure.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'IRM du genou' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Facture' })).toBeNull();
+  });
+
+  it('drops an answer that could not be finished, but not its warning', async () => {
+    mocked.session.mockResolvedValue(agreed);
+    mocked.searchDocuments.mockResolvedValue({
+      items: [{ document_id: scan.id, passage: null, positions: [0] }],
+    });
+    mocked.answerFromDocuments.mockImplementation(async (_, onLine) => {
+      onLine({ type: 'start', documents: 1 });
+      onLine({ type: 'urgent' });
+      onLine({ type: 'text', text: 'Début coupé' });
+      onLine({ type: 'error', code: 'agent_unavailable' });
+    });
+    renderWithProviders(<DocumentsPage />);
+    await userEvent.click(await screen.findByRole('button', { name: 'IA' }));
+    await userEvent.type(screen.getByLabelText(/Rechercher par nom/), 'genou{Enter}');
+    expect(await screen.findByText(/n’a pas pu être rédigée/)).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('avis médical rapide');
+    expect(screen.queryByText('Début coupé')).toBeNull();
   });
 
   it('asks for the consent when the AI button is used without it', async () => {

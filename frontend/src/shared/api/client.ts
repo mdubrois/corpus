@@ -30,7 +30,12 @@ export function setSignedOutHandler(handler: () => void): void {
 
 type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
 
-async function send(method: Method, path: string, body?: unknown): Promise<Response> {
+async function send(
+  method: Method,
+  path: string,
+  body?: unknown,
+  signal?: AbortSignal,
+): Promise<Response> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (method !== 'GET') headers['X-CSRF-Token'] = csrfToken;
   const binary = body instanceof Blob;
@@ -44,6 +49,7 @@ async function send(method: Method, path: string, body?: unknown): Promise<Respo
       headers,
       credentials: 'same-origin',
       body: binary || body === undefined ? body : JSON.stringify(body),
+      signal,
     });
   } catch {
     throw new ApiError(0, 'network_error');
@@ -60,6 +66,29 @@ export async function request<T>(method: Method, path: string, body?: unknown): 
   const response = await send(method, path, body);
   if (response.status === 204) return undefined as T;
   return (await response.json().catch(() => null)) as T;
+}
+
+/** For an answer sent as it is written, one JSON value per line. */
+export async function requestLines<T>(
+  method: Method,
+  path: string,
+  body: unknown,
+  onLine: (line: T) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const response = await send(method, path, body, signal);
+  const reader = response.body?.pipeThrough(new TextDecoderStream()).getReader();
+  if (!reader) throw new ApiError(0, 'network_error');
+  let pending = '';
+  for (;;) {
+    const { done, value } = await reader.read().catch(() => {
+      throw new ApiError(0, 'network_error');
+    });
+    if (done) return;
+    const lines = (pending + value).split('\n');
+    pending = lines.pop() ?? ''; // not whole yet
+    for (const line of lines) onLine(JSON.parse(line) as T);
+  }
 }
 
 /** For content that is not JSON. */

@@ -3071,7 +3071,7 @@
           "documents"
         ],
         "summary": "Answer From Documents",
-        "description": "Write an answer from what a search found. Separate, so that the documents are\nshown without waiting for it.",
+        "description": "Write an answer from what a search found, sent as it is written. Separate from\nthe search, so that the documents are shown without waiting for it.",
         "operationId": "answer_from_documents_api_documents_answer_post",
         "parameters": [
           {
@@ -3100,16 +3100,17 @@
           "200": {
             "description": "Successful Response",
             "content": {
-              "application/json": {
+              "application/x-ndjson": {
                 "schema": {
-                  "$ref": "#/components/schemas/DocumentAnswerResponse"
+                  "type": "string",
+                  "$ref": "#/components/schemas/AnswerLine"
                 }
               }
             }
           },
           "401": {
             "content": {
-              "application/json": {
+              "application/x-ndjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
@@ -3119,7 +3120,7 @@
           },
           "403": {
             "content": {
-              "application/json": {
+              "application/x-ndjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
@@ -3129,7 +3130,7 @@
           },
           "404": {
             "content": {
-              "application/json": {
+              "application/x-ndjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
@@ -3139,7 +3140,7 @@
           },
           "409": {
             "content": {
-              "application/json": {
+              "application/x-ndjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
@@ -3149,7 +3150,7 @@
           },
           "422": {
             "content": {
-              "application/json": {
+              "application/x-ndjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
@@ -3159,7 +3160,7 @@
           },
           "429": {
             "content": {
-              "application/json": {
+              "application/x-ndjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
@@ -3169,7 +3170,7 @@
           },
           "503": {
             "content": {
-              "application/json": {
+              "application/x-ndjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
@@ -5230,6 +5231,127 @@
         ],
         "title": "AnalysisResponse"
       },
+      "AnswerDoneEvent": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "done",
+            "title": "Type",
+            "default": "done"
+          },
+          "source_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Source Ids"
+          },
+          "urgent": {
+            "type": "boolean",
+            "title": "Urgent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_ids",
+          "urgent"
+        ],
+        "title": "AnswerDoneEvent"
+      },
+      "AnswerErrorEvent": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "error",
+            "title": "Type",
+            "default": "error"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "The answer could not be finished."
+          }
+        },
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "AnswerErrorEvent"
+      },
+      "AnswerLine": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/AnswerStartedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/AnswerUrgentEvent"
+          },
+          {
+            "$ref": "#/components/schemas/AnswerTextEvent"
+          },
+          {
+            "$ref": "#/components/schemas/AnswerDoneEvent"
+          },
+          {
+            "$ref": "#/components/schemas/AnswerErrorEvent"
+          }
+        ],
+        "title": "AnswerLine",
+        "description": "One line of an answer, sent as it is written."
+      },
+      "AnswerStartedEvent": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "start",
+            "title": "Type",
+            "default": "start"
+          },
+          "documents": {
+            "type": "integer",
+            "title": "Documents",
+            "description": "Documents read to answer. 0: none has a text, nothing follows."
+          }
+        },
+        "type": "object",
+        "required": [
+          "documents"
+        ],
+        "title": "AnswerStartedEvent"
+      },
+      "AnswerTextEvent": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "text",
+            "title": "Type",
+            "default": "text"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "The next piece of the answer."
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "AnswerTextEvent"
+      },
+      "AnswerUrgentEvent": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "urgent",
+            "title": "Type",
+            "default": "urgent"
+          }
+        },
+        "type": "object",
+        "title": "AnswerUrgentEvent"
+      },
       "AppointmentCategory": {
         "type": "string",
         "enum": [
@@ -6775,26 +6897,6 @@
           "sources"
         ],
         "title": "DocumentAnswerRequest"
-      },
-      "DocumentAnswerResponse": {
-        "properties": {
-          "answer": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/WrittenAnswer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Null: none of these documents has a text."
-          }
-        },
-        "type": "object",
-        "required": [
-          "answer"
-        ],
-        "title": "DocumentAnswerResponse"
       },
       "DocumentMatchResponse": {
         "properties": {
@@ -8679,33 +8781,6 @@
         ],
         "title": "UnitSystem",
         "description": "How measurements are shown and typed. They are always stored in metric units."
-      },
-      "WrittenAnswer": {
-        "properties": {
-          "text": {
-            "type": "string",
-            "title": "Text"
-          },
-          "source_ids": {
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "type": "array",
-            "title": "Source Ids"
-          },
-          "urgent": {
-            "type": "boolean",
-            "title": "Urgent"
-          }
-        },
-        "type": "object",
-        "required": [
-          "text",
-          "source_ids",
-          "urgent"
-        ],
-        "title": "WrittenAnswer"
       }
     }
   }
