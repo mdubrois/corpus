@@ -4,7 +4,7 @@ export default function Logo() {
   const { t } = useTranslation();
   return (
     <div className="flex items-center gap-2.5">
-      <div className="grid size-11 place-items-center rounded-[15px] border border-white/40 bg-linear-to-br from-(--action) to-(--action-end) text-white shadow-[inset_0_1px_0_rgb(255_255_255/.35),0_5px_14px_-4px_var(--glass-shadow)]">
+      <div className="grid size-11 place-items-center rounded-[15px] border border-white/40 bg-linear-to-br from-(--action) to-(--action-end) text-on-action shadow-[inset_0_1px_0_rgb(255_255_255/.35),0_5px_14px_-4px_var(--glass-shadow)]">
         <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
           {[44, -44].map((angle) => (
             <ellipse

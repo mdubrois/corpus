@@ -1,5 +1,8 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
+export const themes = ['light', 'lirk', 'dark'] as const;
+export type Theme = (typeof themes)[number];
+
 const KEY = 'corpus.theme';
 const media = () => window.matchMedia('(prefers-color-scheme: dark)');
 const listeners = new Set<() => void>();
@@ -14,20 +17,21 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-function isDark(): boolean {
-  const saved = localStorage.getItem(KEY);
-  return saved ? saved === 'dark' : media().matches;
+function current(): Theme {
+  const saved = themes.find((theme) => theme === localStorage.getItem(KEY));
+  return saved ?? (media().matches ? 'dark' : 'light');
 }
 
-/** Light or dark: the saved choice, else the system setting. */
+function setTheme(theme: Theme): void {
+  localStorage.setItem(KEY, theme);
+  listeners.forEach((listener) => listener());
+}
+
+/** The saved theme, else light or dark as the system is set. Applies it to the page. */
 export function useTheme() {
-  const dark = useSyncExternalStore(subscribe, isDark);
+  const theme = useSyncExternalStore(subscribe, current);
   useEffect(() => {
-    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  }, [dark]);
-  const toggle = () => {
-    localStorage.setItem(KEY, dark ? 'light' : 'dark');
-    listeners.forEach((listener) => listener());
-  };
-  return { dark, toggle };
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+  return { theme, setTheme };
 }

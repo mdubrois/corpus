@@ -88,7 +88,7 @@ Details: [docs/i18n.md](./docs/i18n.md)
   - Implement with CSS: `backdrop-filter: blur() saturate()`, semi-transparent backgrounds, thin light borders, soft inner highlights and shadows, large border radii. Use design tokens (CSS variables) so the glass look is defined once and reused.
   - Use glass for navigation bars, sidebars, cards, modals, popovers, and floating controls; keep content (charts, text, the body view) readable on top of it.
   - Accessibility first: sufficient text contrast (WCAG AA) over blurred backgrounds, a solid fallback when `backdrop-filter` is unsupported, and respect `prefers-reduced-transparency`, `prefers-reduced-motion`, and `prefers-contrast`.
-  - Support light and dark modes, each with its own tuned glass tokens.
+  - Support light, dark and Lirk modes, each with its own tuned glass tokens. Lirk is as light as the light mode but softer and pinker, keeping cyan and blue-green nuances, for users who tire of glare or strong contrast; it still meets WCAG AA.
   - Keep performance in mind: limit nested blurs and the glass surface area, especially on mobile.
 - Clean and modern design with intuitive navigation.
 - Calm, trustworthy look suited to health data.

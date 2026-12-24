@@ -6,8 +6,12 @@ import type {
   AuthConfig,
   CalendarStatus,
   ConsentPurpose,
+  DocumentAnswer,
+  DocumentAnswerRequest,
   DocumentEntry,
   DocumentRequest,
+  DocumentSearch,
+  DocumentSearchRequest,
   DocumentUpdate,
   Entry,
   EntryKind,
@@ -70,6 +74,12 @@ export const api = {
   finishDocument: (id: string) => request<DocumentEntry>('POST', `/documents/${id}/completion`),
   /** Read its text with the AI, so that its content can be searched. */
   readDocument: (id: string) => request<DocumentEntry>('POST', `/documents/${id}/text`),
+  /** What is searched is health data: in the body, never in the address. */
+  searchDocuments: (search: DocumentSearchRequest) =>
+    request<DocumentSearch>('POST', '/documents/search', search),
+  /** Written by the AI from what a search found. */
+  answerFromDocuments: (question: DocumentAnswerRequest) =>
+    request<DocumentAnswer>('POST', '/documents/answer', question),
   documentPart: (id: string, number: number) => requestBlob(`/documents/${id}/parts/${number}`),
   updateDocument: (id: string, document: DocumentUpdate) =>
     request<DocumentEntry>('PUT', `/documents/${id}`, document),

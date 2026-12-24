@@ -12,6 +12,7 @@
   --color-violet: var(--accent);
   --color-lavender: var(--accent-tint);
   --color-danger: var(--danger);
+  --color-on-action: var(--on-action);
 }
 
 @layer theme {
@@ -26,6 +27,7 @@
     --action: #294ba7;
     --action-end: #453fa1;
     --action-hover: #243e8f;
+    --on-action: #fff;
     --glass-solid: #f5f8ff;
     --glass-fill: rgb(248 251 255 / 0.64);
     --glass-chrome: rgb(245 249 255 / 0.78);
@@ -52,6 +54,46 @@
     --chip-sleep-ink: #34438d;
     --chip-steps-ink: #205d50;
     --spring: cubic-bezier(0.2, 0.85, 0.3, 1.25);
+  }
+
+  /* Lirk: as light as the light theme, but softer and rosier, for eyes that tire of glare or
+   * strong contrast. Cyan and blue-green keep some nuance; no pure white or black, and text
+   * still meets WCAG AA. */
+  :root[data-theme='lirk'] {
+    color-scheme: light;
+    --ink: #443c58;
+    --muted: #5d536d;
+    --line: #d5c3d3;
+    --canvas: #f4e9f0;
+    --accent: #275f72;
+    --accent-tint: #dcecef;
+    --action: #2f6b7e;
+    --action-end: #75558a;
+    --action-hover: #285c6d;
+    --on-action: #fdf5f8;
+    --glass-solid: #f8eff4;
+    --glass-fill: rgb(253 243 247 / 0.66);
+    --glass-chrome: rgb(250 238 244 / 0.8);
+    --glass-border: rgb(255 248 251 / 0.88);
+    --glass-shine: rgb(255 249 252 / 0.88);
+    --glass-edge: rgb(128 84 122 / 0.11);
+    --glass-shadow: rgb(116 72 112 / 0.12);
+    --glass-inset: #f5ebf2;
+    --glass-layer: rgb(254 246 249 / 0.58);
+    --glass-lens: rgb(208 240 242 / 0.36);
+    --ribbon-a: #b9e0da;
+    --ribbon-b: #bfeaf1;
+    --ribbon-c: #f7cfe1;
+    --chart-heart: #89386e;
+    --danger: #9e2c3c;
+    --chart-sleep: #38578f;
+    --chart-steps: #1a625c;
+    --chip-heart: #f7dbea;
+    --chip-sleep: #d5ecf3;
+    --chip-steps: #d4ede5;
+    --chip-heart-ink: #7b3263;
+    --chip-sleep-ink: #2b567a;
+    --chip-steps-ink: #1f625a;
   }
 
   :root[data-theme='dark'] {
@@ -171,6 +213,11 @@
   --zone-point: #3a66d6;
   background: radial-gradient(ellipse at 50% 52%, #0c1a2c, #03070e 75%);
   box-shadow: inset 0 1px 2px var(--glass-edge);
+}
+
+/* Lirk lifts the blacks and dims the highlights of the 3D render, without shifting hues. */
+:root[data-theme='lirk'] .body-stage canvas {
+  filter: contrast(0.82) brightness(1.08);
 }
 
 @keyframes glass-arrive {

@@ -22,15 +22,8 @@ const DocumentView = lazy(() => import('../documents/DocumentView'));
 export default function EntryDetails({ entry, onClose }: { entry: Entry; onClose: () => void }) {
   const { t } = useTranslation();
   const entryText = useEntryText();
-  const all = useAllEntries();
-  const documents = useDocuments();
   const [followed, setFollowed] = useState<Entry[]>([]);
   const shown = followed.at(-1) ?? entry;
-  const wanted = links(shown);
-  const isRelated = (other: Entry) =>
-    other.id !== shown.id && (wanted.includes(other.id) || links(other).includes(shown.id));
-  const related = (all.data ?? []).filter(isRelated);
-  const follow = (other: Entry) => setFollowed([...followed, other]);
 
   return (
     <Dialog title={entryText(shown).title} onClose={onClose} wide={shown.kind === 'document'}>
@@ -44,6 +37,29 @@ export default function EntryDetails({ entry, onClose }: { entry: Entry; onClose
           {t('details.back')}
         </button>
       )}
+      <EntryContent entry={shown} onFollow={(other) => setFollowed([...followed, other])} />
+    </Dialog>
+  );
+}
+
+/** The fields, the content and the linked entries, in a dialog or on a page. */
+export function EntryContent({
+  entry: shown,
+  onFollow,
+}: {
+  entry: Entry;
+  onFollow: (entry: Entry) => void;
+}) {
+  const { t } = useTranslation();
+  const all = useAllEntries();
+  const documents = useDocuments();
+  const wanted = links(shown);
+  const isRelated = (other: Entry) =>
+    other.id !== shown.id && (wanted.includes(other.id) || links(other).includes(shown.id));
+  const related = (all.data ?? []).filter(isRelated);
+
+  return (
+    <>
       <p className="mb-3 text-sm font-bold text-violet">{t(`kind.${shown.kind}`)}</p>
       {shown.kind !== 'analysis' ? (
         <Fields entry={shown} />
@@ -62,7 +78,7 @@ export default function EntryDetails({ entry, onClose }: { entry: Entry; onClose
           {documents.isError && (
             <LoadError error={documents.error} onRetry={() => void documents.refetch()} />
           )}
-          <EntryLinks entries={(documents.data ?? []).filter(isRelated)} onFollow={follow} />
+          <EntryLinks entries={(documents.data ?? []).filter(isRelated)} onFollow={onFollow} />
           <div className="mt-2">
             <AddDocumentsButton
               key={shown.id}
@@ -76,10 +92,10 @@ export default function EntryDetails({ entry, onClose }: { entry: Entry; onClose
       {related.length > 0 && (
         <section className="mt-5">
           <h3 className="text-sm font-bold">{t('details.related')}</h3>
-          <EntryLinks entries={related} onFollow={follow} />
+          <EntryLinks entries={related} onFollow={onFollow} />
         </section>
       )}
-    </Dialog>
+    </>
   );
 }
 

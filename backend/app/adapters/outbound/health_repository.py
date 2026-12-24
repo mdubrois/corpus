@@ -7,7 +7,10 @@ keeps cheap.
 """
 
 # system imports
+import base64
 import json
+import struct
+import uuid
 from collections.abc import Sequence
 from typing import Any, Literal, Protocol
 
@@ -27,6 +30,7 @@ from app.application.ports.trackers import StoredConnections
 from app.domain.calendar import CalendarConnection
 from app.domain.errors import InvalidState
 from app.domain.records import HealthRecord
+from app.domain.search import Chunk
 from app.domain.tracker import Connections
 
 TWIN_KEY_PURPOSE = "twin-key"
@@ -53,6 +57,10 @@ class RecordStore(Protocol):
     async def delete(
         self, twin_id: str, record_id: str, updates: dict[str, bytes]
     ) -> bool: ...
+    async def replace_chunks(
+        self, twin_id: str, document_id: str, blobs: dict[str, bytes]
+    ) -> None: ...
+    async def chunk_rows(self, twin_id: str) -> list[tuple[str, str, bytes]]: ...
     async def connection(self, slot: ConnectionSlot, twin_id: str) -> bytes | None: ...
     async def swap_connection(
         self,
@@ -210,6 +218,60 @@ class EncryptedHealthRepository:
             await self._encrypt(twin_id, changed),
             removed,
         )
+
+
+class EncryptedDocumentIndex:
+    """Chunks of documents, encrypted like the records: positions and vector."""
+
+    def __init__(self, store: RecordStore, master_keys: MasterKeys) -> None:
+        self._store = store
+        self._master_keys = master_keys
+
+    async def replace(
+        self, twin_id: str, document_id: str, chunks: list[Chunk]
+    ) -> None:
+        key = await open_twin_key(self._store, self._master_keys, twin_id)
+        if key is None:
+            raise InvalidState("twin_missing")
+        blobs = {}
+        for chunk in chunks:
+            chunk_id = str(uuid.uuid4())
+            context = _chunk_context(twin_id, document_id, chunk_id)
+            blobs[chunk_id] = encrypt(key, _pack(chunk), context)
+        await self._store.replace_chunks(twin_id, document_id, blobs)
+
+    async def chunks(self, twin_id: str) -> list[tuple[str, Chunk]]:
+        key = await open_twin_key(self._store, self._master_keys, twin_id)
+        if key is None:
+            return []
+        return [
+            (
+                document_id,
+                _unpack(
+                    decrypt(key, blob, _chunk_context(twin_id, document_id, chunk_id))
+                ),
+            )
+            for chunk_id, document_id, blob in await self._store.chunk_rows(twin_id)
+        ]
+
+
+def _chunk_context(twin_id: str, document_id: str, chunk_id: str) -> str:
+    """With the document: a chunk cannot be moved to another one."""
+    return f"{twin_id}/{document_id}/chunk/{chunk_id}"
+
+
+def _pack(chunk: Chunk) -> bytes:
+    """Positions, then the vector as 32-bit floats: a fifth of its size in JSON."""
+    vector = struct.pack(f"<{len(chunk.vector)}f", *chunk.vector)
+    return json.dumps(
+        [chunk.start, chunk.end, base64.b64encode(vector).decode("ascii")]
+    ).encode()
+
+
+def _unpack(document: bytes) -> Chunk:
+    start, end, encoded = json.loads(document)
+    vector = base64.b64decode(encoded)
+    return Chunk(start, end, struct.unpack(f"<{len(vector) // 4}f", vector))
 
 
 _SEVERAL_CONDITIONS = {

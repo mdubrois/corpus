@@ -13,13 +13,16 @@ from fastapi import Depends, Header, Request
 
 # local imports
 from app.adapters.inbound.security import Cookies, log_security
+from app.adapters.outbound.agent.answer import ClaudeAnswerWriter
 from app.adapters.outbound.agent.appointments import (
     ClaudeAppointmentCategorizer,
     SampleAppointmentCategorizer,
 )
 from app.adapters.outbound.agent.claude import ClaudeHealthAgent
 from app.adapters.outbound.agent.documents import ClaudeDocumentReader
+from app.adapters.outbound.agent.openrouter import OpenRouterEmbedder
 from app.adapters.outbound.agent.sample import SampleHealthAgent
+from app.adapters.outbound.agent.search import ClaudeQueryExpander
 from app.adapters.outbound.calendars.google import GoogleCalendar
 from app.adapters.outbound.encryption import MasterKeys
 from app.adapters.outbound.files.encrypted import (
@@ -28,6 +31,7 @@ from app.adapters.outbound.files.encrypted import (
 )
 from app.adapters.outbound.files.local import FolderFileStorage, InMemoryFileStorage
 from app.adapters.outbound.health_repository import (
+    EncryptedDocumentIndex,
     EncryptedHealthRepository,
     RecordStore,
 )
@@ -54,6 +58,7 @@ from app.application.ports.calendar import AppointmentCategorizer, CalendarSourc
 from app.application.ports.files import DocumentReader
 from app.application.ports.health import HealthAgent, MedicationProvider
 from app.application.ports.identity import IdentityProvider, IdentityRepository
+from app.application.ports.search import AnswerWriter, Embedder, QueryExpander
 from app.application.ports.system import Clock, Limit, RateLimiter, Secrets
 from app.application.ports.trackers import TrackerSource
 from app.application.trackers import TrackerService
@@ -81,6 +86,9 @@ class Overrides:
     clock: Clock | None = None
     files: FileStorage | None = None
     reader: DocumentReader | None = None
+    embedder: Embedder | None = None
+    expander: QueryExpander | None = None
+    writer: AnswerWriter | None = None
 
 
 @dataclass(frozen=True)
@@ -144,6 +152,10 @@ def build_container(settings: Settings, overrides: Overrides) -> Container:
         health=health,
         files=EncryptedDocumentFiles(files, store, master_keys) if files else None,
         reader=overrides.reader or _build_reader(settings),
+        index=EncryptedDocumentIndex(store, master_keys),
+        embedder=overrides.embedder or _build_embedder(settings),
+        expander=overrides.expander or _build_expander(settings),
+        writer=overrides.writer or _build_writer(settings),
         clock=clock,
         secrets=secrets,
     )
@@ -221,29 +233,57 @@ def _build_files(settings: Settings) -> FileStorage | None:
 
 def _build_reader(settings: Settings) -> DocumentReader | None:
     """Claude if a key is set. There is no sample: made-up text would be searched."""
-    if not settings.anthropic_api_key:
+    if not settings.openrouter_api_key:
         return None
     return ClaudeDocumentReader(
-        api_key=settings.anthropic_api_key.get_secret_value(),
-        model=settings.anthropic_document_model,
+        api_key=settings.openrouter_api_key.get_secret_value(),
+        model=settings.ai_document_model,
+    )
+
+
+def _build_embedder(settings: Settings) -> Embedder | None:
+    """None without a key: documents are then searched by their words only."""
+    if not settings.openrouter_api_key:
+        return None
+    return OpenRouterEmbedder(
+        api_key=settings.openrouter_api_key.get_secret_value(),
+        model=settings.embedding_model,
+    )
+
+
+def _build_expander(settings: Settings) -> QueryExpander | None:
+    if not settings.openrouter_api_key:
+        return None
+    return ClaudeQueryExpander(
+        api_key=settings.openrouter_api_key.get_secret_value(),
+        model=settings.ai_search_model,
+    )
+
+
+def _build_writer(settings: Settings) -> AnswerWriter | None:
+    if not settings.openrouter_api_key:
+        return None
+    return ClaudeAnswerWriter(
+        api_key=settings.openrouter_api_key.get_secret_value(),
+        model=settings.ai_answer_model,
     )
 
 
 def _build_categorizer(settings: Settings) -> AppointmentCategorizer | None:
     """Same rule as the agent: Claude, or nothing once deployed, or keywords."""
-    if settings.anthropic_api_key:
+    if settings.openrouter_api_key:
         return ClaudeAppointmentCategorizer(
-            api_key=settings.anthropic_api_key.get_secret_value(),
-            model=settings.anthropic_calendar_model,
+            api_key=settings.openrouter_api_key.get_secret_value(),
+            model=settings.ai_calendar_model,
         )
     return None if settings.vercel else SampleAppointmentCategorizer()
 
 
 def _build_agent(settings: Settings) -> tuple[HealthAgent | None, AgentMode]:
     """Claude if a key is set; otherwise nothing once deployed, a sample locally."""
-    if settings.anthropic_api_key:
-        key = settings.anthropic_api_key.get_secret_value()
-        return ClaudeHealthAgent(api_key=key, model=settings.anthropic_model), "claude"
+    if settings.openrouter_api_key:
+        key = settings.openrouter_api_key.get_secret_value()
+        return ClaudeHealthAgent(api_key=key, model=settings.ai_model), "claude"
     return (None, "disabled") if settings.vercel else (SampleHealthAgent(), "sample")
 
 
@@ -320,6 +360,9 @@ PICTURE_LIMITS = (Limit(60, _MINUTE), Limit(2000, _DAY))
 PART_LIMITS = (Limit(300, _MINUTE), Limit(5000, _DAY))
 """Parts of documents, sent or read: 4 MB each."""
 SEARCH_LIMITS = (Limit(30, _MINUTE), Limit(500, _DAY))
+DOCUMENT_SEARCH_LIMITS = (Limit(60, _MINUTE), Limit(1000, _DAY))
+ANSWER_LIMITS = (Limit(60, _HOUR), Limit(200, _DAY))
+"""Searches with the AI: several requests to it each."""
 SYNC_LIMITS = (Limit(30, _HOUR), Limit(200, _DAY))
 ANALYSIS_LIMITS = (Limit(5, _HOUR), Limit(15, _DAY))
 READ_LIMITS = (Limit(60, _HOUR), Limit(200, _DAY))
@@ -355,6 +398,17 @@ def limit_by_account(name: str, limits: tuple[Limit, ...]) -> Dependency:
         await _hit(request, container, f"{name}:{caller.account.id}", limits)
 
     return dependency
+
+
+async def check_limit(
+    request: Request,
+    container: Container,
+    caller: SignedIn,
+    name: str,
+    limits: tuple[Limit, ...],
+) -> None:
+    """Like ``limit_by_account``, for what only the body of a request tells."""
+    await _hit(request, container, f"{name}:{caller.account.id}", limits)
 
 
 def _client_ip(request: Request, container: Container) -> str:

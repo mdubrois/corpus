@@ -3,8 +3,10 @@ import { useTranslation } from 'react-i18next';
 
 import type { EntryKind } from '../../shared/api/types';
 import { FormError, Loading } from '../../shared/ui/States';
+import { control } from '../../shared/ui/styles';
+import { useDebounced } from '../../shared/ui/useDebounced';
 import { formatEntryDate } from './entryDate';
-import { useEntries } from './useEntries';
+import { MAX_PAGE, useEntries } from './useEntries';
 import { useEntryText } from './useEntryText';
 
 /** Same limit as MAX_LINKS in the backend, which has the last word. */
@@ -14,15 +16,21 @@ const MAX_LINKS = 50;
 export function ConditionsPicker({
   value,
   onChange,
+  filterable = false,
 }: {
   value: string[];
   onChange: (ids: string[]) => void;
+  filterable?: boolean;
 }) {
   const { t } = useTranslation();
   return (
     <fieldset>
       <legend className="mb-1 text-sm font-bold">{t('entry.conditions')}</legend>
-      <LinkPicker kind="condition" value={value} onChange={onChange} />
+      {filterable ? (
+        <FilteredPicker kind="condition" value={value} onChange={onChange} />
+      ) : (
+        <LinkPicker kind="condition" value={value} onChange={onChange} />
+      )}
     </fieldset>
   );
 }
@@ -52,29 +60,77 @@ export function LinkPicker({
   );
 }
 
-function Choices({
+/** Entries of one kind to link, always shown, narrowed by name. */
+export function FilteredPicker({
   kind,
   value,
   onChange,
 }: {
-  kind: EntryKind;
+  kind: 'appointment' | 'condition';
   value: string[];
   onChange: (ids: string[]) => void;
 }) {
   const { t } = useTranslation();
+  const [name, setName] = useState('');
+  return (
+    <div className="rounded-xl border border-line p-3">
+      <input
+        type="search"
+        className={`${control} text-sm`}
+        aria-label={t(`entry.filter.${kind}`)}
+        placeholder={t(`entry.filter.${kind}`)}
+        maxLength={200}
+        autoComplete="off"
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+        // Enter would otherwise send the whole form.
+        onKeyDown={(event) => event.key === 'Enter' && event.preventDefault()}
+      />
+      <p role="status" className="py-2 text-sm">
+        {t('entry.linkCount', { kind: t(`kind.${kind}`), value: value.length })}
+      </p>
+      <Choices kind={kind} value={value} onChange={onChange} name={name.trim()} compact />
+    </div>
+  );
+}
+
+function Choices({
+  kind,
+  value,
+  onChange,
+  name = '',
+  compact = false,
+}: {
+  kind: EntryKind;
+  value: string[];
+  onChange: (ids: string[]) => void;
+  name?: string;
+  /** One line per entry, five of them in view. */
+  compact?: boolean;
+}) {
+  const { t } = useTranslation();
   const entryText = useEntryText();
-  const entries = useEntries(kind);
+  // Searched by the server, which also finds entries beyond the first page.
+  const typed = useDebounced(name);
+  const entries = useEntries(kind, MAX_PAGE, false, typed ? { name: typed } : null);
   if (entries.isPending) return <Loading />;
   if (entries.isError) return <FormError error={entries.error} />;
   if (!entries.data.items.length) {
-    return <p className="pb-3 text-sm text-muted">{t('entry.nothingToLink')}</p>;
+    return (
+      <p className="pb-3 text-sm text-muted">
+        {t(typed ? 'entry.noMatch' : 'entry.nothingToLink')}
+      </p>
+    );
   }
   return (
-    <div className="max-h-52 overflow-y-auto pb-2">
+    <div className={compact ? 'max-h-55 overflow-y-auto' : 'max-h-52 overflow-y-auto pb-2'}>
       {entries.data.items.map((entry) => {
         const checked = value.includes(entry.id);
         return (
-          <label key={entry.id} className="flex min-h-11 items-center gap-3 text-sm">
+          <label
+            key={entry.id}
+            className={`flex items-center gap-3 text-sm ${compact ? 'h-11' : 'min-h-11'}`}
+          >
             <input
               type="checkbox"
               className="accent-violet"
@@ -84,7 +140,10 @@ function Choices({
                 onChange(checked ? value.filter((id) => id !== entry.id) : [...value, entry.id])
               }
             />
-            <span className="min-w-0 break-words">
+            <span
+              className={compact ? 'min-w-0 truncate' : 'min-w-0 break-words'}
+              title={compact ? entryText(entry).title : undefined}
+            >
               {entryText(entry).title} <span className="text-muted">{formatEntryDate(entry)}</span>
             </span>
           </label>

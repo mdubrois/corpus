@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 # local imports
 from app.adapters.outbound.agent.claude import claude_errors, usable
+from app.adapters.outbound.agent.openrouter import ZERO_RETENTION, claude_client
 from app.domain.records import AppointmentCategory
 
 _TITLES_PER_REQUEST = 200
@@ -59,8 +60,6 @@ class ClaudeAppointmentCategorizer:
         self._timeout = timeout_seconds
 
     async def categorize(self, titles: list[str]) -> list[AppointmentCategory | None]:
-        import anthropic  # not at module load, for fast serverless cold starts
-
         slots = asyncio.Semaphore(_PARALLEL_REQUESTS)
 
         async def ask(batch: tuple[str, ...]) -> list[AppointmentCategory | None]:
@@ -72,13 +71,14 @@ class ClaudeAppointmentCategorizer:
                     messages=[{"role": "user", "content": build_prompt(batch)}],
                     output_format=_Answer,
                     output_config={"effort": "low"},
+                    extra_body=ZERO_RETENTION,
                 )
             found = {e.number: e.category for e in usable(response).events}
             return [found.get(number) for number in range(1, len(batch) + 1)]
 
         with claude_errors():
-            async with anthropic.AsyncAnthropic(
-                api_key=self._api_key, timeout=self._timeout, max_retries=1
+            async with claude_client(
+                self._api_key, timeout=self._timeout, max_retries=1
             ) as client:
                 answers = await asyncio.gather(
                     *(

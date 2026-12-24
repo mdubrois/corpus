@@ -37,9 +37,12 @@ Export: all `health.records` of the user, in JSON and CSV, and the files of the 
 | Google Calendar | The access given by the user and the dates asked, from the server | When the calendar is connected, at each import, and when it is disconnected |
 | Médicaments API | Search text or medication code, from the server | Medication search |
 | Garmin | The user's own API key and the dates asked, from the server | When a key is saved, and at each sync |
-| Anthropic | Entries of the last 90 days, and conditions, medications and food supplements still going on then, without identity. No appointments (medical tests included), no documents, no Garmin data | Only when the user asks for an analysis and has agreed |
-| Anthropic | Anonymised images and PDF of documents, without their name, description, links or any identifier. What the user left visible goes with them | Once per document, to read its text, if the user agreed to the AI |
-| Anthropic | Titles of the calendar events of the last year and the next six months, each one once, without the user's name nor email addresses | At an import, if the user connected a calendar and agreed to the AI |
+| OpenRouter, then a Claude provider | Entries of the last 90 days, and conditions, medications and food supplements still going on then, without identity. No appointments (medical tests included), no documents, no Garmin data | Only when the user asks for an analysis and has agreed |
+| OpenRouter, then a Claude provider | Anonymised images and PDF of documents, without their name, description, links or any identifier. What the user left visible goes with them | Once per document, to read its text, if the user agreed to the AI |
+| OpenRouter, then a Claude provider | Titles of the calendar events of the last year and the next six months, each one once, without the user's name nor email addresses | At an import, if the user connected a calendar and agreed to the AI |
+| OpenRouter, then a Claude provider | What is typed in the search of documents, without the user's name, email nor birth date | At each search with the AI button |
+| OpenRouter, then a Claude provider | Excerpts of the documents found by a search (the chunk found and 2 around it, 6 documents at most) with their names, without the user's name, email nor birth date | At each search with the AI button |
+| OpenRouter, then Mistral | The text read in documents, and what is typed in their search, without the user's name, email nor birth date | When a document is read, and at each search with the AI button |
 
 ## Before opening to other people
 

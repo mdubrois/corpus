@@ -439,7 +439,10 @@ Example with made-up values:
 | `file_id` | UUID | Set by the server | Random name of the content in the file storage. Never returned nor exported |
 | `ready` | Boolean | Set by the server | `false` until all the content has arrived; the document is then not listed |
 | `text` | Text | Set by the server | What the AI read in the content, to [search it](documents.md#reading-the-text). Null until read. Never returned by the API; in the export |
+| `indexed_with` | Text | Set by the server | Embedding model of the chunks of the text, for the [search](documents.md#finding-a-document). Empty: not indexed |
 | `text_partial` | Boolean | Set by the server | Part of the content could not be read |
+
+The chunks of the text and their vectors are in [`health.document_chunks`](documents.md#storage-of-the-vectors), encrypted.
 
 The record describes the content; it does not contain it. The content, anonymised in the browser, goes to the file storage, encrypted with the twin's data key: see [Documents](documents.md). Its date is `created_at`.
 

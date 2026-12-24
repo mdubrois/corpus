@@ -11,7 +11,7 @@ export function makeSession(overrides: Partial<Session> = {}): Session {
     birth_date: null,
     csrf_token: 'csrf',
     recent_sign_in: true,
-    consent_version: '2026-12-23.2',
+    consent_version: '2026-12-24.3',
     consents: { health_storage: true, ai_analysis: false },
     agent: 'sample',
     documents_enabled: true,

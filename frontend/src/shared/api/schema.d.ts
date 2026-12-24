@@ -439,6 +439,48 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/documents/search': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Search Documents
+     * @description Search the documents by their words. With ``ai``, also by related words and
+     *     meaning.
+     */
+    post: operations['search_documents_api_documents_search_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/documents/answer': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Answer From Documents
+     * @description Write an answer from what a search found. Separate, so that the documents are
+     *     shown without waiting for it.
+     */
+    post: operations['answer_from_documents_api_documents_answer_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/documents/{document_id}/parts/{number}': {
     parameters: {
       query?: never;
@@ -1507,6 +1549,39 @@ export interface components {
       /** Name */
       name: string;
     };
+    /** DocumentAnswerRequest */
+    DocumentAnswerRequest: {
+      /** Query */
+      query: string;
+      /**
+       * Sources
+       * @description What a search found, best first.
+       */
+      sources: components['schemas']['DocumentSource'][];
+    };
+    /** DocumentAnswerResponse */
+    DocumentAnswerResponse: {
+      /** @description Null: none of these documents has a text. */
+      answer: components['schemas']['WrittenAnswer'] | null;
+    };
+    /** DocumentMatchResponse */
+    DocumentMatchResponse: {
+      /**
+       * Document Id
+       * Format: uuid
+       */
+      document_id: string;
+      /**
+       * Passage
+       * @description Part of the text of the document that was found.
+       */
+      passage: string | null;
+      /**
+       * Positions
+       * @description Where it was found, to send back to have an answer written.
+       */
+      positions: number[];
+    };
     /**
      * DocumentRequest
      * @description Announces a document; its content then comes in parts.
@@ -1582,6 +1657,43 @@ export interface components {
       appointment_ids: string[];
       /** Condition Ids */
       condition_ids: string[];
+    };
+    /**
+     * DocumentSearchRequest
+     * @description In the body rather than the URL: what is searched is health data.
+     */
+    DocumentSearchRequest: {
+      /** Query */
+      query: string;
+      /**
+       * Ai
+       * @description Also search by meaning. Needs the AI consent.
+       * @default false
+       */
+      ai: boolean;
+      /**
+       * Document Ids
+       * @description Search these documents only.
+       */
+      document_ids?: string[] | null;
+    };
+    /** DocumentSearchResponse */
+    DocumentSearchResponse: {
+      /**
+       * Items
+       * @description Best first.
+       */
+      items: components['schemas']['DocumentMatchResponse'][];
+    };
+    /** DocumentSource */
+    DocumentSource: {
+      /**
+       * Document Id
+       * Format: uuid
+       */
+      document_id: string;
+      /** Positions */
+      positions: number[];
     };
     /**
      * DocumentType
@@ -2262,6 +2374,15 @@ export interface components {
      * @enum {string}
      */
     UnitSystem: 'metric' | 'imperial';
+    /** WrittenAnswer */
+    WrittenAnswer: {
+      /** Text */
+      text: string;
+      /** Source Ids */
+      source_ids: string[];
+      /** Urgent */
+      urgent: boolean;
+    };
   };
   responses: never;
   parameters: never;
@@ -4421,6 +4542,184 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['DocumentResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  search_documents_api_documents_search_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentSearchRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DocumentSearchResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  answer_from_documents_api_documents_answer_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentAnswerRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DocumentAnswerResponse'];
         };
       };
       /** @description Unauthorized */

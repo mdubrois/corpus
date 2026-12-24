@@ -18,8 +18,9 @@ import {
   Trash2,
   Watch,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 
 import type { Entry } from '../../shared/api/types';
 import { formatList } from '../../shared/i18n/format';
@@ -57,9 +58,12 @@ const mapUrl = (location: string) =>
 export default function EntryRow({
   entry,
   editable = false,
+  passage,
 }: {
   entry: Entry;
   editable?: boolean;
+  /** Part of a document that a search found. */
+  passage?: string | null;
 }) {
   const { t } = useTranslation();
   const { openEntry, notify } = useShell();
@@ -76,6 +80,22 @@ export default function EntryRow({
   const VisibilityIcon = appointment?.hidden ? EyeOff : Eye; // what it is now
   const action = `${subtle} relative z-10 size-11 px-0`; // above the area that opens the details
 
+  const titleStyle =
+    'max-w-full cursor-pointer text-start text-sm font-bold break-words group-hover:text-violet after:absolute after:inset-0';
+  const page = entry.kind === 'document' ? `/documents/${entry.id}` : null;
+  // A click previews. With Ctrl, Cmd or Shift, the browser follows the link itself.
+  const preview = (event: MouseEvent) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    setDetailed(true);
+  };
+  // On a Mac, Ctrl+click asks for the context menu instead of clicking.
+  const openTab = (event: MouseEvent) => {
+    if (!page || !event.ctrlKey) return;
+    event.preventDefault();
+    window.open(page, '_blank', 'noopener');
+  };
+
   return (
     <li className="group relative flex flex-wrap items-center justify-between gap-2 py-3">
       <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -84,19 +104,36 @@ export default function EntryRow({
         </span>
         <div className="min-w-0">
           {/* The whole row can be clicked; the title is what the keyboard reaches. */}
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            className="max-w-full cursor-pointer text-start text-sm font-bold break-words group-hover:text-violet after:absolute after:inset-0"
-            onClick={() => setDetailed(true)}
-          >
-            {title}
-          </button>
+          {page ? (
+            <Link
+              to={page}
+              aria-haspopup="dialog"
+              className={titleStyle}
+              onClick={preview}
+              onContextMenu={openTab}
+            >
+              {title}
+            </Link>
+          ) : (
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              className={titleStyle}
+              onClick={() => setDetailed(true)}
+            >
+              {title}
+            </button>
+          )}
           <p
             className={`text-sm break-words text-muted ${editable ? 'whitespace-pre-line' : 'line-clamp-2'}`}
           >
             {detail}
           </p>
+          {passage && (
+            <blockquote className="mt-1 line-clamp-3 border-s-2 border-line ps-2 text-sm break-words text-muted">
+              {passage}
+            </blockquote>
+          )}
           {editable && appointment?.location && (
             <p className="flex items-start gap-1.5 text-sm break-words text-muted">
               <MapPin size={14} aria-hidden="true" className="mt-0.5 shrink-0 text-violet" />

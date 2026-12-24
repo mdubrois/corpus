@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 
 import { api } from '../../shared/api/endpoints';
-import type { DocumentEntry, DocumentUpdate } from '../../shared/api/types';
+import type { DocumentEntry, DocumentSearch, DocumentUpdate } from '../../shared/api/types';
 import { useSession } from '../auth/useSession';
 import { allEntries, useRefreshTwin } from '../entries/useEntries';
 import { downloadDocument } from './upload';
@@ -51,26 +51,31 @@ export function useReadDocuments() {
   });
 }
 
-/** Ids of the documents with all these words in their name or in their content. The
- * search is done by the server: the content stays there. */
-export function useContentSearch(words: string) {
+/** Searched by the server, where the content stays. Without the AI, by the words of
+ * the name or content; with it, also by meaning. Null scope: every document. */
+export function useDocumentSearch(query: string, ai: boolean, scope: string[] | null) {
   return useQuery({
-    queryKey: ['entries', 'document-search', words],
-    queryFn: async () => {
-      const ids = new Set<string>();
-      for (let offset = 0; ; offset += 100) {
-        const page = await api.searchEntries({
-          kind: 'document',
-          name: words,
-          limit: 100,
-          offset,
-          include_hidden: false,
-        });
-        page.items.forEach(({ id }) => ids.add(id));
-        if (page.items.length === 0 || ids.size >= page.total) return ids;
-      }
-    },
-    enabled: words !== '',
+    queryKey: ['entries', 'document-search', query, ai, scope],
+    queryFn: () => api.searchDocuments({ query, ai, document_ids: scope }),
+    enabled: query !== '',
     gcTime: 0, // what was searched is not kept
+    // Each search with the AI costs requests to it: only when asked.
+    staleTime: Infinity,
+    retry: false,
+  });
+}
+
+/** The answer of the AI, asked once the documents are found and shown. */
+export function useDocumentAnswer(query: string, found: DocumentSearch['items'] | undefined) {
+  const sources = (found ?? [])
+    .slice(0, 20)
+    .map(({ document_id, positions }) => ({ document_id, positions }));
+  return useQuery({
+    queryKey: ['entries', 'document-answer', query, sources],
+    queryFn: async () => (await api.answerFromDocuments({ query, sources })).answer,
+    enabled: sources.length > 0,
+    gcTime: 0,
+    staleTime: Infinity,
+    retry: false,
   });
 }

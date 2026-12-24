@@ -1,10 +1,13 @@
+import { Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { DocumentEntry, MimeType } from '../../shared/api/types';
-import { FormError } from '../../shared/ui/States';
+import { FormError, Loading } from '../../shared/ui/States';
 import { useDebounced } from '../../shared/ui/useDebounced';
-import { control, subtle } from '../../shared/ui/styles';
+import { control, primary, subtle } from '../../shared/ui/styles';
+import { useSession } from '../auth/useSession';
+import ConsentCard from '../consent/ConsentCard';
 import { formatEntryDate } from '../entries/entryDate';
 import { useAppointments, useConditions } from '../entries/useEntries';
 import { useEntryText } from '../entries/useEntryText';
@@ -13,21 +16,29 @@ import type { Period, Range } from '../timeline/period';
 import PeriodFields from '../timeline/PeriodFields';
 import { extensions } from './documentType';
 import { filterDocuments } from './filter';
-import { useContentSearch } from './useDocuments';
+import SearchAnswer from './SearchAnswer';
+import { useDocumentAnswer, useDocumentSearch } from './useDocuments';
 
 interface Option {
   value: string;
   text: string;
 }
 
-/** The documents, with a bar to filter them. All are loaded; only their content is
- * searched by the server. */
+/** The documents, with a bar to filter them. All are loaded; their content is searched
+ * by the server, by words and by meaning. */
 export default function DocumentList({ documents }: { documents: DocumentEntry[] }) {
   const { t } = useTranslation();
   const entryText = useEntryText();
   const [name, setName] = useState('');
-  const words = useDebounced(name.trim());
-  const search = useContentSearch(words);
+  // The words are searched in the content while typing; the AI only on Enter.
+  const [question, setQuestion] = useState('');
+  const typed = useDebounced(name.trim());
+  const [aiChosen, setAiChosen] = useState(false);
+  const { data: session } = useSession();
+  const hasAi = session?.agent === 'claude';
+  const consented = Boolean(session?.consents.ai_analysis);
+  const ai = aiChosen && hasAi && consented;
+  const words = ai ? question : typed;
   const [period, setPeriod] = useState<Period>('all');
   const [range, setRange] = useState<Range>({ from: '', to: '' });
   const [condition, setCondition] = useState('');
@@ -78,64 +89,127 @@ export default function DocumentList({ documents }: { documents: DocumentEntry[]
     chosen: select.options.some(({ value }) => value === select.chosen) ? select.chosen : '',
   }));
   const [conditionId, appointmentId, type] = selects.map(({ chosen }) => chosen || null);
-  const shown = filterDocuments(
-    documents,
-    {
-      name,
-      range,
-      conditionId: conditionId ?? null,
-      appointmentId: appointmentId ?? null,
-      mimeType: (type ?? null) as MimeType | null,
-    },
-    words === name.trim() ? search.data : undefined,
+  // What the other filters keep: the search looks in these only.
+  const filter = {
+    name: '',
+    range,
+    conditionId: conditionId ?? null,
+    appointmentId: appointmentId ?? null,
+    mimeType: (type ?? null) as MimeType | null,
+  };
+  const scoped = filterDocuments(documents, filter);
+  const search = useDocumentSearch(
+    words,
+    ai,
+    scoped.length === documents.length ? null : scoped.map(({ id }) => id),
   );
+  const result = words && words === name.trim() ? search.data : undefined;
+  const matches = new Map(
+    result?.items.map((match, rank) => [match.document_id, { rank, passage: match.passage }]),
+  );
+  const answer = useDocumentAnswer(words, ai ? result?.items : undefined);
+  // While typing, a simple search already filters on the names; a question for the AI
+  // is not a name.
+  const filtered = !ai
+    ? filterDocuments(documents, { ...filter, name }, matches)
+    : result
+      ? scoped.filter(({ id }) => matches.has(id))
+      : scoped;
+  // While searching, the best match first; a match on a part of the name stays on top.
+  const rank = (id: string) => matches.get(id)?.rank ?? -1;
+  const shown = [...filtered].sort((a, b) => rank(a.id) - rank(b.id));
 
   return (
     <>
-      <div role="search" className="mt-4 flex flex-wrap items-end gap-2">
-        <input
-          type="search"
-          aria-label={t('documents.filter.search')}
-          placeholder={t('documents.filter.search')}
-          className={`${control} min-w-52 flex-1 basis-52`}
-          maxLength={200}
-          autoComplete="off"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-        />
-        <PeriodFields
-          label={t('documents.filter.added')}
-          period={period}
-          range={range}
-          onChange={(chosen, days) => {
-            setPeriod(chosen);
-            setRange(days);
+      <div role="search" className="mt-4 space-y-2">
+        <form
+          className="flex w-full items-center gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setQuestion(name.trim());
           }}
-        />
-        {selects.map(
-          ({ label, any, chosen, choose, options }) =>
-            options.length > 0 && (
-              <select
-                key={label}
-                aria-label={label}
-                className={`${subtle} max-w-full sm:max-w-60`}
-                value={chosen}
-                onChange={(event) => choose(event.target.value)}
-              >
-                <option value="">{any}</option>
-                {options.map(({ value, text }) => (
-                  <option key={value} value={value}>
-                    {text}
-                  </option>
-                ))}
-              </select>
-            ),
+        >
+          <input
+            type="search"
+            enterKeyHint="search"
+            aria-label={t('documents.filter.search')}
+            placeholder={t(ai ? 'documents.ai.placeholder' : 'documents.filter.search')}
+            className={`${control} min-w-0 flex-1`}
+            maxLength={200}
+            autoComplete="off"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+          {hasAi && (
+            <button
+              type="button"
+              aria-pressed={aiChosen}
+              className={`${aiChosen ? primary : subtle} flex shrink-0 items-center gap-1.5`}
+              onClick={() => {
+                setAiChosen(!aiChosen);
+                setQuestion(name.trim());
+              }}
+            >
+              {t('documents.ai.button')}
+              <Sparkles size={16} aria-hidden="true" />
+            </button>
+          )}
+        </form>
+        {aiChosen && hasAi && !consented && (
+          <div className="max-w-2xl text-sm">
+            <ConsentCard purpose="ai_analysis" granted={false} />
+          </div>
         )}
+        <div className="flex flex-wrap items-end gap-2">
+          <PeriodFields
+            label={t('documents.filter.added')}
+            period={period}
+            range={range}
+            onChange={(chosen, days) => {
+              setPeriod(chosen);
+              setRange(days);
+            }}
+          />
+          {selects.map(
+            ({ label, any, chosen, choose, options }) =>
+              options.length > 0 && (
+                <select
+                  key={label}
+                  aria-label={label}
+                  className={`${subtle} max-w-full sm:max-w-60`}
+                  value={chosen}
+                  onChange={(event) => choose(event.target.value)}
+                >
+                  <option value="">{any}</option>
+                  {options.map(({ value, text }) => (
+                    <option key={value} value={value}>
+                      {text}
+                    </option>
+                  ))}
+                </select>
+              ),
+          )}
+        </div>
       </div>
+      {search.isFetching && <Loading />}
       <FormError error={search.error} />
+      {answer.isFetching && (
+        <p role="status" className="mt-3 text-sm text-muted">
+          {t('documents.ai.writing')}
+        </p>
+      )}
+      {ai && result && answer.isError && (
+        <p className="mt-3 text-sm font-bold">{t('documents.ai.answerFailed')}</p>
+      )}
+      {ai && result && answer.data && <SearchAnswer answer={answer.data} documents={documents} />}
       <ul className="mt-3 divide-y divide-line">
         {shown.map((document) => (
-          <EntryRow key={document.id} entry={document} editable />
+          <EntryRow
+            key={document.id}
+            entry={document}
+            editable
+            passage={matches.get(document.id)?.passage}
+          />
         ))}
         {!shown.length && (
           <li className="py-4 text-sm text-muted">{t('documents.filter.noMatch')}</li>

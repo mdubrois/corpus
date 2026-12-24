@@ -24,15 +24,18 @@ from tests.support import (
     Browser,
     FakeCalendar,
     FakeClock,
+    FakeEmbedder,
+    FakeReader,
     FakeTracker,
     make_app,
+    png,
 )
 
 DSN = os.environ.get("TEST_DATABASE_URL", "")
 TABLES = (
     "identity.accounts, identity.sessions, identity.consents, "
     "identity.export_tickets, health.twins, health.records, health.trackers, "
-    "health.calendars, ops.rate_limits"
+    "health.calendars, health.document_chunks, ops.rate_limits"
 )
 KEY_1 = "1:" + base64.b64encode(b"k" * 32).decode()
 KEY_2 = "2:" + base64.b64encode(b"n" * 32).decode()
@@ -233,3 +236,31 @@ def test_calendar_sync_adds_removes_and_leaves_nothing_readable(app: Any) -> Non
         assert secret not in " ".join(rows)
     assert marie.call("DELETE", "/account").status_code == 204
     assert run("SELECT 1 FROM health.calendars") == []
+
+
+@pytest.mark.postgres
+def test_chunks_are_unreadable_and_go_with_their_document(app: Any) -> None:
+    app = make_app(database_url=DSN, reader=FakeReader(), embedder=FakeEmbedder())
+    marie = Browser(app).sign_in("Marie")
+    marie.consent("ai_analysis")
+    content = png()
+    document = marie.call(
+        "POST",
+        "/documents",
+        json={"name": "IRM", "mime_type": "image/png", "sizes": [len(content)]},
+    ).json()
+    path = f"/documents/{document['id']}"
+    assert marie.call("PUT", f"{path}/parts/0", content=content).status_code == 204
+    assert marie.call("POST", f"{path}/completion").is_success
+    assert marie.call("POST", f"{path}/text").json()["text_read"] is True
+
+    search = marie.call(
+        "POST", "/documents/search", json={"query": "knee", "ai": True}
+    ).json()
+    assert [item["document_id"] for item in search["items"]] == [document["id"]]
+    [row] = run("SELECT * FROM health.document_chunks")
+    assert str(row["document_id"]) == document["id"]
+    assert "Ménisque".encode() not in row["blob"]
+
+    assert marie.call("DELETE", path).status_code == 204
+    assert run("SELECT * FROM health.document_chunks") == []

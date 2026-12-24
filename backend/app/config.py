@@ -42,13 +42,22 @@ class Settings(BaseSettings):
     auth_dev_login: bool = False
     """Sign in with just a name. Refused on Vercel."""
 
-    anthropic_api_key: SecretStr | None = None
-    """Unset: no AI on Vercel, a fixed sample answer locally."""
-    anthropic_model: str = "claude-opus-5-6"
-    anthropic_calendar_model: str = "claude-haiku-5-5"
+    openrouter_api_key: SecretStr | None = None
+    """Every AI request goes through OpenRouter. Unset: no AI on Vercel, a fixed
+    sample answer locally."""
+    ai_model: str = "anthropic/claude-opus-5.6"
+    """The health agent."""
+    ai_calendar_model: str = "anthropic/claude-haiku-5.5"
     """Sorts the titles of calendar events."""
-    anthropic_document_model: str = "claude-sonnet-5-6"
+    ai_document_model: str = "anthropic/claude-sonnet-5.6"
     """Reads the text of documents."""
+    ai_search_model: str = "anthropic/claude-haiku-5.5"
+    """Finds words related to what is searched in documents."""
+    ai_answer_model: str = "anthropic/claude-haiku-5.5"
+    """Answers a search from what the documents say."""
+    embedding_model: str = "mistralai/mistral-embed-2312"
+    """Turns documents and searches into vectors. The similarity thresholds of
+    ``domain/search.py`` were measured with this one."""
 
     blob_read_write_token: SecretStr | None = None
     """Private Vercel Blob store for documents. Unset: no document on Vercel, a folder
@@ -97,7 +106,7 @@ class Settings(BaseSettings):
         "database_url",
         "google_client_id",
         "google_client_secret",
-        "anthropic_api_key",
+        "openrouter_api_key",
         "blob_read_write_token",
         "vercel_url",
         "vercel_branch_url",

@@ -16,6 +16,8 @@
 🔵 Connector: Ajouter Withings dans les Connectors
 🔵 Appointment: Fonction préparer un rendez-vous (avoir les documetns à fournir pour l'examen, les questions à poser)
 🔵 General: Allow user to create an issue in GitHub to report bugs or request features
+🔵 General: Implement APM
+🔵 General: Check All AI consent text
 🔵 General: Implement AI usage per User tracking and limits
 🔵 General: Implement user storage evaluation and limits in the Settings
 🔵 Export: Export Backup to Google Drive, Corpus-backup-YYYY-MM-DD-HH-MM-SS.zip

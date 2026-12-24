@@ -71,6 +71,15 @@ records = Table(
     Column("blob", LargeBinary),
     schema="health",
 )
+document_chunks = Table(
+    "document_chunks",
+    metadata,
+    Column("id", _uuid, primary_key=True),
+    Column("twin_id", _uuid),
+    Column("document_id", _uuid),
+    Column("blob", LargeBinary),
+    schema="health",
+)
 trackers = Table(
     "trackers",
     metadata,

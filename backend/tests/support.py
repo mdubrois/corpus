@@ -9,14 +9,15 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 from fastapi.testclient import TestClient
 from httpx import Response
 
-# local imports
 from app.adapters.inbound.dependencies import Overrides
 from app.adapters.outbound.files.encrypted import FileStorage
 from app.application.ports.calendar import CalendarAttempt
 from app.application.ports.files import DocumentReader
 from app.application.ports.identity import SignInAttempt
 from app.config import Settings
-from app.domain.account import CONSENT_TEXT_VERSION, ExternalIdentity, Picture
+
+# local imports
+from app.domain.account import CONSENT_TEXT_VERSION, ExternalIdentity, Language, Picture
 from app.domain.calendar import CalendarEvent, CalendarEvents
 from app.domain.errors import DomainError, InvalidCredential, InvalidState
 from app.domain.medication import Medication, MedicationSource
@@ -28,6 +29,7 @@ from app.domain.records import (
     DocumentText,
     DocumentType,
 )
+from app.domain.search import Excerpt, Written, normalize
 from app.main import create_app
 
 ORIGIN = "http://localhost:5173"
@@ -174,6 +176,58 @@ class FakeReader:
         return DocumentText(self.text)
 
 
+class FakeEmbedder:
+    """One axis per subject: texts about the same one are alike."""
+
+    SUBJECTS = (("genou", "knee", "ménisque"), ("sang", "blood", "cholestérol"))
+
+    def __init__(self, model: str = "fake-embed") -> None:
+        self.model = model
+        self.asked: list[list[str]] = []
+        self.error: Exception | None = None
+
+    async def embed(self, texts: list[str]) -> list[tuple[float, ...]]:
+        self.asked.append(texts)
+        if self.error:
+            raise self.error
+        vectors = []
+        for text in texts:
+            hits = [
+                float(any(word in text.casefold() for word in words))
+                for words in self.SUBJECTS
+            ]
+            vectors.append(normalize([*hits, 0.0 if any(hits) else 1.0]))
+        return vectors
+
+
+class FakeExpander:
+    """Knows the words related to a few, and records what it is asked."""
+
+    def __init__(self) -> None:
+        self.asked: list[str] = []
+        self.related = {"animal": ["chien", "chat", "dog"]}
+
+    async def expand(self, query: str) -> list[str]:
+        self.asked.append(query)
+        return self.related.get(query.casefold(), [])
+
+
+class FakeWriter:
+    """Cites the first document, and records what it is given."""
+
+    def __init__(self) -> None:
+        self.asked: list[tuple[str, list[Excerpt], Language]] = []
+        self.error: Exception | None = None
+
+    async def answer(
+        self, question: str, excerpts: list[Excerpt], language: Language
+    ) -> Written:
+        self.asked.append((question, excerpts, language))
+        if self.error:
+            raise self.error
+        return Written("Answer", [0, 9], False)
+
+
 class FakeCategorizer:
     """Knows a few words, and records what it is asked."""
 
@@ -197,6 +251,9 @@ def make_app(
     categorizer: FakeCategorizer | None = None,
     files: FileStorage | None = None,
     reader: DocumentReader | None = None,
+    embedder: FakeEmbedder | None = None,
+    expander: FakeExpander | None = None,
+    writer: FakeWriter | None = None,
     **settings: Any,
 ) -> Any:
     overrides = Overrides(
@@ -208,6 +265,9 @@ def make_app(
         categorizer=categorizer or FakeCategorizer(),
         files=files,
         reader=reader,
+        embedder=embedder,
+        expander=expander,
+        writer=writer,
     )
     return create_app(Settings(_env_file=None, **settings), overrides=overrides)
 

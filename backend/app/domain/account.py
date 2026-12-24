@@ -10,7 +10,7 @@ SESSION_ABSOLUTE_TTL = timedelta(hours=12)
 RECENT_SIGN_IN = timedelta(minutes=10)
 OLDEST_BIRTH_DATE = date(1900, 1, 1)
 
-CONSENT_TEXT_VERSION = "2026-12-23.2"
+CONSENT_TEXT_VERSION = "2026-12-24.3"
 """Version of the consent texts shown by the frontend. Change it whenever they change:
 users are then asked again."""
 

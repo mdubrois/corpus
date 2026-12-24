@@ -7,23 +7,31 @@ from uuid import UUID
 # third-party imports
 from fastapi import APIRouter, Depends, Path, Request, Response, status
 
-# local imports
 from app.adapters.inbound.dependencies import (
+    ANSWER_LIMITS,
+    DOCUMENT_SEARCH_LIMITS,
     PART_LIMITS,
     READ_LIMITS,
     WRITE_LIMITS,
     CallerDep,
     ContainerDep,
     TwinDep,
+    check_limit,
     limit_by_account,
     require_ai_consent,
 )
 from app.adapters.inbound.routers.twin import to_response, unique_ids
 from app.adapters.inbound.schemas import (
+    DocumentAnswerRequest,
+    DocumentAnswerResponse,
     DocumentRequest,
     DocumentResponse,
+    DocumentSearchRequest,
+    DocumentSearchResponse,
     DocumentUpdateRequest,
 )
+
+# local imports
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 _write = Depends(limit_by_account("write", WRITE_LIMITS))
@@ -55,6 +63,69 @@ async def start_document(
         condition_ids=unique_ids(body.condition_ids),
     )
     return to_response(record, caller, container)
+
+
+@router.post(
+    "/search",
+    response_model=DocumentSearchResponse,
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(limit_by_account("document-search", DOCUMENT_SEARCH_LIMITS))],
+)
+async def search_documents(
+    body: DocumentSearchRequest,
+    request: Request,
+    caller: CallerDep,
+    twin_id: TwinDep,
+    container: ContainerDep,
+) -> object:
+    """Search the documents by their words. With ``ai``, also by related words and
+    meaning."""
+    if body.ai:
+        await require_ai_consent(container, caller)
+        await check_limit(request, container, caller, "ai-search", ANSWER_LIMITS)
+    account = caller.account
+    matches = await container.documents.search(
+        twin_id,
+        body.query,
+        name=account.name,
+        email=account.email,
+        birth_date=account.birth_date,
+        with_ai=body.ai,
+        document_ids=None
+        if body.document_ids is None
+        else {str(key) for key in body.document_ids},
+    )
+    return {"items": matches}
+
+
+@router.post(
+    "/answer",
+    response_model=DocumentAnswerResponse,
+    status_code=status.HTTP_200_OK,
+    dependencies=[
+        Depends(require_ai_consent),
+        Depends(limit_by_account("answer", ANSWER_LIMITS)),
+    ],
+)
+async def answer_from_documents(
+    body: DocumentAnswerRequest,
+    caller: CallerDep,
+    twin_id: TwinDep,
+    container: ContainerDep,
+) -> object:
+    """Write an answer from what a search found. Separate, so that the documents are
+    shown without waiting for it."""
+    account = caller.account
+    answer = await container.documents.answer(
+        twin_id,
+        body.query,
+        [(str(source.document_id), source.positions) for source in body.sources],
+        name=account.name,
+        email=account.email,
+        birth_date=account.birth_date,
+        language=account.language,
+    )
+    return {"answer": answer}
 
 
 @router.put(

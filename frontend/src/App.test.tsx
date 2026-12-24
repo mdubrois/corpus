@@ -129,7 +129,7 @@ describe('consent', () => {
     );
     open('/');
     await userEvent.click(await screen.findByRole('button', { name: 'J’accepte' }));
-    expect(mocked.recordConsent).toHaveBeenCalledWith('health_storage', true, '2026-12-23.2');
+    expect(mocked.recordConsent).toHaveBeenCalledWith('health_storage', true, '2026-12-24.3');
     expect(mocked.entries).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Ajouter une entrée' })).toBeNull();
   });
@@ -457,7 +457,7 @@ describe('signed in', () => {
 
   it('asks for the AI consent before any analysis', async () => {
     open('/agent');
-    expect(await screen.findByText(/sont envoyés à Anthropic/)).toBeInTheDocument();
+    expect(await screen.findByText(/sont envoyés à un modèle Claude/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Analyser/ })).toBeNull();
   });
 
@@ -606,6 +606,14 @@ describe('signed in', () => {
     );
   });
 
+  it('applies the saved theme on load, without opening the settings', async () => {
+    localStorage.setItem('corpus.theme', 'lirk');
+    open('/timeline');
+    await screen.findByRole('heading', { level: 1, name: 'Chronologie' });
+    expect(document.documentElement.dataset.theme).toBe('lirk');
+    localStorage.removeItem('corpus.theme');
+  });
+
   it('shows one settings section at a time, chosen in the left panel', async () => {
     mocked.savePreferences.mockResolvedValue();
     open('/timeline');
@@ -621,6 +629,9 @@ describe('signed in', () => {
     await userEvent.click(dialog.getByRole('button', { name: 'Apparence' }));
     await userEvent.selectOptions(dialog.getByLabelText('Thème'), 'Sombre');
     expect(document.documentElement.dataset.theme).toBe('dark');
+    await userEvent.selectOptions(dialog.getByLabelText('Thème'), 'Lirk (doux)');
+    expect(document.documentElement.dataset.theme).toBe('lirk');
+    expect(localStorage.getItem('corpus.theme')).toBe('lirk');
     await userEvent.click(dialog.getByRole('button', { name: 'Connecteurs' }));
     expect(dialog.getByRole('heading', { name: 'Garmin Connect' })).toBeInTheDocument();
     await userEvent.click(dialog.getByRole('button', { name: 'Consentements' }));

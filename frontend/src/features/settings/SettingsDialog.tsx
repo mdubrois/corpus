@@ -8,7 +8,7 @@ import { ApiError } from '../../shared/api/client';
 import { api, googleSignInUrl } from '../../shared/api/endpoints';
 import type { BodyModel, Session, UnitSystem } from '../../shared/api/types';
 import { languageNames, type Language } from '../../shared/i18n';
-import { useTheme } from '../../shared/theme/useTheme';
+import { themes, useTheme, type Theme } from '../../shared/theme/useTheme';
 import Dialog from '../../shared/ui/Dialog';
 import { FormError } from '../../shared/ui/States';
 import { control, danger, primary, sectionTitle, subtle } from '../../shared/ui/styles';
@@ -175,17 +175,25 @@ function UserSection({ session }: { session: Session }) {
 
 function AppearanceSection({ session }: { session: Session }) {
   const { t } = useTranslation();
-  const { dark, toggle } = useTheme();
+  const { theme, setTheme } = useTheme();
   const save = useSaveBodyModel();
   return (
     <>
       <label className="block text-sm font-bold">
         {t('preferences.theme')}
-        <select className={`mt-1 ${control}`} value={dark ? 'dark' : 'light'} onChange={toggle}>
-          <option value="light">{t('preferences.light')}</option>
-          <option value="dark">{t('preferences.dark')}</option>
+        <select
+          className={`mt-1 ${control}`}
+          value={theme}
+          onChange={(event) => setTheme(event.target.value as Theme)}
+        >
+          {themes.map((name) => (
+            <option key={name} value={name}>
+              {t(`preferences.${name}`)}
+            </option>
+          ))}
         </select>
       </label>
+      <p className="text-xs text-muted">{t('preferences.lirkHint')}</p>
       <label className="block text-sm font-bold">
         {t('preferences.bodyModel')}
         <select

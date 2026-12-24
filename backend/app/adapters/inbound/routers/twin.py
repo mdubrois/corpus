@@ -172,7 +172,7 @@ def to_response(
     Authors stay out: they hold the twin id."""
     values = {f.name: getattr(record.data, f.name) for f in fields(record.data)}
     if isinstance(record.data, Document):  # the text itself stays on the server
-        values["text_read"] = record.data.text is not None
+        values["text_read"] = container.documents.is_searchable(record.data)
     return {
         "id": record.id,
         "created_at": record.created_at,

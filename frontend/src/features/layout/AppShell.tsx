@@ -10,7 +10,6 @@ import {
   Pill,
   Plus,
   Settings,
-  ShieldCheck,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -64,7 +63,10 @@ export default function AppShell() {
   const [notice, setNotice] = useState<{ text: string; path: string } | null>(null);
   const [form, setForm] = useState<EntryOptions | null>(null);
 
-  const page = (Object.keys(pages) as Page[]).find((key) => pages[key].path === pathname);
+  // A page under another one, such as a document, belongs to it.
+  const page = (Object.keys(pages) as Page[]).find(
+    (key) => pages[key].path === `/${pathname.split('/')[1]}`,
+  );
   const overview = page === 'overview';
   const consented = session?.consents.health_storage ?? false;
 
@@ -111,7 +113,7 @@ export default function AppShell() {
             </button>
           </div>
           {/* Only this part scrolls: the settings stay at the bottom on short screens. */}
-          <div className="md:flex md:min-h-0 md:flex-1 md:flex-col md:overflow-y-auto">
+          <div className="md:min-h-0 md:flex-1 md:overflow-y-auto">
             <nav
               id="navigation"
               aria-label={t('nav.workspace')}
@@ -123,7 +125,7 @@ export default function AppShell() {
                   <NavLink
                     key={item}
                     to={path}
-                    end
+                    end={path === '/'}
                     onClick={() => setMenuOpen(false)}
                     className={({ isActive }) =>
                       `glass-button mb-0.5 flex min-h-11 w-full items-center gap-3 rounded-full px-3 text-start text-sm ${isActive ? 'glass-layer font-bold text-violet' : 'border border-transparent font-semibold text-muted hover:bg-canvas hover:text-ink'}`
@@ -136,13 +138,6 @@ export default function AppShell() {
                 );
               })}
             </nav>
-            <div className="glass-layer mx-4 mt-auto mb-4 hidden rounded-[19px] p-3 md:block">
-              <div className="flex items-center gap-2 text-sm font-bold">
-                <ShieldCheck size={16} className="shrink-0 text-violet" aria-hidden="true" />
-                {t('shell.encrypted')}
-              </div>
-              <p className="mt-1 text-sm text-muted">{t('shell.encryptedDetail')}</p>
-            </div>
           </div>
           {session && (
             <div

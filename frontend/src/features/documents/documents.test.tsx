@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -24,6 +24,8 @@ vi.mock('../../shared/api/endpoints', () => ({
     documentPart: vi.fn(),
     readDocument: vi.fn(),
     searchEntries: vi.fn(),
+    searchDocuments: vi.fn(),
+    answerFromDocuments: vi.fn(),
   },
 }));
 // jsdom draws nothing and has no WebAssembly text recognition.
@@ -56,6 +58,7 @@ beforeEach(() => {
   mocked.deleteDocument.mockResolvedValue(undefined);
   mocked.readDocument.mockResolvedValue({ ...scan, text_read: true });
   mocked.searchEntries.mockResolvedValue({ items: [], total: 0 });
+  mocked.searchDocuments.mockResolvedValue({ items: [] });
   source.page.mockImplementation(() => Promise.resolve(document.createElement('canvas')));
   source.anonymize.mockResolvedValue([new Blob(['clean'])]);
   vi.mocked(openSource).mockResolvedValue(source);
@@ -100,6 +103,20 @@ describe('adding a document', () => {
       condition_ids: [],
     });
     expect(await mocked.putDocumentPart.mock.calls[0]![2].text()).toBe('clean');
+  });
+
+  it('narrows the appointments to link by name, without sending the form', async () => {
+    renderWithProviders(<DocumentsPage />);
+    await choose();
+    await userEvent.type(
+      await screen.findByLabelText('Filtrer les rendez-vous par nom'),
+      'dentiste{Enter}',
+    );
+    expect(await screen.findByText('Aucun résultat.')).toBeInTheDocument();
+    expect(mocked.searchEntries).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'appointment', name: 'dentiste' }),
+    );
+    expect(mocked.startDocument).not.toHaveBeenCalled();
   });
 
   it('can still be done by hand when detection fails, box by box', async () => {
@@ -228,17 +245,54 @@ describe('the content of documents', () => {
     expect(screen.getByRole('button', { name: 'J’accepte' })).toBeInTheDocument();
   });
 
-  it('is searched by the server', async () => {
-    mocked.searchEntries.mockResolvedValue({ items: [scan], total: 1 });
+  it('is searched by the server while typing, without the AI', async () => {
+    mocked.searchDocuments.mockResolvedValue({
+      items: [{ document_id: scan.id, passage: 'Fissure du ménisque interne', positions: [0] }],
+    });
     renderWithProviders(<DocumentsPage />);
-    const search = await screen.findByLabelText('Rechercher par nom ou contenu');
+    const search = await screen.findByLabelText(/Rechercher par nom ou contenu/);
     await userEvent.type(search, 'ménisque');
-    await waitFor(() =>
-      expect(mocked.searchEntries).toHaveBeenCalledWith(
-        expect.objectContaining({ kind: 'document', name: 'ménisque' }),
-      ),
-    );
-    expect(await screen.findByText('IRM du genou')).toBeInTheDocument();
+    expect(await screen.findByText('Fissure du ménisque interne')).toBeInTheDocument();
+    expect(mocked.searchDocuments).toHaveBeenCalledWith({
+      query: 'ménisque',
+      ai: false,
+      document_ids: null,
+    });
+  });
+
+  it('shows the documents, then the answer, when the AI button is on', async () => {
+    mocked.session.mockResolvedValue(agreed);
+    mocked.searchDocuments.mockResolvedValue({
+      items: [{ document_id: scan.id, passage: null, positions: [0] }],
+    });
+    let write: (value: Awaited<ReturnType<typeof api.answerFromDocuments>>) => void = () => {};
+    mocked.answerFromDocuments.mockReturnValue(new Promise((resolve) => (write = resolve)));
+    renderWithProviders(<DocumentsPage />);
+    await userEvent.click(await screen.findByRole('button', { name: 'IA' }));
+    await userEvent.type(screen.getByLabelText(/Rechercher par nom/), 'mon genou ?');
+    expect(mocked.searchDocuments).not.toHaveBeenCalled(); // only on Enter
+    await userEvent.keyboard('{Enter}');
+    expect(await screen.findByText('Rédaction de la réponse…')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'IRM du genou' })).toBeInTheDocument();
+    expect(mocked.answerFromDocuments).toHaveBeenCalledWith({
+      query: 'mon genou ?',
+      sources: [{ document_id: scan.id, positions: [0] }],
+    });
+    write({ answer: { text: 'Une fissure est décrite.', source_ids: [scan.id], urgent: false } });
+    expect(await screen.findByText('Une fissure est décrite.')).toBeInTheDocument();
+    expect(screen.getByText(/D’après : IRM du genou/)).toBeInTheDocument();
+    expect(screen.getByText(/ni un diagnostic/)).toBeInTheDocument();
+  });
+
+  it('asks for the consent when the AI button is used without it', async () => {
+    mocked.session.mockResolvedValue(makeSession({ agent: 'claude' }));
+    mocked.entries.mockResolvedValue({ items: [{ ...scan, text_read: true }], total: 1 });
+    renderWithProviders(<DocumentsPage />);
+    await userEvent.click(await screen.findByRole('button', { name: 'IA' }));
+    expect(screen.getByRole('button', { name: 'J’accepte' })).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText(/Rechercher par nom/), 'genou{Enter}');
+    await waitFor(() => expect(mocked.searchDocuments).toHaveBeenCalled());
+    expect(mocked.searchDocuments).not.toHaveBeenCalledWith(expect.objectContaining({ ai: true }));
   });
 });
 
@@ -261,5 +315,27 @@ describe('the text of a PDF page', () => {
     vi.mocked(openReader).mockRejectedValue(new Error('no WebAssembly'));
     renderWithProviders(<TextLayer source={source} page={0} />);
     expect(await screen.findByText(/ne peut pas être sélectionné/)).toBeInTheDocument();
+  });
+});
+
+describe('opening a document', () => {
+  it('previews on a click, and leaves Ctrl and Cmd to the browser', async () => {
+    renderWithProviders(<EntryRow entry={scan} />);
+    const link = screen.getByRole('link', { name: scan.name });
+    expect(link).toHaveAttribute('href', `/documents/${scan.id}`);
+
+    expect(fireEvent.click(link, { metaKey: true })).toBe(true); // not prevented
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await userEvent.click(link);
+    expect(await screen.findByRole('dialog', { name: scan.name })).toBeInTheDocument();
+  });
+
+  it('opens a tab on the Ctrl+click of a Mac', () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    renderWithProviders(<EntryRow entry={scan} />);
+    fireEvent.contextMenu(screen.getByRole('link', { name: scan.name }), { ctrlKey: true });
+    expect(open).toHaveBeenCalledWith(`/documents/${scan.id}`, '_blank', 'noopener');
+    open.mockRestore();
   });
 });

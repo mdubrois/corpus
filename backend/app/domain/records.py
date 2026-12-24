@@ -712,6 +712,8 @@ class Document:
     text: str | None = None
     """What is written in the pictures, to search them. None: not read yet."""
     text_partial: bool = False
+    indexed_with: str = ""
+    """Embedding model of the chunks of the text. Empty: not indexed."""
     kind: Literal["document"] = "document"
 
     def __post_init__(self) -> None:
@@ -956,8 +958,8 @@ class HealthRecord:
         name = getattr(self.data, "name", "")
         if isinstance(self.data, Document) and self.data.text:
             name = f"{name}\n{self.data.text}"
-        name = _fold(name)
-        return all(word in name for word in _fold(words).split())
+        name = fold(name)
+        return all(word in name for word in fold(words).split())
 
     @property
     def is_imported(self) -> bool:
@@ -1000,7 +1002,8 @@ def redact_identity(
     return text
 
 
-def _fold(text: str) -> str:
+def fold(text: str) -> str:
+    """Lower case without accents: "echographie" finds "Échographie"."""
     decomposed = unicodedata.normalize("NFKD", text.casefold())
     return "".join(char for char in decomposed if not unicodedata.combining(char))
 

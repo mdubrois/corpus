@@ -84,7 +84,7 @@ def api(monkeypatch: pytest.MonkeyPatch) -> Api:
     return Api(monkeypatch)
 
 
-READER = ClaudeDocumentReader(api_key="made-up", model="claude-sonnet-5-6")
+READER = ClaudeDocumentReader(api_key="made-up", model="anthropic/claude-sonnet-5.6")
 
 
 async def test_images_are_read_a_few_at_a_time_in_their_order(api: Api) -> None:
@@ -92,7 +92,9 @@ async def test_images_are_read_a_few_at_a_time_in_their_order(api: Api) -> None:
     read = await READER.read(DocumentType.PNG, files)
     assert (read.text, read.partial) == ("page 0\npage 5\npage 10", False)
     assert sorted(len(r["messages"][0]["content"]) for r in api.requests) == [2, 5, 5]
-    assert {r["model"] for r in api.requests} == {"claude-sonnet-5-6"}
+    assert {r["model"] for r in api.requests} == {"anthropic/claude-sonnet-5.6"}
+    kept_by_no_one = {"data_collection": "deny", "zdr": True}
+    assert all(r["provider"] == kept_by_no_one for r in api.requests)
 
 
 async def test_a_cut_answer_is_told(api: Api) -> None:

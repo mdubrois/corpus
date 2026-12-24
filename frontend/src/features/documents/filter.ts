@@ -18,8 +18,8 @@ const fold = (text: string) => text.normalize('NFKD').replace(/\p{M}/gu, '').toL
 export function filterDocuments(
   documents: DocumentEntry[],
   filter: DocumentFilter,
-  /** Those with the words in their content. */
-  inContent?: ReadonlySet<string>,
+  /** Those found by the search in the content. */
+  inContent?: ReadonlyMap<string, unknown>,
 ) {
   const { range, conditionId, appointmentId, mimeType } = filter;
   const name = fold(filter.name.trim());

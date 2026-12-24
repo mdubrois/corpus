@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { Navigate, useSearchParams } from 'react-router';
 
 import { googleSignInUrl } from '../../shared/api/endpoints';
-import { useTheme } from '../../shared/theme/useTheme';
 import Logo from '../../shared/ui/Logo';
 import { FormError, LoadError, Loading } from '../../shared/ui/States';
 import { control, panel, primary, subtle } from '../../shared/ui/styles';
@@ -16,7 +15,6 @@ function safeNext(next: string | null): string {
 
 export default function LoginPage() {
   const { t } = useTranslation();
-  useTheme();
   const [params] = useSearchParams();
   const next = safeNext(params.get('next'));
   const session = useSession();

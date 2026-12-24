@@ -2,6 +2,7 @@
 storage. The content was anonymised in the browser: the original is never received."""
 
 # system imports
+import asyncio
 from collections.abc import AsyncIterator
 from dataclasses import replace
 from datetime import date, timedelta
@@ -9,8 +10,15 @@ from datetime import date, timedelta
 # local imports
 from app.application.ports.files import DocumentFiles, DocumentReader
 from app.application.ports.health import HealthRepository
+from app.application.ports.search import (
+    AnswerWriter,
+    DocumentIndex,
+    Embedder,
+    QueryExpander,
+)
 from app.application.ports.system import Clock, Secrets
 from app.application.twin import TwinService
+from app.domain.account import Language
 from app.domain.errors import InvalidInput, InvalidState, NotFound, Unavailable
 from app.domain.file_check import check_part
 from app.domain.records import (
@@ -25,8 +33,24 @@ from app.domain.records import (
     links,
     redact_identity,
 )
+from app.domain.search import (
+    MAX_SOURCES,
+    Answer,
+    Chunk,
+    Excerpt,
+    Match,
+    context_around,
+    find_terms,
+    find_words,
+    passage_at,
+    related,
+    similarity,
+    split_text,
+)
 
 _ABANDONED_AFTER = timedelta(days=1)
+_MIN_QUERY = 3
+"""Shorter words have no meaning worth a request."""
 
 
 class DocumentService:
@@ -37,6 +61,10 @@ class DocumentService:
         health: HealthRepository,
         files: DocumentFiles | None,
         reader: DocumentReader | None,
+        index: DocumentIndex,
+        embedder: Embedder | None,
+        expander: QueryExpander | None,
+        writer: AnswerWriter | None,
         clock: Clock,
         secrets: Secrets,
     ) -> None:
@@ -44,6 +72,10 @@ class DocumentService:
         self._health = health
         self._storage = files
         self._reader = reader
+        self._index = index
+        self._embedder = embedder
+        self._expander = expander
+        self._writer = writer
         self._clock = clock
         self._secrets = secrets
 
@@ -105,6 +137,13 @@ class DocumentService:
             raise InvalidState("document_incomplete")
         return await self._save(twin_id, record, replace(document, ready=True))
 
+    def is_searchable(self, document: Document) -> bool:
+        """Whether its content is read, and indexed if that can be done."""
+        if document.text is None:
+            return False
+        model = self._embedder.model if self._embedder else None
+        return model is None or document.indexed_with == model
+
     async def read_text(
         self,
         twin_id: str,
@@ -114,12 +153,28 @@ class DocumentService:
         email: str | None,
         birth_date: date | None,
     ) -> HealthRecord:
-        """Read what is written in a document, and keep it to search it. A document
-        is read once. ``name``, ``email`` and ``birth_date`` are not sent: they are
-        removed from what was read."""
+        """Read what is written in a document, keep it, and index it to search it.
+        What is already done is not done again. ``name``, ``email`` and ``birth_date``
+        are not sent: they are removed from what was read."""
         record, document = await self._get(twin_id, record_id)
-        if document.text is not None:
-            return record
+        if document.text is None:
+            record, document = await self._read(
+                twin_id, record_id, name=name, email=email, birth_date=birth_date
+            )
+        if not self.is_searchable(document):
+            record = await self._build_index(twin_id, record_id, document)
+        return record
+
+    async def _read(
+        self,
+        twin_id: str,
+        record_id: str,
+        *,
+        name: str,
+        email: str | None,
+        birth_date: date | None,
+    ) -> tuple[HealthRecord, Document]:
+        _, document = await self._get(twin_id, record_id)
         if self._reader is None:
             raise Unavailable("reading_disabled")
         if not document.ready:
@@ -129,17 +184,164 @@ class DocumentService:
         text = redact_identity(read.text, name, email, birth_date)
         # Reading takes a while: the document may have been changed in the meantime.
         record, document = await self._get(twin_id, record_id)
-        return await self._save(
-            twin_id,
-            record,
-            replace(
-                document,
-                text=text[:MAX_DOCUMENT_TEXT],
-                text_partial=read.partial
-                or len(text) > MAX_DOCUMENT_TEXT
-                or len(document.sizes) > MAX_READ_PAGES,
-            ),
+        document = replace(
+            document,
+            text=text[:MAX_DOCUMENT_TEXT],
+            text_partial=read.partial
+            or len(text) > MAX_DOCUMENT_TEXT
+            or len(document.sizes) > MAX_READ_PAGES,
         )
+        return await self._save(twin_id, record, document), document
+
+    async def _build_index(
+        self, twin_id: str, record_id: str, document: Document
+    ) -> HealthRecord:
+        assert self._embedder is not None and document.text is not None  # noqa: S101
+        text = document.text
+        spans = split_text(text)
+        vectors = await self._embedder.embed([text[a:b] for a, b in spans])
+        chunks = [
+            Chunk(a, b, vector) for (a, b), vector in zip(spans, vectors, strict=True)
+        ]
+        # It may have been changed or deleted in the meantime.
+        record, document = await self._get(twin_id, record_id)
+        await self._index.replace(twin_id, record_id, chunks)
+        indexed = replace(document, indexed_with=self._embedder.model)
+        return await self._save(twin_id, record, indexed)
+
+    async def search(
+        self,
+        twin_id: str,
+        query: str,
+        *,
+        name: str,
+        email: str | None,
+        birth_date: date | None,
+        with_ai: bool,
+        document_ids: set[str] | None = None,
+    ) -> list[Match]:
+        """Without the AI: the documents with all the words of ``query`` in their name
+        or their text. With it: also those with a related word or about the same
+        thing. The query is then sent to an AI, without the user's identity: it needs
+        their consent.
+        ``document_ids`` narrows the search to these."""
+        documents = [
+            (record, document)
+            for record, document in await self._all(twin_id)
+            if document.ready and (document_ids is None or record.id in document_ids)
+        ]
+        sent = redact_identity(query, name, email, birth_date)
+        terms: list[str] = []
+        best: dict[str, tuple[float, Chunk]] = {}
+        if with_ai and documents and len(query) >= _MIN_QUERY:
+            terms, vector = await asyncio.gather(self._expand(sent), self._embed(sent))
+            if vector is not None:
+                best = await self._closest(twin_id, documents, vector)
+        texts = {record.id: document.text or "" for record, document in documents}
+        scores = {document_id: score for document_id, (score, _) in best.items()}
+        words = [record.id for record, _ in documents if record.is_named(query)]
+        positions = {key: find_words(texts[key], query) for key in words}
+        synonyms = []
+        for record, _ in documents:
+            position = find_terms(texts[record.id], terms)
+            if record.id not in positions and position is not None:
+                positions[record.id] = position
+                synonyms.append(record.id)
+        for group in (words, synonyms):
+            group.sort(key=lambda key: scores.get(key, 0), reverse=True)
+        found = words + synonyms
+        found += [key for key in related(scores) if key not in found]
+        matches = []
+        for document_id in found:
+            places = [positions.get(document_id)]
+            if document_id in best:
+                places.append(best[document_id][1].start)
+            known = tuple(dict.fromkeys(p for p in places if p is not None))
+            text = texts[document_id]
+            passage = passage_at(text, known[0]) if known else None
+            matches.append(Match(document_id, passage, known))
+        return matches
+
+    async def answer(
+        self,
+        twin_id: str,
+        query: str,
+        found: list[tuple[str, list[int]]],
+        *,
+        name: str,
+        email: str | None,
+        birth_date: date | None,
+        language: Language,
+    ) -> Answer | None:
+        """Write an answer from what was found, as (document id, positions), best
+        first. The query and excerpts are sent to an AI, without the user's identity:
+        it needs their consent. None if no document has a text."""
+        if self._writer is None:
+            raise Unavailable("agent_disabled")
+        documents = {
+            record.id: document
+            for record, document in await self._all(twin_id)
+            if document.ready
+        }
+        sources: list[str] = []
+        excerpts: list[Excerpt] = []
+        for document_id, positions in found:
+            document = documents.get(document_id)
+            if document is None or not document.text or document_id in sources:
+                continue
+            context = context_around(document.text, positions or [0])
+            # The user may have changed their name since the document was read.
+            title = redact_identity(document.name, name, email, birth_date)
+            context = redact_identity(context, name, email, birth_date)
+            sources.append(document_id)
+            excerpts.append(Excerpt(title, context))
+            if len(sources) == MAX_SOURCES:
+                break
+        if not excerpts:
+            return None
+        sent = redact_identity(query, name, email, birth_date)
+        written = await self._writer.answer(sent, excerpts, language)
+        cited = [sources[n] for n in written.sources if 0 <= n < len(sources)]
+        return Answer(written.text, list(dict.fromkeys(cited)), written.urgent)
+
+    async def _expand(self, query: str) -> list[str]:
+        if self._expander is None:
+            return []
+        try:
+            return await self._expander.expand(query)
+        except Unavailable:  # the other ways to search still work
+            return []
+
+    async def _embed(self, query: str) -> tuple[float, ...] | None:
+        if self._embedder is None:
+            return None
+        try:
+            [vector] = await self._embedder.embed([query])
+        except Unavailable:
+            return None
+        return vector
+
+    async def _closest(
+        self,
+        twin_id: str,
+        documents: list[tuple[HealthRecord, Document]],
+        vector: tuple[float, ...],
+    ) -> dict[str, tuple[float, Chunk]]:
+        """The closest chunk of each document, and its similarity."""
+        assert self._embedder is not None  # noqa: S101
+        current = {
+            record.id
+            for record, document in documents
+            if document.indexed_with == self._embedder.model
+        }
+        best: dict[str, tuple[float, Chunk]] = {}
+        for document_id, chunk in await self._index.chunks(twin_id):
+            if document_id not in current:
+                continue
+            score = similarity(vector, chunk)
+            if document_id not in best or score > best[document_id][0]:
+                best[document_id] = score, chunk
+        return best
 
     async def _first_files(
         self, twin_id: str, document: Document, count: int

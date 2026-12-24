@@ -1,7 +1,7 @@
 /** Class names shared across features, from the Figma design. */
 export const panel = 'glass-surface min-w-0 rounded-(--glass-radius)';
 export const primary =
-  'glass-button inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/30 bg-(--action) bg-linear-to-br from-(--action) to-(--action-end) px-5 text-sm font-bold text-white shadow-[inset_0_1px_0_rgb(255_255_255/.30),0_5px_12px_-3px_var(--glass-shadow)] hover:from-(--action-hover) disabled:bg-lavender disabled:bg-none disabled:text-muted';
+  'glass-button inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/30 bg-(--action) bg-linear-to-br from-(--action) to-(--action-end) px-5 text-sm font-bold text-on-action shadow-[inset_0_1px_0_rgb(255_255_255/.30),0_5px_12px_-3px_var(--glass-shadow)] hover:from-(--action-hover) disabled:bg-lavender disabled:bg-none disabled:text-muted';
 export const subtle =
   'glass-layer glass-button inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-3 text-sm font-bold text-ink hover:text-violet disabled:text-muted';
 export const danger =

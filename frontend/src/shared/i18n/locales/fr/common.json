@@ -26,8 +26,6 @@
     "outOfTen": "{{value}}/10"
   },
   "shell": {
-    "encrypted": "Données chiffrées",
-    "encryptedDetail": "Votre identité est séparée de vos données de santé.",
     "signOut": "Se déconnecter",
     "signOutConfirm": "Se déconnecter de Corpus ?"
   },
@@ -43,6 +41,8 @@
     "theme": "Thème",
     "light": "Clair",
     "dark": "Sombre",
+    "lirk": "Lirk (doux)",
+    "lirkHint": "Lirk est un thème clair aux tons rosés, moins éblouissant et aux contrastes adoucis.",
     "sections": {
       "user": "Utilisateur",
       "appearance": "Apparence",
@@ -67,7 +67,7 @@
     "storageTitle": "Conserver mes données de santé",
     "storageText": "Corpus conserve ce que vous saisissez sur votre santé (maladies, symptômes, notes, mesures, médicaments, compléments alimentaires, activités et rendez-vous), les documents que vous ajoutez et les analyses que vous demandez, uniquement pour vous les présenter. Les documents sont anonymisés sur votre appareil avant d’être envoyés : les informations cachées sont supprimées, et ce qui vous identifie est masqué après une détection automatique que vous vérifiez. Un nom que vous laissez visible est conservé avec le document. Si vous connectez Garmin, Corpus conserve aussi votre clé Garmin et vos totaux quotidiens : pas, étages, calories, minutes intensives, fréquence cardiaque, stress, Body Battery, respiration et oxygène sanguin. Si vous connectez Google Agenda, Corpus conserve aussi l’accès donné par Google et, pour chaque rendez-vous de santé ou voyage, son titre, sa date, son lieu, sa catégorie et son identifiant Google. Toutes ces données sont chiffrées et rattachées à un identifiant aléatoire, jamais à votre nom. Vous pouvez les exporter, les supprimer ou retirer votre accord à tout moment ; les journées Garmin et les rendez-vous Google Agenda sont supprimés avec votre compte.",
     "aiTitle": "Analyser mes données avec une IA",
-    "aiText": "À chaque analyse que vous demandez, vos entrées des 90 derniers jours, ainsi que les maladies, médicaments et compléments alimentaires plus anciens sans date de fin ou terminés pendant ces 90 jours, sont envoyés à Anthropic (modèle Claude) sans votre nom, votre e-mail ni votre identifiant. Les rendez-vous, les examens médicaux, les documents et les données Garmin ne sont pas envoyés pour ces analyses. Pour que vous puissiez rechercher vos documents par leur contenu, chaque image ou PDF ajouté est aussi envoyé une fois à Anthropic (modèle Claude), tel qu’anonymisé sur votre appareil, pour en lire le texte. Ce qui vous identifie et que vous avez laissé visible est envoyé avec. Le texte est conservé chiffré avec le document. Si vous connectez Google Agenda, les titres de tous vos événements de l’année passée et des six prochains mois, y compris ceux sans rapport avec votre santé, lui sont aussi envoyés une fois, pour trouver et classer vos rendez-vous de santé et vos voyages. Votre nom et les adresses e-mail sont retirés de ces titres, mais pas les autres noms, comme celui de votre médecin. Vos autres textes sont transmis tels quels : n’y écrivez pas de nom. Cet accord est facultatif.",
+    "aiText": "À chaque analyse que vous demandez, vos entrées des 90 derniers jours, ainsi que les maladies, médicaments et compléments alimentaires plus anciens sans date de fin ou terminés pendant ces 90 jours, sont envoyés à un modèle Claude, via OpenRouter, sans votre nom, votre e-mail ni votre identifiant. Les rendez-vous, les examens médicaux, les documents et les données Garmin ne sont pas envoyés pour ces analyses. Pour que vous puissiez rechercher vos documents par leur contenu, chaque image ou PDF ajouté est aussi envoyé une fois à un modèle Claude, via OpenRouter, tel qu’anonymisé sur votre appareil, pour en lire le texte. Ce qui vous identifie et que vous avez laissé visible est envoyé avec. Le texte est conservé chiffré avec le document. Pour chercher par le sens, ce texte est aussi envoyé via OpenRouter à Mistral. Quand vous cherchez dans vos documents avec le bouton IA, votre recherche est envoyée via OpenRouter à Mistral et à un modèle Claude, et des parties du texte des documents trouvés sont envoyées à un modèle Claude pour rédiger une réponse. Ces envois se font sans votre nom ni votre e-mail. Si vous connectez Google Agenda, les titres de tous vos événements de l’année passée et des six prochains mois, y compris ceux sans rapport avec votre santé, lui sont aussi envoyés une fois, pour trouver et classer vos rendez-vous de santé et vos voyages. Votre nom et les adresses e-mail sont retirés de ces titres, mais pas les autres noms, comme celui de votre médecin. Vos autres textes sont transmis tels quels : n’y écrivez pas de nom. Cet accord est facultatif.",
     "accept": "J’accepte",
     "withdraw": "Retirer mon accord",
     "granted": "Accord donné",
@@ -593,6 +593,11 @@
     "links": "Entrées liées (facultatif)",
     "linkCount": "{{kind}} · {{value}} sélection",
     "nothingToLink": "Rien à lier pour l’instant.",
+    "noMatch": "Aucun résultat.",
+    "filter": {
+      "appointment": "Filtrer les rendez-vous par nom",
+      "condition": "Filtrer les maladies par nom"
+    },
     "linkedConditions_one": "Maladie : {{names}}",
     "linkedConditions_other": "Maladies : {{names}}",
     "ongoing": "En cours",
@@ -683,6 +688,18 @@
     "sampleQuestion": "Quelles observations noter avant mon prochain rendez-vous ?"
   },
   "documents": {
+    "all": "Tous les documents",
+    "notFound": "Ce document n’existe pas ou a été supprimé.",
+    "ai": {
+      "button": "IA",
+      "placeholder": "Posez une question sur vos documents (Entrée)",
+      "answer": "Réponse",
+      "sources": "D’après : {{names}}",
+      "urgent": "Cela peut nécessiter un avis médical rapide.",
+      "writing": "Rédaction de la réponse…",
+      "answerFailed": "La réponse n’a pas pu être rédigée. Les documents trouvés sont listés ci-dessous.",
+      "disclaimer": "Rédigé par une IA, qui peut se tromper. Ce n’est ni un diagnostic ni un avis médical : vérifiez les documents et parlez-en à un professionnel de santé."
+    },
     "intro": "Conservez vos comptes rendus, analyses et imageries, liés à vos rendez-vous et à vos maladies.",
     "privacy": "Chaque fichier est anonymisé sur cet appareil avant d’être envoyé : l’original ne le quitte jamais.",
     "off": "La conservation de documents n’est pas configurée sur ce serveur.",
@@ -698,6 +715,8 @@
     },
     "editTitle": "Modifier le document",
     "choose": "Choisir des fichiers",
+    "chosen_one": "{{count}} fichier choisi",
+    "chosen_other": "{{count}} fichiers choisis",
     "chooseHint": "Images ou PDF. Pour un examen composé de nombreuses images, choisissez-les toutes en une fois.",
     "grouping": "Ces images forment",
     "asSequence": "Un seul document (séquence d’images)",
@@ -768,7 +787,7 @@
   "calendar": {
     "title": "Google Agenda",
     "detail": "Rendez-vous de santé et voyages de l’année passée et des six prochains mois.",
-    "privacy": "Les titres de vos événements sont envoyés à une IA (Claude), sans votre nom, pour ne garder que ce qui concerne votre santé ou un voyage. Les autres événements ne sont pas conservés.",
+    "privacy": "Les titres de vos événements sont envoyés à une IA (Claude, via OpenRouter), sans votre nom, pour ne garder que ce qui concerne votre santé ou un voyage. Les autres événements ne sont pas conservés.",
     "connect": "Connecter Google Agenda",
     "connecting": "Connexion à Google Agenda…",
     "reconnect": "Redonner l’accès",

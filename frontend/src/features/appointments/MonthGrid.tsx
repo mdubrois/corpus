@@ -43,7 +43,7 @@ export default function MonthGrid({
               const appointments = byDay.get(day) ?? [];
               const number = (
                 <span
-                  className={`grid size-7 shrink-0 place-items-center rounded-full text-sm ${day === today ? 'bg-(--action) font-bold text-white' : day.startsWith(month) ? '' : 'text-muted'}`}
+                  className={`grid size-7 shrink-0 place-items-center rounded-full text-sm ${day === today ? 'bg-(--action) font-bold text-on-action' : day.startsWith(month) ? '' : 'text-muted'}`}
                 >
                   {formatDay(day, { day: 'numeric' })}
                 </span>

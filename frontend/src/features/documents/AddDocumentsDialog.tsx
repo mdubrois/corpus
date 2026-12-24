@@ -1,9 +1,10 @@
+import { Upload } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { api } from '../../shared/api/endpoints';
 import Dialog from '../../shared/ui/Dialog';
-import { control, primary, subtle } from '../../shared/ui/styles';
+import { primary, subtle } from '../../shared/ui/styles';
 import { useSession } from '../auth/useSession';
 import { useRefreshTwin } from '../entries/useEntries';
 import { isImage, toDocuments } from './chosenFiles';
@@ -78,16 +79,25 @@ export default function AddDocumentsDialog({
     <Dialog title={t('documents.add')} onClose={onClose}>
       <form className="space-y-4" onSubmit={start}>
         <p className="text-sm">{t('documents.privacy')}</p>
-        <label className="block text-sm font-bold">
-          {t('documents.choose')}
-          <input
-            type="file"
-            multiple
-            accept="image/*,application/pdf"
-            className={`mt-1 ${control} py-2 font-normal`}
-            onChange={(event) => setChosen([...(event.target.files ?? [])])}
-          />
-        </label>
+        <div>
+          <label
+            className={`${subtle} w-full cursor-pointer focus-within:outline-2 focus-within:outline-violet`}
+          >
+            <Upload aria-hidden className="size-5" />
+            {t('documents.choose')}
+            <input
+              type="file"
+              multiple
+              accept="image/*,application/pdf"
+              className="sr-only"
+              onChange={(event) => setChosen([...(event.target.files ?? [])])}
+            />
+          </label>
+          <p role="status" className="mt-1 text-center text-sm font-bold break-all">
+            {chosen.length === 1 && chosen[0]?.name}
+            {chosen.length > 1 && t('documents.chosen', { count: chosen.length })}
+          </p>
+        </div>
         <p className="text-sm text-muted">{t('documents.chooseHint')}</p>
         {chosen.filter(isImage).length > 1 && (
           <fieldset>

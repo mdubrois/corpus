@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { DocumentUpdate } from '../../shared/api/types';
 import { control } from '../../shared/ui/styles';
-import { ConditionsPicker, LinkPicker } from '../entries/LinkFields';
+import { ConditionsPicker, FilteredPicker } from '../entries/LinkFields';
 
 const label = 'block text-sm font-bold';
 
@@ -48,13 +48,14 @@ export default function DocumentFields({
       </label>
       <fieldset>
         <legend className="mb-1 text-sm font-bold">{t('documents.appointments')}</legend>
-        <LinkPicker
+        <FilteredPicker
           kind="appointment"
           value={value.appointment_ids ?? []}
           onChange={(ids) => onChange({ ...value, appointment_ids: ids })}
         />
       </fieldset>
       <ConditionsPicker
+        filterable
         value={value.condition_ids ?? []}
         onChange={(ids) => onChange({ ...value, condition_ids: ids })}
       />

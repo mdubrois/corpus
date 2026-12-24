@@ -58,10 +58,13 @@ In **Settings → Environment Variables**, with different values for Production 
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | From step 2 |
 | `AUTH_ALLOWED_EMAILS` | `you@example.com`. Empty: nobody can sign in |
 | `BLOB_READ_WRITE_TOKEN` | Optional. From the private Blob store. Unset: no documents |
-| `ANTHROPIC_API_KEY` | Optional. Unset: the agent is disabled |
-| `ANTHROPIC_MODEL` | Optional, `claude-opus-5-5` by default |
-| `ANTHROPIC_DOCUMENT_MODEL` | Optional, `claude-sonnet-5-6` by default. Reads the text of documents |
-| `ANTHROPIC_CALENDAR_MODEL` | Optional, `claude-haiku-5-5` by default. Sorts calendar events |
+| `OPENROUTER_API_KEY` | Optional. Unset: no AI, and documents are searched by their words only |
+| `AI_MODEL` | Optional, `anthropic/claude-opus-5.6` by default. The health agent |
+| `AI_DOCUMENT_MODEL` | Optional, `anthropic/claude-sonnet-5.6` by default. Reads the text of documents |
+| `AI_CALENDAR_MODEL` | Optional, `anthropic/claude-haiku-5.5` by default. Sorts calendar events |
+| `AI_SEARCH_MODEL` | Optional, `anthropic/claude-haiku-5.5` by default. Related words of a search |
+| `AI_ANSWER_MODEL` | Optional, `anthropic/claude-haiku-5.5` by default. Answers a search of documents |
+| `EMBEDDING_MODEL` | Optional, `mistralai/mistral-embed-2312` by default. Search of documents |
 
 `backend/.env.example` has the commands that generate the keys.
 

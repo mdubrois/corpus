@@ -1,6 +1,7 @@
 """Documents: sent in parts, linked, read, exported and erased."""
 
 # system imports
+import asyncio
 import io
 import zipfile
 from typing import Any
@@ -9,11 +10,21 @@ from typing import Any
 import pytest
 from httpx import Response
 
-# local imports
 from app.adapters.outbound.files.local import InMemoryFileStorage
+
+# local imports
 from app.domain.errors import Unavailable
 from app.domain.records import MAX_DOCUMENT_BYTES, PART_BYTES
-from tests.support import Browser, FakeClock, FakeReader, make_app, png
+from tests.support import (
+    Browser,
+    FakeClock,
+    FakeEmbedder,
+    FakeExpander,
+    FakeReader,
+    FakeWriter,
+    make_app,
+    png,
+)
 
 IMAGE = png()
 
@@ -333,3 +344,180 @@ def test_nothing_is_read_without_an_ai(browser: Browser) -> None:
     browser.consent("ai_analysis")
     document_id = upload(browser)["id"]
     assert code(read(browser, document_id)) == (503, "reading_disabled")
+
+
+def indexed(reader: FakeReader, embedder: FakeEmbedder) -> Browser:
+    app = make_app(files=InMemoryFileStorage(), reader=reader, embedder=embedder)
+    return Browser(app).sign_in("Marie")
+
+
+def add_read(browser: Browser, reader: FakeReader, text: str) -> str:
+    reader.text = text
+    document_id = upload(browser)["id"]
+    assert read(browser, document_id).json()["text_read"] is True
+    return document_id
+
+
+def search(
+    browser: Browser, query: str, *, ai: bool = True
+) -> list[tuple[str, str | None]]:
+    body = {"query": query, "ai": ai}
+    response = browser.call("POST", "/documents/search", json=body)
+    assert response.status_code == 200
+    return [(i["document_id"], i["passage"]) for i in response.json()["items"]]
+
+
+def test_a_document_is_found_by_meaning() -> None:
+    reader, embedder = FakeReader(), FakeEmbedder()
+    browser = indexed(reader, embedder)
+    browser.consent("ai_analysis")
+    knee = add_read(browser, reader, "Fissure du ménisque")
+    blood = add_read(browser, reader, "Bilan : cholestérol total")
+    # None of these words is in a document.
+    assert search(browser, "knee pain") == [(knee, "Fissure du ménisque")]
+    assert search(browser, "blood") == [(blood, "Bilan : cholestérol total")]
+    assert search(browser, "vaccination") == []
+    # Words that are written are found too, with where they are.
+    assert search(browser, "bilan") == [(blood, "Bilan : cholestérol total")]
+
+
+def test_a_simple_search_sends_nothing_and_the_ai_one_needs_consent() -> None:
+    reader, embedder = FakeReader(), FakeEmbedder()
+    browser = indexed(reader, embedder)
+    browser.consent("ai_analysis")
+    knee = add_read(browser, reader, "Fissure du ménisque")
+    sent = len(embedder.asked)
+    assert search(browser, "knee", ai=False) == []
+    assert search(browser, "menisque", ai=False) == [(knee, "Fissure du ménisque")]
+    browser.consent("ai_analysis", granted=False)
+    body = {"query": "knee", "ai": True}
+    response = browser.call("POST", "/documents/search", json=body)
+    assert code(response) == (403, "ai_consent_required")
+    assert len(embedder.asked) == sent
+
+
+def test_identity_is_not_sent_with_a_search() -> None:
+    embedder = FakeEmbedder()
+    reader = FakeReader()
+    browser = indexed(reader, embedder)
+    browser.consent("ai_analysis")
+    add_read(browser, reader, "Fissure")
+    search(browser, "genou de Marie")
+    assert embedder.asked[-1] == ["genou de […]"]
+
+
+def test_words_are_still_found_when_the_ai_is_down() -> None:
+    reader, embedder = FakeReader(), FakeEmbedder()
+    browser = indexed(reader, embedder)
+    browser.consent("ai_analysis")
+    embedder.error = Unavailable("agent_unavailable")
+    document_id = upload(browser)["id"]
+    assert code(read(browser, document_id)) == (503, "agent_unavailable")
+    # The text was kept: the next attempt indexes it without reading it again.
+    assert search(browser, "menisque") == [(document_id, "Ménisque interne fissuré")]
+    embedder.error = None
+    assert read(browser, document_id).json()["text_read"] is True
+    assert len(reader.asked) == 1
+    assert search(browser, "knee")[0][0] == document_id
+
+
+def test_a_document_read_before_the_search_by_meaning_can_be_indexed() -> None:
+    reader, embedder = FakeReader(), FakeEmbedder()
+    browser = indexed(reader, embedder)
+    browser.consent("ai_analysis")
+    document_id = add_read(browser, reader, "Fissure du ménisque")
+    embedder.model = "another-model"
+    page = browser.call("POST", "/entries/search", json={"kind": "document"}).json()
+    assert page["items"][0]["text_read"] is False
+    assert search(browser, "knee") == []  # vectors of two models are not compared
+    assert read(browser, document_id).json()["text_read"] is True
+    assert search(browser, "knee")[0][0] == document_id
+
+
+def test_the_chunks_are_encrypted_and_deleted_with_the_document() -> None:
+    reader = FakeReader()
+    app = make_app(files=InMemoryFileStorage(), reader=reader, embedder=FakeEmbedder())
+    browser = Browser(app).sign_in("Marie")
+    browser.consent("ai_analysis")
+    document_id = add_read(browser, reader, "Fissure du ménisque")
+    store = app.state.container.documents._index._store
+    [twin] = store.chunks
+    [(_, owner, blob)] = asyncio.run(store.chunk_rows(twin))
+    assert owner == document_id
+    assert b"[0, " not in blob
+    browser.call("DELETE", f"/documents/{document_id}")
+    assert all(not blobs for blobs in store.chunks.values())
+    assert search(browser, "knee") == []
+
+
+def test_a_document_is_found_by_a_related_word() -> None:
+    reader, expander = FakeReader(), FakeExpander()
+    app = make_app(
+        files=InMemoryFileStorage(),
+        reader=reader,
+        embedder=FakeEmbedder(),
+        expander=expander,
+    )
+    browser = Browser(app).sign_in("Marie")
+    browser.consent("ai_analysis")
+    ticket = add_read(browser, reader, "Billet. " * 60 + "Les chiens sont admis.")
+    [(document_id, passage)] = search(browser, "Animal")
+    assert document_id == ticket
+    assert passage and "chiens" in passage and passage.startswith("… ")
+    assert expander.asked == ["Animal"]
+    assert search(browser, "Animal", ai=False) == []
+    assert len(expander.asked) == 1
+
+
+def test_an_answer_is_written_from_what_a_search_found() -> None:
+    reader, writer = FakeReader(), FakeWriter()
+    app = make_app(
+        files=InMemoryFileStorage(),
+        reader=reader,
+        embedder=FakeEmbedder(),
+        writer=writer,
+    )
+    browser = Browser(app).sign_in("Marie")
+    browser.consent("ai_analysis")
+    add_read(browser, reader, "Genou : fissure du ménisque")
+    second = add_read(browser, reader, "Genou opéré")
+
+    body = {"query": "genou de Marie", "ai": True, "document_ids": [second]}
+    items = browser.call("POST", "/documents/search", json=body).json()["items"]
+    assert [item["document_id"] for item in items] == [second]
+    assert writer.asked == []  # the documents do not wait for the answer
+
+    sources = [{k: item[k] for k in ("document_id", "positions")} for item in items]
+    body = {"query": "genou de Marie", "sources": sources}
+    response = browser.call("POST", "/documents/answer", json=body)
+    assert response.json()["answer"] == {
+        "text": "Answer",
+        "source_ids": [second],
+        "urgent": False,
+    }
+    [(question, excerpts, _)] = writer.asked
+    assert question == "genou de […]"
+    assert [excerpt.text for excerpt in excerpts] == ["Genou opéré"]
+
+    writer.error = Unavailable("agent_busy")
+    response = browser.call("POST", "/documents/answer", json=body)
+    assert code(response) == (503, "agent_busy")
+    browser.consent("ai_analysis", granted=False)
+    response = browser.call("POST", "/documents/answer", json=body)
+    assert code(response) == (403, "ai_consent_required")
+
+
+def test_an_answer_is_not_written_from_the_documents_of_someone_else() -> None:
+    reader, writer = FakeReader(), FakeWriter()
+    app = make_app(files=InMemoryFileStorage(), reader=reader, writer=writer)
+    marie = Browser(app).sign_in("Marie")
+    marie.consent("ai_analysis")
+    document_id = add_read(marie, reader, "Genou opéré")
+    other = Browser(app).sign_in("Paul")
+    other.consent("ai_analysis")
+    body = {
+        "query": "genou",
+        "sources": [{"document_id": document_id, "positions": [0]}],
+    }
+    assert other.call("POST", "/documents/answer", json=body).json() == {"answer": None}
+    assert writer.asked == []

@@ -21,6 +21,7 @@ from pydantic import (
 from app.domain.account import BodyModel, ConsentPurpose, Language, UnitSystem
 from app.domain.records import (
     MAX_DOCUMENT_BYTES,
+    MAX_DOCUMENT_TEXT,
     MAX_LINKS,
     MAX_NAME,
     MAX_SEQUENCE,
@@ -568,6 +569,63 @@ class CalendarStatusResponse(Response):
 
 
 # ---------------------------------------------------------------- medications
+
+
+class DocumentSearchRequest(Request):
+    """In the body rather than the URL: what is searched is health data."""
+
+    query: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+    ]
+    ai: bool = Field(
+        default=False,
+        description="Also search by meaning. Needs the AI consent.",
+    )
+    document_ids: list[UUID] | None = Field(
+        default=None, max_length=5000, description="Search these documents only."
+    )
+
+
+class DocumentMatchResponse(Response):
+    document_id: UUID
+    passage: str | None = Field(
+        description="Part of the text of the document that was found."
+    )
+    positions: list[int] = Field(
+        description="Where it was found, to send back to have an answer written."
+    )
+
+
+class DocumentSearchResponse(Response):
+    items: list[DocumentMatchResponse] = Field(description="Best first.")
+
+
+class DocumentSource(Request):
+    document_id: UUID
+    positions: list[Annotated[int, Field(ge=0, le=MAX_DOCUMENT_TEXT)]] = Field(
+        max_length=2
+    )
+
+
+class DocumentAnswerRequest(Request):
+    query: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+    ]
+    sources: list[DocumentSource] = Field(
+        min_length=1, max_length=20, description="What a search found, best first."
+    )
+
+
+class WrittenAnswer(Response):
+    text: str
+    source_ids: list[UUID]
+    urgent: bool
+
+
+class DocumentAnswerResponse(Response):
+    answer: WrittenAnswer | None = Field(
+        description="Null: none of these documents has a text."
+    )
 
 
 class MedicationSearchRequest(Request):

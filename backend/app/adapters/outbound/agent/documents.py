@@ -13,6 +13,7 @@ from pypdf.errors import PyPdfError
 
 # local imports
 from app.adapters.outbound.agent.claude import claude_errors
+from app.adapters.outbound.agent.openrouter import ZERO_RETENTION, claude_client
 from app.domain.errors import Unavailable
 from app.domain.records import MAX_READ_PAGES, DocumentText, DocumentType
 
@@ -70,27 +71,20 @@ class ClaudeDocumentReader:
 
     async def _transcribe(self, requests: list[list[dict[str, Any]]]) -> list[Any]:
         """One answer per request, a few at a time. The first failure stops all."""
-        # Not at module load, for fast serverless cold starts.
-        import anthropic
-
         at_once = asyncio.Semaphore(_AT_ONCE)
-        async with anthropic.AsyncAnthropic(
-            api_key=self._api_key, max_retries=2
-        ) as client:
+        async with claude_client(self._api_key, max_retries=2) as client:
 
             async def transcribe(blocks: list[dict[str, Any]]) -> Any:
                 message: Any = {"role": "user", "content": blocks}
                 async with at_once:
                     with claude_errors():
-                        async with client.beta.messages.stream(
+                        async with client.messages.stream(
                             model=self._model,
                             max_tokens=32000,
                             system=_SYSTEM_PROMPT,
                             messages=[message],
                             output_config={"effort": "low"},
-                            # If a safety classifier declines, another model is tried.
-                            betas=["server-side-fallback-2026-07-01"],
-                            fallbacks="default",
+                            extra_body=ZERO_RETENTION,
                         ) as stream:
                             return await stream.get_final_message()
 

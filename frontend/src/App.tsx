@@ -7,6 +7,7 @@ import LoginPage from './features/auth/LoginPage';
 import RequireSession from './features/auth/RequireSession';
 import BodyPage from './features/body/BodyPage';
 import CalendarReturnPage from './features/calendar/CalendarReturnPage';
+import DocumentPage from './features/documents/DocumentPage';
 import DocumentsPage from './features/documents/DocumentsPage';
 import AppShell from './features/layout/AppShell';
 import MedicationsPage from './features/medications/MedicationsPage';
@@ -14,8 +15,10 @@ import MetricsPage from './features/metrics/MetricsPage';
 import OverviewPage from './features/overview/OverviewPage';
 import TimelinePage from './features/timeline/TimelinePage';
 import { queryClient } from './shared/api/queryClient';
+import { useTheme } from './shared/theme/useTheme';
 
 export function AppRoutes() {
+  useTheme(); // every page wears the saved theme, from the first load
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
@@ -40,6 +43,7 @@ export function AppRoutes() {
         <Route path="/timeline" element={<TimelinePage />} />
         <Route path="/appointments" element={<AppointmentsPage />} />
         <Route path="/documents" element={<DocumentsPage />} />
+        <Route path="/documents/:id" element={<DocumentPage />} />
         <Route path="/medications" element={<MedicationsPage />} />
         <Route path="/agent" element={<AgentPage />} />
       </Route>

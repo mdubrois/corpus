@@ -18,6 +18,7 @@ from app.adapters.outbound.postgres.tables import (
     accounts,
     calendars,
     consents,
+    document_chunks,
     export_tickets,
     rate_limits,
     records,
@@ -113,6 +114,29 @@ class PostgresRecordStore:
                     .values(blob=blob)
                 )
         return True
+
+    async def replace_chunks(
+        self, twin_id: str, document_id: str, blobs: dict[str, bytes]
+    ) -> None:
+        old = delete(document_chunks).where(
+            document_chunks.c.document_id == document_id,
+            document_chunks.c.twin_id == twin_id,
+        )
+        rows = [
+            {"id": key, "twin_id": twin_id, "document_id": document_id, "blob": blob}
+            for key, blob in blobs.items()
+        ]
+        async with self._engine.begin() as conn:
+            await conn.execute(old)
+            if rows:
+                await conn.execute(insert(document_chunks), rows)
+
+    async def chunk_rows(self, twin_id: str) -> list[tuple[str, str, bytes]]:
+        table = document_chunks
+        query = select(table.c.id, table.c.document_id, table.c.blob)
+        async with self._engine.connect() as conn:
+            result = await conn.execute(query.where(table.c.twin_id == twin_id))
+            return [(row.id, row.document_id, row.blob) for row in result]
 
     async def connection(self, slot: ConnectionSlot, twin_id: str) -> bytes | None:
         table = _CONNECTION_TABLES[slot]

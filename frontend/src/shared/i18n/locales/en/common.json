@@ -26,8 +26,6 @@
     "outOfTen": "{{value}}/10"
   },
   "shell": {
-    "encrypted": "Encrypted data",
-    "encryptedDetail": "Your identity is kept separate from your health data.",
     "signOut": "Sign out",
     "signOutConfirm": "Sign out of Corpus?"
   },
@@ -43,6 +41,8 @@
     "theme": "Theme",
     "light": "Light",
     "dark": "Dark",
+    "lirk": "Lirk (soft)",
+    "lirkHint": "Lirk is a light theme with soft rosy tones, less glare and gentler contrast.",
     "sections": {
       "user": "User",
       "appearance": "Appearance",
@@ -67,7 +67,7 @@
     "storageTitle": "Store my health data",
     "storageText": "Corpus stores what you enter about your health (conditions, symptoms, notes, measurements, medications, food supplements, activities and appointments), the documents you add and the analyses you ask for, only to show them to you. Documents are anonymized on your device before they are sent: hidden details are removed, and what identifies you is covered after an automatic detection that you check. A name that you leave visible is stored with the document. If you connect Garmin, it also stores your Garmin key and your daily totals: steps, floors, calories, intensity minutes, heart rate, stress, Body Battery, breathing and blood oxygen. If you connect Google Calendar, it also stores the access Google gives it and, for each health appointment or trip, its title, its date, its location, its category and its Google identifier. All of this is encrypted and linked to a random identifier, never to your name. You can export it, delete it or withdraw your consent at any time; Garmin days and Google Calendar appointments are deleted with your account.",
     "aiTitle": "Analyze my data with an AI",
-    "aiText": "Each time you ask for an analysis, your entries from the last 90 days, and older conditions, medications and food supplements that have no end date or ended within those 90 days, are sent to Anthropic (Claude model) without your name, email or identifier. Appointments, medical tests, documents and Garmin data are not sent for these analyses. So that you can search your documents by their content, each image or PDF you add is also sent once to Anthropic (Claude model), as anonymized on your device, to read its text. Anything identifying you that you left visible is sent with it. The text is stored encrypted with the document. If you connect Google Calendar, the titles of all your events from the last year and the next six months, including those unrelated to your health, are also sent to it once, to find and sort your health appointments and trips. Your own name and email addresses are removed from these titles, but other names, such as your doctor’s, are not. Your other texts are sent as they are: do not write any names in them. This consent is optional.",
+    "aiText": "Each time you ask for an analysis, your entries from the last 90 days, and older conditions, medications and food supplements that have no end date or ended within those 90 days, are sent to a Claude model, through OpenRouter, without your name, email or identifier. Appointments, medical tests, documents and Garmin data are not sent for these analyses. So that you can search your documents by their content, each image or PDF you add is also sent once to a Claude model, through OpenRouter, as anonymized on your device, to read its text. Anything identifying you that you left visible is sent with it. The text is stored encrypted with the document. To search by meaning, this text is also sent through OpenRouter to Mistral. When you search your documents with the AI button, your search is sent through OpenRouter to Mistral and to a Claude model, and parts of the text of the documents found are sent to a Claude model to write an answer. All this is sent without your name or email. If you connect Google Calendar, the titles of all your events from the last year and the next six months, including those unrelated to your health, are also sent to it once, to find and sort your health appointments and trips. Your own name and email addresses are removed from these titles, but other names, such as your doctor’s, are not. Your other texts are sent as they are: do not write any names in them. This consent is optional.",
     "accept": "I agree",
     "withdraw": "Withdraw my consent",
     "granted": "Consent given",
@@ -593,6 +593,11 @@
     "links": "Related entries (optional)",
     "linkCount": "{{kind}} · {{value}} selected",
     "nothingToLink": "Nothing to link yet.",
+    "noMatch": "No match.",
+    "filter": {
+      "appointment": "Filter appointments by name",
+      "condition": "Filter conditions by name"
+    },
     "linkedConditions_one": "Condition: {{names}}",
     "linkedConditions_other": "Conditions: {{names}}",
     "ongoing": "Ongoing",
@@ -683,6 +688,18 @@
     "sampleQuestion": "What should I write down before my next appointment?"
   },
   "documents": {
+    "all": "All documents",
+    "notFound": "This document does not exist or was deleted.",
+    "ai": {
+      "button": "AI",
+      "placeholder": "Ask about your documents (press Enter)",
+      "answer": "Answer",
+      "sources": "From: {{names}}",
+      "urgent": "This may need prompt medical attention.",
+      "writing": "Writing the answer…",
+      "answerFailed": "The answer could not be written. The documents found are listed below.",
+      "disclaimer": "Written by an AI, which can make mistakes. This is neither a diagnosis nor medical advice: check the documents and talk to a healthcare professional."
+    },
     "intro": "Keep your reports, lab results and imaging, linked to your appointments and conditions.",
     "privacy": "Each file is anonymized on this device before it is sent: the original never leaves it.",
     "off": "Document storage is not set up on this server.",
@@ -698,6 +715,8 @@
     },
     "editTitle": "Edit document",
     "choose": "Choose files",
+    "chosen_one": "{{count}} file chosen",
+    "chosen_other": "{{count}} files chosen",
     "chooseHint": "Images or PDF. For a scan made of many images, choose them all at once.",
     "grouping": "These images are",
     "asSequence": "One document (image sequence)",
@@ -768,7 +787,7 @@
   "calendar": {
     "title": "Google Calendar",
     "detail": "Health appointments and trips of the last year and the next six months.",
-    "privacy": "The titles of your events are sent to an AI (Claude), without your name, to keep only what is about your health or a trip. The other events are not stored.",
+    "privacy": "The titles of your events are sent to an AI (Claude, through OpenRouter), without your name, to keep only what is about your health or a trip. The other events are not stored.",
     "connect": "Connect Google Calendar",
     "connecting": "Connecting to Google Calendar…",
     "reconnect": "Give access again",

@@ -49,7 +49,7 @@ All of this stays on the device and needs no consent. Recognition can make mista
 
 ## Reading the text
 
-So that documents can be searched by their content, Claude Sonnet (`ANTHROPIC_DOCUMENT_MODEL`) transcribes them. This needs `ANTHROPIC_API_KEY` and the user's AI consent.
+So that documents can be searched by their content, Claude Sonnet (`AI_DOCUMENT_MODEL`), called through [OpenRouter](health-agent.md#openrouter), transcribes them. This needs `OPENROUTER_API_KEY` and the user's AI consent.
 
 - **When.** The page asks for it (`POST /documents/{id}/text`) once a document is saved, and does not wait. If that fails, or for documents saved earlier, the Documents page offers a button.
 - **What is sent.** The anonymised content only: no name, description, link or identifier. A PDF is cut into requests of 5 pages, images are sent 5 at a time.
@@ -58,10 +58,38 @@ So that documents can be searched by their content, Claude Sonnet (`ANTHROPIC_DO
 
 ## Finding a document
 
-The Documents page filters on the name, the date added, a linked condition, a linked appointment and the file type in the browser. To search the content, the words are also sent to `POST /entries/search`, in the body: the server decrypts the records, compares in memory and keeps nothing. All the words must be in the name or the text; case and accents do not count.
+The Documents page has a search bar with an **AI ✨** button, and below it the filters: date added, linked condition, linked appointment and file type. The filters also narrow what is searched. The search is sent to `POST /documents/search`, in the body. The documents found are always listed, with the passage that was found.
+
+**Without the AI button**, a simple search: the documents with all the words in their name or their text (case and accents do not count). Nothing is sent to an AI. It runs while typing.
+
+**With the AI button**, which needs the AI consent, a RAG that starts on Enter. The list holds, best first:
+
+1. the documents with all the words;
+2. those with a **related word**, such as "chiens" for "animal". Claude Haiku (`AI_SEARCH_MODEL`) lists the words in French and English; the server looks for them, whole or plural, in the text;
+3. up to 10 documents whose text is **about the same thing**.
+
+The list is shown first. The page then sends what was found to `POST /documents/answer`, and Claude Haiku (`AI_ANSWER_MODEL`) writes an answer in the user's language from the first 6 of them. For each, it gets the chunk that was found with the **2 chunks before and after** it. It gets no date nor identifier; the user's name, email and birth date are removed. The answer names its sources and is shown with a medical disclaimer. It is not kept. If it cannot be written, the documents stay listed. 60 searches and 60 answers per hour.
+
+### Indexing
+
+Once a document is read, its text is cut into chunks of 1200 characters that overlap by 200. `EMBEDDING_MODEL` (`mistralai/mistral-embed-2312`) turns each one into a vector. Documents read before this existed are offered by the same button as unread ones; their text is not read again.
+
+### Storage of the vectors
+
+`health.document_chunks` holds one row per chunk: a random id, the twin, the document, and a blob encrypted with the twin's data key. The blob has the positions of the chunk in the text and its vector. There is **no copy of the text**, and the vector is never stored in clear: much of a text can be recovered from its embedding.
+
+The database therefore cannot compare vectors (no `pgvector`). The server decrypts the chunks of the user, compares them in memory and keeps nothing. Chunks are deleted with their document and with the account. They are not in the export: they are computed from the text, which is.
+
+### Relevance
+
+A chunk is kept if its cosine similarity with the query is at least 0.69, and within 0.035 of the best one (`domain/search.py`). These values were measured on a few synthetic texts with `mistral-embed`; measure again when the model changes. Vague or colloquial words can miss: "mal de dos" does not reach a report about "discopathie L5-S1".
+
+Embeddings alone miss a single related word in a long text, hence the related words.
+
+If the related words or the vector of the search cannot be had, the other is still used.
 
 ## Use of the data
 
 - **Export:** the files are in the archive, next to the records.
 - **Deletion:** of a document, or of the account, deletes its files first.
-- **AI:** documents are sent to Claude to read their text (above). Neither they nor their text are sent to the health agent.
+- **AI:** documents are sent to Claude to read their text, their text to Mistral to embed it, and searches with the AI button, with excerpts of the documents found, to Claude and Mistral (above), without the user's name or email. Neither they nor their text are sent to the health agent.

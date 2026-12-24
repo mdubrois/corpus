@@ -13,6 +13,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 # local imports
+from app.adapters.outbound.agent.openrouter import NO_COLLECTION, claude_client
 from app.application.ports.health import AgentRequest
 from app.domain.errors import Unavailable
 from app.domain.records import MAX_NAME, Activity, Analysis, Finding, RecordData
@@ -97,24 +98,19 @@ class ClaudeHealthAgent:
         self._timeout = timeout_seconds
 
     async def analyze(self, request: AgentRequest) -> Analysis:
-        # Imported here: the SDK is only needed for an analysis, and keeping it out of
-        # module load keeps serverless cold starts fast.
-        import anthropic
-
         with claude_errors():
-            async with anthropic.AsyncAnthropic(
-                api_key=self._api_key, timeout=self._timeout, max_retries=1
+            async with claude_client(
+                self._api_key, timeout=self._timeout, max_retries=1
             ) as client:
-                # If a safety classifier declines, the API retries on another model.
-                response = await client.beta.messages.parse(
+                response = await client.messages.parse(
                     model=self._model,
                     max_tokens=16000,
                     system=_SYSTEM_PROMPT,
                     messages=[{"role": "user", "content": build_prompt(request)}],
                     output_format=_Answer,
                     output_config={"effort": "medium"},
-                    betas=["server-side-fallback-2026-07-01"],
-                    fallbacks="default",
+                    # Claude Opus has no provider with zero retention.
+                    extra_body=NO_COLLECTION,
                 )
         answer: _Answer = usable(response)
         return Analysis(

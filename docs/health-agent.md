@@ -7,3 +7,18 @@
 - Findings must be explained in plain language, cite the data they rely on, and state uncertainty.
 - The agent must flag urgent-looking findings and recommend consulting a professional, never prescribe or change treatment.
 - Data sent to an AI model must be minimized and pseudonymized (pseudonymous ID only, no name or email) and follow the security guidelines.
+
+## OpenRouter
+
+Every AI request of the app goes through [OpenRouter](https://openrouter.ai) with `OPENROUTER_API_KEY`. Each request asks for providers that do not collect the data (`data_collection: deny`), and for zero data retention (`zdr`) when the model has such a provider.
+
+| Use | Model (variable) | Zero retention |
+| --- | --- | --- |
+| Health agent | `anthropic/claude-opus-5.6` (`AI_MODEL`) | No: no such provider for this model |
+| Reading documents | `anthropic/claude-sonnet-5.6` (`AI_DOCUMENT_MODEL`) | Yes |
+| Calendar titles | `anthropic/claude-haiku-5.5` (`AI_CALENDAR_MODEL`) | Yes |
+| Related words of a search | `anthropic/claude-haiku-5.5` (`AI_SEARCH_MODEL`) | Yes |
+| Answer to a search of documents | `anthropic/claude-haiku-5.5` (`AI_ANSWER_MODEL`) | Yes |
+| Search of documents | `mistralai/mistral-embed-2312` (`EMBEDDING_MODEL`) | Yes |
+
+OpenRouter chooses which company serves the model, such as Anthropic, Amazon or Google for Claude. Claude's automatic fallback to another model after a refusal is not used.

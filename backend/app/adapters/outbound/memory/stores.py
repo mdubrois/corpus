@@ -16,6 +16,8 @@ class InMemoryRecordStore:
         self.keys: dict[str, Sealed] = {}
         self.records: dict[str, dict[str, bytes]] = {}
         self.connections: dict[tuple[ConnectionSlot, str], bytes] = {}
+        self.chunks: dict[str, dict[str, dict[str, bytes]]] = {}
+        """By twin, then by document."""
 
     async def add_twin(self, twin_id: str, key: Sealed) -> None:
         self.keys.setdefault(twin_id, key)
@@ -27,6 +29,7 @@ class InMemoryRecordStore:
     async def delete_twin(self, twin_id: str) -> None:
         self.keys.pop(twin_id, None)
         self.records.pop(twin_id, None)
+        self.chunks.pop(twin_id, None)
         self.connections.pop(("trackers", twin_id), None)
         self.connections.pop(("calendars", twin_id), None)
 
@@ -53,9 +56,22 @@ class InMemoryRecordStore:
     ) -> bool:
         if self.records.get(twin_id, {}).pop(record_id, None) is None:
             return False
+        self.chunks.get(twin_id, {}).pop(record_id, None)
         for updated_id, blob in updates.items():
             await self.update(twin_id, updated_id, blob)
         return True
+
+    async def replace_chunks(
+        self, twin_id: str, document_id: str, blobs: dict[str, bytes]
+    ) -> None:
+        self.chunks.setdefault(twin_id, {})[document_id] = dict(blobs)
+
+    async def chunk_rows(self, twin_id: str) -> list[tuple[str, str, bytes]]:
+        return [
+            (chunk_id, document_id, blob)
+            for document_id, blobs in self.chunks.get(twin_id, {}).items()
+            for chunk_id, blob in blobs.items()
+        ]
 
     async def connection(self, slot: ConnectionSlot, twin_id: str) -> bytes | None:
         return self.connections.get((slot, twin_id))
