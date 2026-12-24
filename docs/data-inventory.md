@@ -42,7 +42,7 @@ Export: all `health.records` of the user, in JSON and CSV, and the files of the 
 | OpenRouter, then a Claude provider | Titles of the calendar events of the last year and the next six months, each one once, without the user's name nor email addresses | At an import, if the user connected a calendar and agreed to the AI |
 | OpenRouter, then a Claude provider | What is typed in the search of documents, without the user's name, email nor birth date | At each search with the AI button |
 | OpenRouter, then a Claude provider | Excerpts of the documents found by a search (the chunk found and 2 around it, 6 documents at most) with their names, without the user's name, email nor birth date | At each search with the AI button |
-| OpenRouter, then Mistral | The text read in documents, and what is typed in their search, without the user's name, email nor birth date | When a document is read, and at each search with the AI button |
+| OpenRouter, then Voyage AI (MongoDB), which may keep it: no zero data retention | The text read in documents, and what is typed in their search, without the user's name, email nor birth date | When a document is read, and at each search with the AI button |
 
 ## Before opening to other people
 

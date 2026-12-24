@@ -38,6 +38,15 @@ export function formatList(items: string[]): string {
   return new Intl.ListFormat(i18next.language, { type: 'conjunction' }).format(items);
 }
 
+/** The list cut in pieces, to render its items: ``index`` is that of an item, null for
+ * what is between two. */
+export function formatListParts(items: string[]): { value: string; index: number | null }[] {
+  let next = 0;
+  return new Intl.ListFormat(i18next.language, { type: 'conjunction' })
+    .formatToParts(items)
+    .map(({ type, value }) => ({ value, index: type === 'element' ? next++ : null }));
+}
+
 /** With an explicit sign, for changes. */
 export function formatChange(value: number, digits = 0): string {
   return new Intl.NumberFormat(i18next.language, {

@@ -72,7 +72,7 @@ The list is shown first. The page then sends what was found to `POST /documents/
 
 ### Indexing
 
-Once a document is read, its text is cut into chunks of 1200 characters that overlap by 200. `EMBEDDING_MODEL` (`mistralai/mistral-embed-2312`) turns each one into a vector. Documents read before this existed are offered by the same button as unread ones; their text is not read again.
+Once a document is read, its text is cut into chunks of 1200 characters that overlap by 200. `EMBEDDING_MODEL` (`mongodb/voyage-4-lite`, by Voyage AI, without zero data retention) turns each one into a vector. Documents read before this existed are offered by the same button as unread ones; their text is not read again.
 
 ### Storage of the vectors
 
@@ -82,7 +82,7 @@ The database therefore cannot compare vectors (no `pgvector`). The server decryp
 
 ### Relevance
 
-A chunk is kept if its cosine similarity with the query is at least 0.69, and within 0.035 of the best one (`domain/search.py`). These values were measured on a few synthetic texts with `mistral-embed`; measure again when the model changes. Vague or colloquial words can miss: "mal de dos" does not reach a report about "discopathie L5-S1".
+A chunk is kept if its cosine similarity with the query is at least 0.30, and within 0.05 of the best one (`domain/search.py`). These values were measured on a few synthetic texts with `voyage-4-lite`; measure again when the model changes. Vague or colloquial words can miss: "mal de dos" does not reach a report about "discopathie L5-S1".
 
 Embeddings alone miss a single related word in a long text, hence the related words.
 
@@ -92,4 +92,4 @@ If the related words or the vector of the search cannot be had, the other is sti
 
 - **Export:** the files are in the archive, next to the records.
 - **Deletion:** of a document, or of the account, deletes its files first.
-- **AI:** documents are sent to Claude to read their text, their text to Mistral to embed it, and searches with the AI button, with excerpts of the documents found, to Claude and Mistral (above), without the user's name or email. Neither they nor their text are sent to the health agent.
+- **AI:** documents are sent to Claude to read their text, their text to Voyage AI, which may keep it, to embed it, and searches with the AI button, with excerpts of the documents found, to Claude and Voyage AI (above), without the user's name or email. Neither they nor their text are sent to the health agent.

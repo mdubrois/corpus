@@ -49,7 +49,10 @@ class OpenRouterEmbedder:
     def model(self) -> str:
         return self._model
 
-    async def embed(self, texts: list[str]) -> list[tuple[float, ...]]:
+    async def embed(
+        self, texts: list[str], *, query: bool = False
+    ) -> list[tuple[float, ...]]:
+        kind = "query" if query else "document"
         vectors: list[tuple[float, ...]] = []
         async with httpx.AsyncClient(
             base_url=_URL,
@@ -58,13 +61,19 @@ class OpenRouterEmbedder:
             transport=self._transport,
         ) as client:
             for batch in batched(texts, _BATCH, strict=False):
-                vectors.extend(await self._embed(client, list(batch)))
+                vectors.extend(await self._embed(client, list(batch), kind))
         return vectors
 
     async def _embed(
-        self, client: httpx.AsyncClient, texts: list[str]
+        self, client: httpx.AsyncClient, texts: list[str], kind: str
     ) -> list[tuple[float, ...]]:
-        body = {"model": self._model, "input": texts, **ZERO_RETENTION}
+        # No zero retention: the model has no such provider. It may keep the texts.
+        body = {
+            "model": self._model,
+            "input": texts,
+            "input_type": kind,
+            **NO_COLLECTION,
+        }
         try:
             response = await client.post("/v1/embeddings", json=body)
             response.raise_for_status()

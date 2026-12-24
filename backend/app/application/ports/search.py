@@ -17,8 +17,11 @@ class Embedder(Protocol):
         """Vectors of two models cannot be compared."""
         ...
 
-    async def embed(self, texts: list[str]) -> list[tuple[float, ...]]:
-        """One vector of length 1 per text. Raises ``Unavailable``."""
+    async def embed(
+        self, texts: list[str], *, query: bool = False
+    ) -> list[tuple[float, ...]]:
+        """One vector of length 1 per text. ``query``: they are searches, not parts
+        of documents. Raises ``Unavailable``."""
         ...
 
 

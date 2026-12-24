@@ -293,7 +293,17 @@ describe('the content of documents', () => {
     send({ type: 'text', text: 'ure** est décrite.' });
     send({ type: 'done', source_ids: [scan.id], urgent: false });
     end();
-    expect(await screen.findByText(/D’après : IRM du genou/)).toBeInTheDocument();
+    const from = await screen.findByText(/D’après :/);
+    const source = within(from).getByRole('link', { name: 'IRM du genou' });
+    expect(source).toHaveAttribute('href', `/documents/${scan.id}`);
+    const user = userEvent.setup(); // with a clipboard
+    await user.click(screen.getByRole('button', { name: 'Copier' }));
+    expect(await screen.findByRole('button', { name: 'Copié' })).toBeInTheDocument();
+    expect(await navigator.clipboard.readText()).toMatch(
+      /^## Genou\n\n- Une \*\*fissure\*\* est décrite\.\n\nRédigé par une IA/,
+    );
+    await userEvent.click(source);
+    expect(await screen.findByRole('dialog', { name: scan.name })).toBeInTheDocument();
     expect(screen.getByText('fissure').tagName).toBe('STRONG');
     await waitFor(() => expect(screen.queryByText('Rédaction de la réponse…')).toBeNull());
   });
@@ -314,7 +324,7 @@ describe('the content of documents', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'IA' }));
     await userEvent.type(screen.getByLabelText(/Rechercher par nom/), 'genou{Enter}');
     expect(await screen.findByText('Une fissure.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'IRM du genou' })).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'IRM du genou' })).toHaveLength(2);
     expect(screen.queryByRole('link', { name: 'Facture' })).toBeNull();
   });
 

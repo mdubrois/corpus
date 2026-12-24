@@ -55,7 +55,7 @@ class Settings(BaseSettings):
     """Finds words related to what is searched in documents."""
     ai_answer_model: str = "anthropic/claude-haiku-5.5"
     """Answers a search from what the documents say."""
-    embedding_model: str = "mistralai/mistral-embed-2312"
+    embedding_model: str = "mongodb/voyage-4-lite"
     """Turns documents and searches into vectors. The similarity thresholds of
     ``domain/search.py`` were measured with this one."""
 

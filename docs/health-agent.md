@@ -19,6 +19,6 @@ Every AI request of the app goes through [OpenRouter](https://openrouter.ai) wit
 | Calendar titles | `anthropic/claude-haiku-5.5` (`AI_CALENDAR_MODEL`) | Yes |
 | Related words of a search | `anthropic/claude-haiku-5.5` (`AI_SEARCH_MODEL`) | Yes |
 | Answer to a search of documents | `anthropic/claude-haiku-5.5` (`AI_ANSWER_MODEL`) | Yes |
-| Search of documents | `mistralai/mistral-embed-2312` (`EMBEDDING_MODEL`) | Yes |
+| Search of documents | `mongodb/voyage-4-lite` (`EMBEDDING_MODEL`) | No: no such provider for this model |
 
 OpenRouter chooses which company serves the model, such as Anthropic, Amazon or Google for Claude. Claude's automatic fallback to another model after a refusal is not used.

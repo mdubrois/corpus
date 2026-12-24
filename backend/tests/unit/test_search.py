@@ -39,8 +39,8 @@ def test_a_text_without_spaces_is_still_cut() -> None:
 
 
 def test_only_what_is_close_to_the_best_match_is_kept() -> None:
-    assert related({"a": 0.80, "b": 0.78, "c": 0.72}) == ["a", "b"]
-    assert related({"a": 0.66, "b": 0.60}) == []
+    assert related({"a": 0.60, "b": 0.56, "c": 0.45}) == ["a", "b"]
+    assert related({"a": 0.29, "b": 0.20}) == []
     assert len(related({str(n): 0.8 for n in range(50)})) == MAX_RELATED
 
 
@@ -86,11 +86,12 @@ def vectors(body: dict[str, Any]) -> httpx.Response:
     return httpx.Response(200, json={"data": data[::-1]})
 
 
-async def test_texts_are_embedded_in_batches_by_providers_that_keep_nothing() -> None:
+async def test_texts_are_embedded_in_batches_without_data_collection() -> None:
     seen: list[dict[str, Any]] = []
     found = await embedder(vectors, seen).embed([str(n) for n in range(40)])
     assert [len(body["input"]) for body in seen] == [32, 8]
-    assert seen[0]["provider"] == {"data_collection": "deny", "zdr": True}
+    assert seen[0]["provider"] == {"data_collection": "deny"}
+    assert seen[0]["input_type"] == "document"
     assert len(found) == 40
     assert found[0] == (0.0, 1.0)
     assert sum(value * value for value in found[39]) == pytest.approx(1)

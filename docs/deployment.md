@@ -64,7 +64,7 @@ In **Settings → Environment Variables**, with different values for Production 
 | `AI_CALENDAR_MODEL` | Optional, `anthropic/claude-haiku-5.5` by default. Sorts calendar events |
 | `AI_SEARCH_MODEL` | Optional, `anthropic/claude-haiku-5.5` by default. Related words of a search |
 | `AI_ANSWER_MODEL` | Optional, `anthropic/claude-haiku-5.5` by default. Answers a search of documents |
-| `EMBEDDING_MODEL` | Optional, `mistralai/mistral-embed-2312` by default. Search of documents |
+| `EMBEDDING_MODEL` | Optional, `mongodb/voyage-4-lite` by default. Search of documents |
 
 `backend/.env.example` has the commands that generate the keys.
 

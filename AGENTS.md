@@ -1,4 +1,4 @@
-# corpus
+# AGENTS.md
 
 Corpus is a web app that builds a **digital twin** of a person by hosting all of their health data in one place.
 Users can visualize their data as charts, and have a **health agent** analyze it to detect potential problems (for example, analyzing MRI or CT scan results).
@@ -123,8 +123,6 @@ The security guidelines are mandatory (MUST / MUST NOT). If a requirement confli
 - Full requirements: [docs/security-guidelines.md](./docs/security-guidelines.md)
 - Summary for corpus, definition of done, and rules for coding agents: [docs/security-checklist.md](./docs/security-checklist.md)
 
-
-
 ## Repository layout
 
 ```
@@ -145,6 +143,19 @@ corpus/
 ├── requirements.txt       Generated from backend/uv.lock, used by Vercel
 └── docs/                  MkDocs site
 ```
+
+## Hexagonal architecture rules
+
+These are hard rules, not suggestions.
+
+1. **Dependency direction points inward.** `adapters` depend on `application`, and `application` depends on `domain`. Nothing in `domain` or `application` imports FastAPI, SQLAlchemy, httpx, or any other infrastructure library.
+2. **Ports are defined by the application.** Each outbound need is a `Protocol` in `application/ports/`. Outbound adapters implement it; they never leak their types into use cases.
+3. **Use cases take and return domain objects or plain DTOs.** Never pass FastAPI `Request`, ORM models, or HTTP schemas into the application layer.
+4. **Map at the boundary.** Inbound adapters convert HTTP schemas to commands and domain results back to responses. Outbound adapters convert ORM rows or API payloads to domain entities.
+5. **Wiring happens in one place.** `main.py` (or a `dependencies` module it imports) constructs adapters and injects them into use cases. Routers get use cases through FastAPI `Depends`, not by instantiating adapters.
+6. **Domain stays pure.** Domain code is deterministic and side-effect free where possible. Time, IDs, and randomness are injected.
+
+When adding a feature, the order is usually: domain model → port (if I/O is needed) → use case → outbound adapter → inbound router → tests at each layer.
 
 ## Architecture rules
 
@@ -196,6 +207,30 @@ One backend (port 8000) and one frontend (port 5173), never a second copy.
 - If it is taken, use the running server (both reload on code changes). Do not restart or kill it without asking.
 - If it is free and you need it, start it on that port, never on another one, and stop it before ending your turn.
 
+
+## Coding Rules
+
+- Use 4 spaces for indentation. No tabs.
+- Keep line length under 88 characters where possible.
+- Use snake_case for functions and variables, PascalCase for classes.
+- Docstring for all public functions and classes.
+- Avoid wildcard imports.
+- Use f-strings for string interpolation.
+- Prefer list/dict comprehensions over map/filter when readability is better.
+- Keep imports grouped: standard library, third-party, local.
+- Avoid mutable default arguments.
+- Use type hints consistently, including for return types.
+- Avoid line breaks when it's not required.
+- Keep functions short and focused; prefer composition over long monolithic functions.
+- Do not reinvent the wheel; Use the existing functions as much as possible.
+- Import modules must follow the grouping and ordering rules: standard library first, then third-party, then local imports. And be preceded by a comment indicating the group.
+```
+# system imports
+
+# third-party imports
+
+# local imports
+```
 
 ## Resources
 

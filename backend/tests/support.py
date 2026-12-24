@@ -193,7 +193,9 @@ class FakeEmbedder:
         self.asked: list[list[str]] = []
         self.error: Exception | None = None
 
-    async def embed(self, texts: list[str]) -> list[tuple[float, ...]]:
+    async def embed(
+        self, texts: list[str], *, query: bool = False
+    ) -> list[tuple[float, ...]]:
         self.asked.append(texts)
         if self.error:
             raise self.error

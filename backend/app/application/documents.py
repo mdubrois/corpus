@@ -336,7 +336,7 @@ class DocumentService:
         if self._embedder is None:
             return None
         try:
-            [vector] = await self._embedder.embed([query])
+            [vector] = await self._embedder.embed([query], query=True)
         except Unavailable:
             return None
         return vector

@@ -13,10 +13,10 @@ CHUNK_SIZE = 1200
 """Characters. Small enough for a chunk to be about one thing."""
 CHUNK_OVERLAP = 200
 """Characters shared with the next chunk, so that a sentence cut in two is found."""
-MIN_SIMILARITY = 0.69
-"""Below this, a chunk is unrelated. Measured with mistral-embed, whose similarities
-are high even between unrelated texts. Measure again if the model changes."""
-SIMILARITY_MARGIN = 0.035
+MIN_SIMILARITY = 0.30
+"""Below this, a chunk is unrelated. Measured with voyage-4-lite,
+with searches told apart from documents. Measure again if the model changes."""
+SIMILARITY_MARGIN = 0.05
 """How far below the best match another one is still kept."""
 MAX_RELATED = 10
 """Documents found by their meaning alone."""
