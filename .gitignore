@@ -232,3 +232,4 @@ coverage/
 
 # Encrypted documents kept by the backend in local development
 backend/.documents/
+.local/
