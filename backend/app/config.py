@@ -49,7 +49,7 @@ class Settings(BaseSettings):
     """The health agent."""
     ai_calendar_model: str = "anthropic/claude-haiku-5.5"
     """Sorts the titles of calendar events."""
-    ai_document_model: str = "anthropic/claude-sonnet-5.6"
+    ai_document_model: str = "anthropic/claude-haiku-5.5"
     """Reads the text of documents."""
     ai_search_model: str = "anthropic/claude-haiku-5.5"
     """Finds words related to what is searched in documents."""

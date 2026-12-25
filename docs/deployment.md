@@ -73,7 +73,7 @@ In **Settings → Environment Variables**, with different values for Production 
 
 ## 4. Migrations
 
-In GitHub, **Settings → Environments → Production**, add the secret `DATABASE_URL` with the direct (unpooled) connection string of the owner role. Run **Actions → Migrate database** once. It then runs on every push to `main`.
+In GitHub, **Settings → Environments → Production**, add the secret `DATABASE_URL` with the direct (unpooled value from `DATABASE_URL_UNPOOLED`) connection string of the owner role. Run **Actions → Migrate database** once. It then runs on every push to `main`.
 
 ## 5. Check
 
