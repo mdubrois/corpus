@@ -66,6 +66,8 @@ In **Settings → Environment Variables**, with different values for Production 
 | `AI_ANSWER_MODEL` | Optional, `anthropic/claude-haiku-5.5` by default. Answers a search of documents |
 | `EMBEDDING_MODEL` | Optional, `mongodb/voyage-4-lite` by default. Search of documents |
 
+The build of the frontend sees none of these variables (`env -i` in `vercel.json`), and npm runs no install script (`frontend/.npmrc`): a compromised package must not find the keys. A `VITE_*` variable would have to be added to that command.
+
 `backend/.env.example` has the commands that generate the keys.
 
 !!! danger "Keep an offline copy of `MASTER_KEYS` and `IDENTITY_INDEX_KEY`"

@@ -104,6 +104,26 @@ def test_a_document_is_hidden_until_its_content_is_complete(browser: Browser) ->
     assert code(send(browser, document_id, 0, IMAGE)) == (409, "document_complete")
 
 
+@pytest.mark.parametrize("name", [b"/JavaScript", b"/J#61vaScript"])
+@pytest.mark.parametrize("before", [1, 4])  # 4 cuts the code of the escaped one
+def test_a_forbidden_name_cut_between_two_parts_is_refused(
+    browser: Browser, name: bytes, before: int
+) -> None:
+    head = b"%PDF-1.7\n".ljust(PART_BYTES - before, b" ")
+    content = head + name + b" (x)"
+    document_id = start(browser, content, mime_type="application/pdf").json()["id"]
+    for number, part in enumerate((content[:PART_BYTES], content[PART_BYTES:])):
+        assert send(browser, document_id, number, part).status_code == 204
+    done = browser.call("POST", f"/documents/{document_id}/completion")
+    assert code(done) == (422, "document_not_anonymized")
+    assert documents(browser) == []
+
+
+def test_a_clean_pdf_larger_than_a_part_is_accepted(browser: Browser) -> None:
+    content = b"%PDF-1.7\n".ljust(PART_BYTES + 100, b" ")
+    assert upload(browser, content, mime_type="application/pdf")["sizes"]
+
+
 def test_abandoned_uploads_are_deleted(files: InMemoryFileStorage) -> None:
     clock = FakeClock()
     app = make_app(clock, files=files)

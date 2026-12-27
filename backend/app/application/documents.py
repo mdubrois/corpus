@@ -20,7 +20,7 @@ from app.application.ports.system import Clock, Secrets
 from app.application.twin import TwinService
 from app.domain.account import Language
 from app.domain.errors import InvalidInput, InvalidState, NotFound, Unavailable
-from app.domain.file_check import check_part
+from app.domain.file_check import PDF_OVERLAP, check_part, check_pdf_names
 from app.domain.records import (
     MAX_DOCUMENT_TEXT,
     MAX_READ_PAGES,
@@ -138,7 +138,17 @@ class DocumentService:
         record, document = await self._get(twin_id, record_id)
         if not await self._files.is_complete(document.file_id, document.part_count):
             raise InvalidState("document_incomplete")
+        if document.mime_type is DocumentType.PDF and document.part_count > 1:
+            await self._check_cuts(twin_id, document)
         return await self._save(twin_id, record, replace(document, ready=True))
+
+    async def _check_cuts(self, twin_id: str, document: Document) -> None:
+        """Each part was checked when it came: look where one ends and the next
+        begins."""
+        end = b""
+        async for part in self.content(twin_id, document):
+            check_pdf_names(end + part[:PDF_OVERLAP])
+            end = part[-PDF_OVERLAP:]
 
     def is_searchable(self, document: Document) -> bool:
         """Whether its content is read, and indexed if that can be done."""

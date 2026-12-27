@@ -26,7 +26,7 @@ The recognition engine, its language files and the PDF reader are served by the 
 
 ## What the backend checks
 
-It cannot see what is written in a picture. It refuses any content that shows the steps above were skipped (`domain/file_check.py`): wrong type, Exif or comments in an image, text, fonts, forms or scripts in a PDF.
+It cannot see what is written in a picture. It refuses any content that shows the steps above were skipped (`domain/file_check.py`): wrong type, Exif or comments in an image, text, fonts, forms, scripts, compressed objects or encryption in a PDF, even if their names are escaped or cut between two parts.
 
 ## Storage
 
