@@ -16,7 +16,14 @@ GRANT USAGE ON SCHEMA identity, health, ops TO corpus_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA identity, health, ops TO corpus_app;
 ```
 
-Repeat the second `GRANT` after a migration that adds a table.
+Repeat the second `GRANT` after a migration that adds a table. For the schema `dotty`, migration `0005_dotty` gives these rights itself if the role `corpus_app` exists. If you create the role later or under another name, give them by hand:
+
+```sql
+GRANT USAGE ON SCHEMA dotty TO corpus_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA dotty TO corpus_app;
+```
+
+Without them, deleting an entry or an account fails.
 
 ### Documents
 

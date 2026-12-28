@@ -10,9 +10,11 @@ import pytest
 from cryptography.exceptions import InvalidTag
 
 # local imports
+from app.adapters.outbound.constants import (
+    TWIN_KEY_PURPOSE,
+)
 from app.adapters.outbound.encryption import MasterKeys, encrypt
 from app.adapters.outbound.health_repository import (
-    TWIN_KEY_PURPOSE,
     EncryptedHealthRepository,
     _records,
 )

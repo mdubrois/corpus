@@ -15,9 +15,12 @@ from typing import Any, Literal
 
 # local imports
 from app.domain.errors import InvalidInput, NotFound
+from app.domain.investigation import Turn
 
 MAX_NAME = 200
 MAX_TEXT = 2000
+MAX_NOTE = 8000
+"""A note can sum up a whole discussion with the health agent."""
 MAX_UNIT = 20
 MAX_LOCATION = 300
 MAX_LINKS = 50
@@ -522,10 +525,19 @@ class Note:
     analysis_ids: list[str] = field(default_factory=list)
     """Analyses the note is about."""
     appointment_ids: list[str] = field(default_factory=list)
+    symptom_ids: list[str] = field(default_factory=list)
+    document_ids: list[str] = field(default_factory=list)
+    investigation_ids: list[str] = field(default_factory=list)
+    """Discussions with the health agent that the note sums up."""
+    turn_id: str | None = None
+    """Last turn summed up, in that discussion. Set on a note made from a discussion,
+    and kept when the discussion is deleted."""
     kind: Literal["note"] = "note"
 
     def __post_init__(self) -> None:
-        _check_text(self.name, self.description)
+        _check_text(self.name)
+        if len(self.description) > MAX_NOTE:
+            raise InvalidInput("text_too_long")
         _check_place(self.zone, self.pin)
 
 
@@ -777,6 +789,25 @@ class Analysis:
     kind: Literal["analysis"] = "analysis"
 
 
+@dataclass(frozen=True, kw_only=True)
+class Investigation:
+    """A discussion with the health agent about an entry, as the user
+    sees it. What the agent needs to go on is kept apart, under the same id."""
+
+    name: str
+    """That of the entry when it started."""
+    about: Literal["symptom", "condition", "appointment"]
+    date_time: datetime
+    symptom_ids: list[str]
+    condition_ids: list[str]
+    model: str
+    turns: list[Turn]
+    """In the order they were asked."""
+    appointment_ids: list[str] = field(default_factory=list)
+    """One id in one of the three lists, or none once this entry is deleted."""
+    kind: Literal["investigation"] = "investigation"
+
+
 # ------------------------------------------------- daily summaries (trackers)
 #
 # Our names and units, not those of a source. A value the source does not give is None,
@@ -898,14 +929,14 @@ UserEntry = (
     | Activity
     | Appointment
 )
-"""What a user can write. Analyses are written by the agent only, daily summaries by
-imports only, and documents with their content."""
+"""What a user can write. Analyses and investigations are written by the agent
+only, daily summaries by imports only, and documents with their content."""
 
-RecordData = UserEntry | Document | Analysis | DailySummary
+RecordData = UserEntry | Document | Analysis | Investigation | DailySummary
 
 AGENT = "agent"
-"""Author of analyses. Imported records have their source as author, and everything
-else the owner's twin id."""
+"""Author of analyses and investigations. Imported records have their source as author,
+and everything else the owner's twin id."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -1019,6 +1050,8 @@ LINK_KINDS = {
     "activity_ids": "activity",
     "appointment_ids": "appointment",
     "analysis_ids": "analysis",
+    "document_ids": "document",
+    "investigation_ids": "investigation",
 }
 """Fields that hold links, and the kind of record each one must point to."""
 

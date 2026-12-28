@@ -67,7 +67,8 @@ vi.mock('./shared/api/endpoints', () => ({
     metrics: vi.fn(),
     medicationSources: vi.fn(),
     searchMedications: vi.fn(),
-    analyze: vi.fn(),
+    investigations: vi.fn(),
+    investigation: vi.fn(),
     garmin: vi.fn(),
     connectGarmin: vi.fn(),
     disconnectGarmin: vi.fn(),
@@ -94,6 +95,7 @@ beforeEach(() => {
   mocked.medicationSources.mockResolvedValue([]);
   mocked.garmin.mockResolvedValue(garminOff);
   mocked.calendar.mockResolvedValue(calendarOff);
+  mocked.investigations.mockResolvedValue([]);
 });
 
 describe('signed out', () => {
@@ -129,7 +131,7 @@ describe('consent', () => {
     );
     open('/');
     await userEvent.click(await screen.findByRole('button', { name: 'J’accepte' }));
-    expect(mocked.recordConsent).toHaveBeenCalledWith('health_storage', true, '2026-12-25.1');
+    expect(mocked.recordConsent).toHaveBeenCalledWith('health_storage', true, '2026-12-28.5');
     expect(mocked.entries).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Ajouter une entrée' })).toBeNull();
   });
@@ -280,6 +282,10 @@ describe('signed in', () => {
       medication_ids: [],
       food_supplement_ids: [],
       analysis_ids: [],
+      symptom_ids: [],
+      document_ids: [],
+      investigation_ids: [],
+      turn_id: null,
       appointment_ids: [],
     };
     const note = { ...base, ...links, kind: 'note', name: 'Bleu', date_time: at } as const;
@@ -455,54 +461,44 @@ describe('signed in', () => {
     );
   });
 
-  it('asks for the AI consent before any analysis', async () => {
-    open('/agent');
-    expect(await screen.findByText(/sont envoyés à un modèle Claude/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Analyser/ })).toBeNull();
-  });
-
   it('shows sources, doubts, urgency and the disclaimer of an analysis', async () => {
-    mocked.entries.mockImplementation((kind) =>
-      Promise.resolve(
-        kind === 'analysis'
-          ? {
-              total: 1,
-              items: [
-                {
-                  id: '00000000-0000-4000-8000-000000000002',
-                  created_at: '2026-01-15T13:00:00Z',
-                  updated_at: '2026-01-15T13:00:00Z',
-                  kind: 'analysis',
-                  name: 'Genou à surveiller',
-                  date_time: '2026-01-15T13:00:00Z',
-                  description: 'Résumé',
-                  findings: [
-                    {
-                      title: 'Genou',
-                      explanation: 'Revient après la marche',
-                      uncertainty: 'peu de données',
-                      evidence: [symptom.id],
-                    },
-                  ],
-                  questions: ['Faut-il un examen ?'],
-                  urgent: true,
-                  urgent_reason: 'Douleur forte',
-                  is_sample: false,
-                  condition_id: null,
-                  symptom_ids: [symptom.id],
-                  measurement_ids: [],
-                  appointment_ids: [],
-                  medication_ids: [],
-                  food_supplement_ids: [],
-                  note_ids: [],
-                  activity_ids: [],
-                },
-              ],
-            }
-          : { items: [symptom], total: 1 },
-      ),
-    );
-    open('/agent');
+    mocked.entries.mockResolvedValue({
+      total: 2,
+      items: [
+        symptom,
+        {
+          id: '00000000-0000-4000-8000-000000000002',
+          created_at: '2026-01-15T13:00:00Z',
+          updated_at: '2026-01-15T13:00:00Z',
+          kind: 'analysis',
+          name: 'Genou à surveiller',
+          date_time: '2026-01-15T13:00:00Z',
+          description: 'Résumé',
+          findings: [
+            {
+              title: 'Genou',
+              explanation: 'Revient après la marche',
+              uncertainty: 'peu de données',
+              evidence: [symptom.id],
+            },
+          ],
+          questions: ['Faut-il un examen ?'],
+          urgent: true,
+          urgent_reason: 'Douleur forte',
+          is_sample: false,
+          condition_id: null,
+          symptom_ids: [symptom.id],
+          measurement_ids: [],
+          appointment_ids: [],
+          medication_ids: [],
+          food_supplement_ids: [],
+          note_ids: [],
+          activity_ids: [],
+        },
+      ],
+    });
+    open('/timeline');
+    await userEvent.click(await screen.findByRole('button', { name: 'Genou à surveiller' }));
     expect(
       await screen.findByText(/S’appuie sur 1 entrée : Genou gauche \(face antérieure\)/),
     ).toBeInTheDocument();

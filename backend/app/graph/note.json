@@ -1,0 +1,91 @@
+{
+  "schema_version": "1.2.0",
+  "uid": "5b0f7c1e-2f4a-4d0b-9a7e-8c1d3f6a2b91",
+  "name": "note",
+  "description": "Sum up one branch of an investigation as a note. Nested in the cook graph of the investigation, one node per branch end, so that it is kept in its cache.",
+  "version": "0.1.0",
+  "context_options": {
+    "model": "anthropic/claude-opus-5.6"
+  },
+  "execution": {
+    "env": {},
+    "interpreters": {}
+  },
+  "inputs": {
+    "messages": {
+      "type": "list[message]",
+      "description": "Conversation of the branch, up to its last answer."
+    },
+    "tools": {
+      "type": "list[tool_spec]",
+      "description": "Tools that the conversation used: the model needs them declared."
+    }
+  },
+  "outputs": {
+    "note": {
+      "type": "str",
+      "description": "JSON that follows response_schema."
+    }
+  },
+  "nodes": [
+    {
+      "name": "request",
+      "type": "builtin:text-node",
+      "type_version": "0.1.0",
+      "inputs": {
+        "text": "Now write the note that the person will keep in their journal about this discussion. They read it again before an appointment, and you read it in later discussions, so that the same work is not done twice.\n\nDo not read the journal or search any more. Write only what this discussion says: add no knowledge, no conclusion and no advice. Never turn a possible cause into a diagnosis, and keep what is uncertain as uncertain.\n\nUnder short headings, with one short bullet (\"- \") per fact: what was asked; what stands out in the journal, with dates and values; the leads that remain, with what fits and what does not; what was set aside, and why if it is said, so that it is not looked into again; what is missing, and the questions to ask the doctor. If signs need prompt medical attention, say so first.\n\nThe note is plain text: headings on their own line, no Markdown other than \"- \", no emoji. Write in the language of the answers, in the first person for the facts about the person. Keep it under 4000 characters: keep what is useful later, not how it was found. The title is a few words that name the subject and the outcome."
+      }
+    },
+    {
+      "name": "write",
+      "type": "builtin:agent-loop",
+      "type_version": "0.2.0",
+      "inputs": {
+        "model": "${CONTEXT_OPTIONS.model}",
+        "data_collection": "deny",
+        "web_search": false,
+        "max_steps": 3,
+        "response_schema": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "title",
+            "note"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "graph.inputs.messages",
+      "target": "write.inputs.messages"
+    },
+    {
+      "source": "graph.inputs.tools",
+      "target": "write.inputs.tools"
+    },
+    {
+      "source": "request.outputs.text",
+      "target": "write.inputs.prompt"
+    },
+    {
+      "source": "write.outputs.text",
+      "target": "graph.outputs.note"
+    }
+  ],
+  "positions": {
+    "graph.inputs": [-300, 0],
+    "request": [0, 160],
+    "write": [320, 0],
+    "graph.outputs": [700, 0]
+  }
+}

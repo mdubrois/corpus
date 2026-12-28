@@ -12,12 +12,16 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 # local imports
+from app.adapters.outbound.constants import (
+    ACCOUNT_PURPOSE,
+)
 from app.adapters.outbound.encryption import MasterKeys, Sealed
 from app.adapters.outbound.health_repository import ConnectionSlot
 from app.adapters.outbound.postgres.tables import (
     accounts,
     calendars,
     consents,
+    cooks,
     document_chunks,
     export_tickets,
     rate_limits,
@@ -37,7 +41,6 @@ from app.domain.account import (
     UnitSystem,
 )
 
-ACCOUNT_PURPOSE = "account"
 _CONNECTION_TABLES = {"trackers": trackers, "calendars": calendars}
 
 
@@ -64,6 +67,7 @@ class PostgresRecordStore:
     async def delete_twin(self, twin_id: str) -> None:
         async with self._engine.begin() as conn:  # records go with it (cascade)
             await conn.execute(delete(twins).where(twins.c.id == twin_id))
+            await conn.execute(delete(cooks).where(cooks.c.owner == twin_id))
 
     async def rows(self, twin_id: str) -> list[tuple[str, bytes]]:
         query = select(records.c.id, records.c.blob)
@@ -107,6 +111,10 @@ class PostgresRecordStore:
         async with self._engine.begin() as conn:  # one transaction for all of it
             if (await conn.execute(statement)).rowcount != 1:
                 return False
+            # An investigation has the id of its cook graph.
+            await conn.execute(
+                delete(cooks).where(cooks.c.id == record_id, cooks.c.owner == twin_id)
+            )
             for updated_id, blob in updates.items():
                 await conn.execute(
                     update(records)

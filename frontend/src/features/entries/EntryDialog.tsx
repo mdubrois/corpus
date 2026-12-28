@@ -7,6 +7,7 @@ import type {
   BodyPin,
   Entry,
   Metric,
+  NoteDraft,
   Sport,
   Zone,
 } from '../../shared/api/types';
@@ -34,6 +35,8 @@ import { useSaveEntry } from './useEntries';
 
 const MAX_NAME = 200;
 const MAX_TEXT = 2000;
+/** A note can sum up a whole discussion. */
+const MAX_NOTE = 8000;
 const label = 'block text-sm font-bold';
 const field = `mt-1 ${control}`;
 
@@ -51,19 +54,22 @@ export default function EntryDialog({
   zone: initialZone,
   pin: initialPin,
   entry,
+  draft,
   onClose,
   onSaved,
 }: {
   zone?: Zone;
   pin?: BodyPin;
   entry?: Entry;
+  /** A note proposed from a discussion, to check before it is added. */
+  draft?: NoteDraft;
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {
   const { t } = useTranslation();
   const save = useSaveEntry();
   const { system, unitOf } = useUnits();
-  const [form, setForm] = useState(() => initialForm(entry, initialZone, system));
+  const [form, setForm] = useState(() => initialForm(entry, initialZone, system, draft));
   const set = (changes: Partial<EntryForm>) => setForm((current) => ({ ...current, ...changes }));
   const { kind } = form;
   const zone = formZone(form);
@@ -99,7 +105,7 @@ export default function EntryDialog({
       { id: entry?.id, entry: toRequest(form, defaultName, { entry, pin, system }) },
       {
         onSuccess: () => {
-          onSaved(t(entry ? 'entry.updated' : 'entry.added'));
+          onSaved(t(entry ? 'entry.updated' : draft ? 'agent.noteSaved' : 'entry.added'));
           onClose();
         },
       },
@@ -107,9 +113,18 @@ export default function EntryDialog({
   };
 
   return (
-    <Dialog title={t(entry ? 'entry.edit' : 'entry.add')} onClose={onClose}>
+    <Dialog
+      title={t(entry ? 'entry.edit' : draft ? 'agent.reviewNote' : 'entry.add')}
+      onClose={onClose}
+      wide={Boolean(draft)}
+    >
       <form className="space-y-4" onSubmit={onSubmit}>
-        {!entry && (
+        {draft && (
+          <p className="text-sm text-muted">
+            {t('agent.reviewNoteText')} {t('agent.disclaimer')}
+          </p>
+        )}
+        {!entry && !draft && (
           <label className={label}>
             {t('entry.type')}
             <select
@@ -268,8 +283,8 @@ export default function EntryDialog({
           {t('entry.description')}
           <textarea
             className={`${field} py-2 font-normal`}
-            rows={kind === 'note' ? 5 : 3}
-            maxLength={MAX_TEXT}
+            rows={draft ? 14 : kind === 'note' ? 5 : 3}
+            maxLength={kind === 'note' ? MAX_NOTE : MAX_TEXT}
             value={form.description}
             onChange={(event) => set({ description: event.target.value })}
           />

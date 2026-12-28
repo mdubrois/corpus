@@ -570,6 +570,150 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/investigations': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Investigations
+     * @description The last changed first.
+     */
+    get: operations['list_investigations_api_investigations_get'];
+    put?: never;
+    /**
+     * Start Investigation
+     * @description Start from a symptom, a condition or an appointment. Then ask for the answers.
+     */
+    post: operations['start_investigation_api_investigations_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/investigations/{investigation_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Read Investigation */
+    get: operations['read_investigation_api_investigations__investigation_id__get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/investigations/{investigation_id}/branches': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Explore Options
+     * @description Open one branch per option. Then ask for the answers.
+     */
+    post: operations['explore_options_api_investigations__investigation_id__branches_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/investigations/{investigation_id}/merges': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Merge Branch
+     * @description Set a branch aside and tell others that it is no longer relevant. Then ask for
+     *     the answers.
+     */
+    post: operations['merge_branch_api_investigations__investigation_id__merges_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/investigations/{investigation_id}/questions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Ask Question
+     * @description Ask after a turn: another branch if it already has a follow-up. Then ask for the
+     *     answers.
+     */
+    post: operations['ask_question_api_investigations__investigation_id__questions_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/investigations/{investigation_id}/note-draft': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Draft Note
+     * @description Sum up a branch as a note to check. Saves nothing.
+     */
+    post: operations['draft_note_api_investigations__investigation_id__note_draft_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/investigations/{investigation_id}/answers': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Answer Investigation
+     * @description Answer every question that has no answer, and tell the reasoning as it goes. The
+     *     last line has the investigation as it was saved. Closing the connection stops it.
+     */
+    post: operations['answer_investigation_api_investigations__investigation_id__answers_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/trackers/{source}': {
     parameters: {
       query?: never;
@@ -1877,6 +2021,16 @@ export interface components {
     ErrorResponse: {
       error: components['schemas']['ErrorBody'];
     };
+    /** ExploreRequest */
+    ExploreRequest: {
+      /** Turn Id */
+      turn_id: string;
+      /**
+       * Options
+       * @description Positions in the options of the turn.
+       */
+      options: number[];
+    };
     /** ExportResponse */
     ExportResponse: {
       /**
@@ -1961,6 +2115,92 @@ export interface components {
     HiddenRequest: {
       /** Hidden */
       hidden: boolean;
+    };
+    /** InvestigationLine */
+    InvestigationLine: {
+      /**
+       * Type
+       * @default done
+       * @constant
+       */
+      type: 'done';
+      /** @description As it was saved. */
+      investigation: components['schemas']['InvestigationResponse'];
+    };
+    /** InvestigationRequest */
+    InvestigationRequest: {
+      /**
+       * Entry Id
+       * Format: uuid
+       * @description A symptom, a condition or an appointment.
+       */
+      entry_id: string;
+      /** Question */
+      question: string;
+    };
+    /** InvestigationResponse */
+    InvestigationResponse: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+      /**
+       * About
+       * @enum {string}
+       */
+      about: 'symptom' | 'condition' | 'appointment';
+      /**
+       * Date Time
+       * Format: date-time
+       */
+      date_time: string;
+      /**
+       * Updated At
+       * Format: date-time
+       */
+      updated_at: string;
+      /**
+       * Turns
+       * @description In the order they were asked.
+       */
+      turns: components['schemas']['TurnResponse'][];
+    };
+    /** InvestigationSummaryResponse */
+    InvestigationSummaryResponse: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /**
+       * Name
+       * @description Of the entry it started from.
+       */
+      name: string;
+      /**
+       * About
+       * @enum {string}
+       */
+      about: 'symptom' | 'condition' | 'appointment';
+      /** Question */
+      question: string;
+      /**
+       * Date Time
+       * Format: date-time
+       */
+      date_time: string;
+      /**
+       * Updated At
+       * Format: date-time
+       */
+      updated_at: string;
+      /** Turn Count */
+      turn_count: number;
+      /** Urgent */
+      urgent: boolean;
     };
     /**
      * Language
@@ -2157,6 +2397,19 @@ export interface components {
       /** Url */
       url: string;
     };
+    /** MergeRequest */
+    MergeRequest: {
+      /**
+       * Turn Id
+       * @description Where the branch to set aside starts.
+       */
+      turn_id: string;
+      /**
+       * Into
+       * @description Last turn of each branch to tell about it.
+       */
+      into: string[];
+    };
     /**
      * Metric
      * @enum {string}
@@ -2191,6 +2444,52 @@ export interface components {
       average: number | null;
       /** Change */
       change: number | null;
+    };
+    /** NoteDraftRequest */
+    NoteDraftRequest: {
+      /**
+       * Turn Id
+       * @description Last turn of the branch to sum up.
+       */
+      turn_id: string;
+    };
+    /**
+     * NoteDraftResponse
+     * @description A note proposed from a discussion. Not saved: add it as an entry once checked.
+     */
+    NoteDraftResponse: {
+      /** Name */
+      name: string;
+      /** Description */
+      description: string;
+      /**
+       * Date Time
+       * Format: date-time
+       */
+      date_time: string;
+      /** Condition Ids */
+      condition_ids: string[];
+      /** Symptom Ids */
+      symptom_ids: string[];
+      /** Appointment Ids */
+      appointment_ids: string[];
+      /** Document Ids */
+      document_ids: string[];
+      /** Activity Ids */
+      activity_ids: string[];
+      /** Medication Ids */
+      medication_ids: string[];
+      /** Food Supplement Ids */
+      food_supplement_ids: string[];
+      /** Investigation Ids */
+      investigation_ids: string[];
+      /** Turn Id */
+      turn_id: string;
+      /**
+       * Note Id
+       * @description Note that this branch already has: update it, do not add one.
+       */
+      note_id: string | null;
     };
     /** NoteRequest */
     NoteRequest: {
@@ -2244,6 +2543,23 @@ export interface components {
        * @default []
        */
       appointment_ids: string[];
+      /**
+       * Symptom Ids
+       * @default []
+       */
+      symptom_ids: string[];
+      /**
+       * Document Ids
+       * @default []
+       */
+      document_ids: string[];
+      /**
+       * Investigation Ids
+       * @default []
+       */
+      investigation_ids: string[];
+      /** Turn Id */
+      turn_id?: string | null;
     };
     /** NoteResponse */
     NoteResponse: {
@@ -2290,6 +2606,37 @@ export interface components {
       analysis_ids: string[];
       /** Appointment Ids */
       appointment_ids: string[];
+      /** Symptom Ids */
+      symptom_ids: string[];
+      /** Document Ids */
+      document_ids: string[];
+      /**
+       * Investigation Ids
+       * @description Discussions it sums up.
+       */
+      investigation_ids: string[];
+      /**
+       * Turn Id
+       * @description Set if made from a discussion: its last turn.
+       */
+      turn_id?: string | null;
+    };
+    /** OptionResponse */
+    OptionResponse: {
+      /** Name */
+      name: string;
+      /** Explanation */
+      explanation: string;
+      /** Supporting */
+      supporting: string[];
+      /** Against */
+      against: string[];
+      /** Uncertainty */
+      uncertainty: string;
+      /** Evidence */
+      evidence: string[];
+      /** Questions */
+      questions: string[];
     };
     /**
      * PreferencesRequest
@@ -2302,6 +2649,26 @@ export interface components {
       unit_system?: components['schemas']['UnitSystem'] | null;
       /** Birth Date */
       birth_date?: string | null;
+    };
+    /**
+     * ProgressLine
+     * @description One line of what the agent is doing, sent as it happens.
+     */
+    ProgressLine:
+      | components['schemas']['ThoughtLine']
+      | components['schemas']['StepLine']
+      | components['schemas']['TurnTextLine']
+      | components['schemas']['InvestigationLine']
+      | components['schemas']['AnswerErrorEvent'];
+    /** QuestionRequest */
+    QuestionRequest: {
+      /**
+       * Turn Id
+       * @description The turn that the question follows.
+       */
+      turn_id: string;
+      /** Question */
+      question: string;
     };
     /** SessionResponse */
     SessionResponse: {
@@ -2342,6 +2709,29 @@ export interface components {
        * @description Whether files can be stored.
        */
       documents_enabled: boolean;
+      /**
+       * Investigations Enabled
+       * @description Whether discussions with the agent are available.
+       */
+      investigations_enabled: boolean;
+    };
+    /** SourceResponse */
+    SourceResponse: {
+      /**
+       * Name
+       * @description For read_metrics, the code of the metric.
+       */
+      name: string;
+      /**
+       * Id
+       * @description The entry that was read.
+       */
+      id: string | null;
+      /**
+       * Url
+       * @description The web page that was read.
+       */
+      url: string | null;
     };
     /**
      * Sport
@@ -2358,6 +2748,38 @@ export interface components {
       | 'yoga'
       | 'pilates'
       | 'other';
+    /** StepLine */
+    StepLine: {
+      /**
+       * Type
+       * @default step
+       * @constant
+       */
+      type: 'step';
+      /** Turn Id */
+      turn_id: string;
+      step: components['schemas']['StepResponse'];
+    };
+    /** StepResponse */
+    StepResponse: {
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: 'thought' | 'read' | 'search';
+      /**
+       * Text
+       * @description The thought.
+       */
+      text: string;
+      /**
+       * Tool
+       * @description What read the journal.
+       */
+      tool: string;
+      /** Sources */
+      sources: components['schemas']['SourceResponse'][];
+    };
     /** SymptomRequest */
     SymptomRequest: {
       /** Name */
@@ -2425,6 +2847,22 @@ export interface components {
       /** Condition Ids */
       condition_ids: string[];
     };
+    /** ThoughtLine */
+    ThoughtLine: {
+      /**
+       * Type
+       * @default thought
+       * @constant
+       */
+      type: 'thought';
+      /** Turn Id */
+      turn_id: string;
+      /**
+       * Text
+       * @description The next piece of a thought.
+       */
+      text: string;
+    };
     /** TrackerStatusResponse */
     TrackerStatusResponse: {
       /** Connected */
@@ -2436,6 +2874,57 @@ export interface components {
       key_ending: string | null;
       /** Last Synced At */
       last_synced_at: string | null;
+    };
+    /** TurnResponse */
+    TurnResponse: {
+      /** Id */
+      id: string;
+      /** Parent Id */
+      parent_id: string | null;
+      /**
+       * Question
+       * @description Empty for an option or a merge.
+       */
+      question: string;
+      /**
+       * Option
+       * @description Option of its parent that it looks into.
+       */
+      option: string | null;
+      /**
+       * Answer
+       * @description Null: not answered yet, or it failed.
+       */
+      answer: string | null;
+      /** Steps */
+      steps: components['schemas']['StepResponse'][];
+      /** Options */
+      options: components['schemas']['OptionResponse'][];
+      /** Urgent */
+      urgent: boolean;
+      /** Urgent Reason */
+      urgent_reason: string;
+      /**
+       * Merged Id
+       * @description First turn of the branch set aside that it takes into account.
+       */
+      merged_id: string | null;
+    };
+    /** TurnTextLine */
+    TurnTextLine: {
+      /**
+       * Type
+       * @default text
+       * @constant
+       */
+      type: 'text';
+      /** Turn Id */
+      turn_id: string;
+      /**
+       * Text
+       * @description The next piece of the answer.
+       */
+      text: string;
     };
     /**
      * UnitSystem
@@ -5371,6 +5860,718 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  list_investigations_api_investigations_get: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InvestigationSummaryResponse'][];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  start_investigation_api_investigations_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['InvestigationRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InvestigationResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  read_investigation_api_investigations__investigation_id__get: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path: {
+        investigation_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InvestigationResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  explore_options_api_investigations__investigation_id__branches_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path: {
+        investigation_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ExploreRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InvestigationResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  merge_branch_api_investigations__investigation_id__merges_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path: {
+        investigation_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MergeRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InvestigationResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  ask_question_api_investigations__investigation_id__questions_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path: {
+        investigation_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['QuestionRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InvestigationResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  draft_note_api_investigations__investigation_id__note_draft_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path: {
+        investigation_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['NoteDraftRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['NoteDraftResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  answer_investigation_api_investigations__investigation_id__answers_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path: {
+        investigation_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/x-ndjson': components['schemas']['ProgressLine'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/x-ndjson': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/x-ndjson': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/x-ndjson': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/x-ndjson': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/x-ndjson': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/x-ndjson': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/x-ndjson': components['schemas']['ErrorResponse'];
         };
       };
     };

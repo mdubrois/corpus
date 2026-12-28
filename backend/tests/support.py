@@ -2,6 +2,7 @@
 
 # system imports
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from urllib.parse import parse_qs, urlencode, urlsplit
@@ -15,12 +16,29 @@ from app.adapters.outbound.files.encrypted import FileStorage
 from app.application.ports.calendar import CalendarAttempt
 from app.application.ports.files import DocumentReader
 from app.application.ports.identity import SignInAttempt
+from app.application.ports.investigation import Investigator
 from app.config import Settings
 
 # local imports
 from app.domain.account import CONSENT_TEXT_VERSION, ExternalIdentity, Language, Picture
 from app.domain.calendar import CalendarEvent, CalendarEvents
-from app.domain.errors import DomainError, InvalidCredential, InvalidState
+from app.domain.errors import (
+    DomainError,
+    InvalidCredential,
+    InvalidState,
+    Unavailable,
+)
+from app.domain.investigation import (
+    Answered,
+    AnswerWritten,
+    Option,
+    Progress,
+    Step,
+    StepDone,
+    Summary,
+    ThoughtWritten,
+    Turn,
+)
 from app.domain.medication import Medication, MedicationSource
 from app.domain.records import (
     AppointmentCategory,
@@ -239,6 +257,59 @@ class FakeWriter:
         yield Written([0, 9], False)
 
 
+class FakeInvestigator:
+    """Answers every turn. The first one gets two options."""
+
+    model = "made-up/model"
+
+    def __init__(self) -> None:
+        self.created: list[tuple[str, str]] = []
+        self.fails = False
+        self.count = 0
+        self.summarized: list[str] = []
+
+    async def summarize(
+        self, twin_id: str, investigation_id: str, turns: list[Turn], turn_id: str
+    ) -> Summary:
+        self.summarized.append(turn_id)
+        return Summary("Knee: summary", "What was discussed.")
+
+    async def create(
+        self, twin_id: str, entry_id: str, question: str, language: Language
+    ) -> str:
+        self.created.append((question, language))
+        self.count += 1
+        return f"44444444-4444-4444-8444-{self.count:012}"
+
+    async def delete(self, twin_id: str, investigation_id: str) -> None:
+        raise AssertionError
+
+    async def answer(
+        self, twin_id: str, investigation_id: str, turns: list[Turn]
+    ) -> AsyncIterator[Progress | Answered]:
+        if self.fails:
+            raise Unavailable("agent_unavailable")
+        options = [
+            Option(name, "Explanation", [], [], "", [], [])
+            for name in ("Tendinopathy", "Meniscus")
+        ]
+        answered = []
+        for turn in turns:
+            if turn.answer is None:
+                yield ThoughtWritten(turn.id, "Thinking")
+                yield StepDone(turn.id, Step("read", tool="list_entries"))
+                yield AnswerWritten(turn.id, "Answer")
+                first = turn.parent_id is None
+                turn = replace(
+                    turn,
+                    answer="Answer",
+                    steps=[Step("thought", "Thinking")],
+                    options=options if first else [],
+                )
+            answered.append(turn)
+        yield Answered(answered)
+
+
 class FakeCategorizer:
     """Knows a few words, and records what it is asked."""
 
@@ -265,6 +336,7 @@ def make_app(
     embedder: FakeEmbedder | None = None,
     expander: FakeExpander | None = None,
     writer: FakeWriter | None = None,
+    investigator: Investigator | None = None,
     **settings: Any,
 ) -> Any:
     overrides = Overrides(
@@ -279,6 +351,7 @@ def make_app(
         embedder=embedder,
         expander=expander,
         writer=writer,
+        investigator=investigator,
     )
     return create_app(Settings(_env_file=None, **settings), overrides=overrides)
 

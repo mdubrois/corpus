@@ -8,14 +8,19 @@ from itertools import batched
 # third-party imports
 from pydantic import BaseModel
 
-# local imports
 from app.adapters.outbound.agent.claude import claude_errors, usable
-from app.adapters.outbound.agent.openrouter import ZERO_RETENTION, claude_client
-from app.domain.records import AppointmentCategory
+from app.adapters.outbound.agent.openrouter import claude_client
 
-_TITLES_PER_REQUEST = 200
-"""Many titles share one request, so the instructions are paid for once."""
-_PARALLEL_REQUESTS = 4
+# local imports
+from app.adapters.outbound.constants import (
+    AI_MAX_RETRIES,
+    APPOINTMENT_MAX_TOKENS,
+    APPOINTMENT_PARALLEL_REQUESTS,
+    APPOINTMENT_TIMEOUT_SECONDS,
+    APPOINTMENT_TITLES_PER_REQUEST,
+    ZERO_RETENTION,
+)
+from app.domain.records import AppointmentCategory
 
 _SYSTEM_PROMPT = """\
 You sort the titles of someone's calendar events, in any language, to find those about \
@@ -53,20 +58,24 @@ class _Answer(BaseModel):
 
 class ClaudeAppointmentCategorizer:
     def __init__(
-        self, *, api_key: str, model: str, timeout_seconds: float = 35
+        self,
+        *,
+        api_key: str,
+        model: str,
+        timeout_seconds: float = APPOINTMENT_TIMEOUT_SECONDS,
     ) -> None:
         self._api_key = api_key
         self._model = model
         self._timeout = timeout_seconds
 
     async def categorize(self, titles: list[str]) -> list[AppointmentCategory | None]:
-        slots = asyncio.Semaphore(_PARALLEL_REQUESTS)
+        slots = asyncio.Semaphore(APPOINTMENT_PARALLEL_REQUESTS)
 
         async def ask(batch: tuple[str, ...]) -> list[AppointmentCategory | None]:
             async with slots:
                 response = await client.messages.parse(
                     model=self._model,
-                    max_tokens=16000,
+                    max_tokens=APPOINTMENT_MAX_TOKENS,
                     system=_SYSTEM_PROMPT,
                     messages=[{"role": "user", "content": build_prompt(batch)}],
                     output_format=_Answer,
@@ -78,12 +87,14 @@ class ClaudeAppointmentCategorizer:
 
         with claude_errors():
             async with claude_client(
-                self._api_key, timeout=self._timeout, max_retries=1
+                self._api_key, timeout=self._timeout, max_retries=AI_MAX_RETRIES
             ) as client:
                 answers = await asyncio.gather(
                     *(
                         ask(batch)
-                        for batch in batched(titles, _TITLES_PER_REQUEST, strict=False)
+                        for batch in batched(
+                            titles, APPOINTMENT_TITLES_PER_REQUEST, strict=False
+                        )
                     )
                 )
         return [category for answer in answers for category in answer]

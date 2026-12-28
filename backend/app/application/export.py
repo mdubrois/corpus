@@ -22,7 +22,7 @@ from app.domain.errors import NotFound
 from app.domain.records import Document, DocumentType, HealthRecord
 
 TICKET_TTL = timedelta(minutes=5)
-_FORMAT_VERSION = 4
+_FORMAT_VERSION = 5
 _ZIP_DATE = (1980, 1, 1, 0, 0, 0)
 _EXTENSIONS = {
     DocumentType.JPEG: "jpg",

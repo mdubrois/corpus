@@ -253,6 +253,20 @@ def test_deleting_a_document_deletes_its_content(
     assert (documents(browser), files.blobs) == ([], {})
 
 
+def test_deleting_a_document_removes_the_links_to_it(browser: Browser) -> None:
+    document_id = upload(browser)["id"]
+    note = browser.add(
+        kind="note",
+        name="x",
+        date_time="2026-01-10T12:00:00Z",
+        document_ids=[document_id],
+    )
+    assert note.status_code == 201, note.text
+    assert browser.call("DELETE", f"/documents/{document_id}").status_code == 204
+    [kept] = browser.call("GET", "/entries?kind=note").json()["items"]
+    assert kept["document_ids"] == []
+
+
 def test_the_export_has_the_files(browser: Browser) -> None:
     document_id = upload(browser)["id"]
     url = browser.call("POST", "/exports").json()["url"].removeprefix("/api")

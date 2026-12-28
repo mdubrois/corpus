@@ -28,6 +28,7 @@ import Dialog from '../../shared/ui/Dialog';
 import { FormError } from '../../shared/ui/States';
 import { primary, subtle } from '../../shared/ui/styles';
 import EditDocumentDialog from '../documents/EditDocumentDialog';
+import DiscussionBadge from '../entries/DiscussionBadge';
 import { entryDate, formatEntryDate } from '../entries/entryDate';
 import { conditionIds } from '../entries/entryForm';
 import ImportedAppointmentDialog from '../entries/ImportedAppointmentDialog';
@@ -129,6 +130,7 @@ export default function EntryRow({
           >
             {detail}
           </p>
+          <DiscussionBadge entry={entry} />
           {passage && (
             <blockquote className="mt-1 line-clamp-3 border-s-2 border-line ps-2 text-sm break-words text-muted">
               {passage}

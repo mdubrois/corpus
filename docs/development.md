@@ -36,6 +36,8 @@ The backend is hexagonal: `domain` and `application` import no framework, and ad
 
 **Health agent.** The model gets entries of the last 90 days, and conditions and treatments still going on then, without appointments, documents or imported days, with short references (`e1`, `e2`), dates without times, and no name, email, account id or twin id. Free text is sent as typed, which the consent text says.
 
+**Investigations** run a graph and an MCP server limited to one twin. The graph is kept encrypted in the schema `dotty`, and goes with the record. See [Investigations](investigations.md#security).
+
 ## Adding things
 
 - **A medication source:** implement `MedicationProvider` in `adapters/outbound/medications/`, with recorded fixtures, and add it to the list in `dependencies.py`.
@@ -49,7 +51,7 @@ The backend is hexagonal: `domain` and `application` import no framework, and ad
 | --- | --- |
 | `backend/tests/unit` | Domain rules, encryption, checks of files, ID token checks, medication connector, agent input, settings |
 | `backend/tests/api` | Every private route refuses anonymous calls; isolation between users; CSRF, origin, headers, limits; full journeys |
-| `backend/tests/integration` | The same on Postgres; no readable data in any table; key rotation |
+| `backend/tests/integration` | The same on Postgres; investigations with the real graph and MCP server, and a made-up model; no readable data in any table; key rotation |
 | `frontend/src/**/*.test.*` | Sign-in, consent, forms, agent display, sign-out, unused translations |
 
 Postgres tests run when `TEST_DATABASE_URL` is set. They empty the tables, so use a separate database:

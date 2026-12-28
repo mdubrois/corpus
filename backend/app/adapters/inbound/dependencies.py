@@ -5,6 +5,7 @@ import hmac
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
 from datetime import timedelta
+from functools import cache
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
@@ -54,10 +55,12 @@ from app.application.accounts import AccountService, SignedIn
 from app.application.calendar import CalendarService
 from app.application.documents import DocumentService
 from app.application.export import ExportService
+from app.application.investigations import InvestigationService
 from app.application.ports.calendar import AppointmentCategorizer, CalendarSource
 from app.application.ports.files import DocumentReader
 from app.application.ports.health import HealthAgent, MedicationProvider
 from app.application.ports.identity import IdentityProvider, IdentityRepository
+from app.application.ports.investigation import Investigator
 from app.application.ports.search import AnswerWriter, Embedder, QueryExpander
 from app.application.ports.system import Clock, Limit, RateLimiter, Secrets
 from app.application.ports.trackers import TrackerSource
@@ -89,6 +92,7 @@ class Overrides:
     embedder: Embedder | None = None
     expander: QueryExpander | None = None
     writer: AnswerWriter | None = None
+    investigator: Investigator | None = None
 
 
 @dataclass(frozen=True)
@@ -99,6 +103,7 @@ class Container:
     trackers: TrackerService
     calendars: CalendarService
     documents: DocumentService
+    investigations: InvestigationService
     exports: ExportService
     cookies: Cookies
     limiter: RateLimiter
@@ -179,6 +184,11 @@ def build_container(settings: Settings, overrides: Overrides) -> Container:
             identities=identities,
             clock=clock,
             secrets=secrets,
+        ),
+        investigations=InvestigationService(
+            health=health,
+            investigator=_build_investigator(settings, store, master_keys, overrides),
+            clock=clock,
         ),
         exports=ExportService(
             accounts=accounts,
@@ -267,6 +277,36 @@ def _build_writer(settings: Settings) -> AnswerWriter | None:
         api_key=settings.openrouter_api_key.get_secret_value(),
         model=settings.ai_answer_model,
     )
+
+
+def _build_investigator(
+    settings: Settings,
+    store: RecordStore,
+    master_keys: MasterKeys,
+    overrides: Overrides,
+) -> Callable[[], Investigator] | None:
+    """Needs a key, and the database: the agent reads the journal from there. Without,
+    there is no sample: a made-up discussion would teach nothing."""
+    if given := overrides.investigator:
+        return lambda: given
+    key, url = settings.openrouter_api_key, settings.database_url
+    if not key or not url:
+        return None
+
+    @cache
+    def build() -> Investigator:
+        # Not at module load, for fast serverless cold starts.
+        from app.adapters.outbound.agent.investigation import DottyInvestigator
+
+        return DottyInvestigator(
+            api_key=key.get_secret_value(),
+            model=settings.ai_model,
+            database_url=url.get_secret_value(),
+            store=store,
+            master_keys=master_keys,
+        )
+
+    return build
 
 
 def _build_categorizer(settings: Settings) -> AppointmentCategorizer | None:
@@ -365,6 +405,8 @@ ANSWER_LIMITS = (Limit(60, _HOUR), Limit(200, _DAY))
 """Searches with the AI: several requests to it each."""
 SYNC_LIMITS = (Limit(30, _HOUR), Limit(200, _DAY))
 ANALYSIS_LIMITS = (Limit(5, _HOUR), Limit(15, _DAY))
+INVESTIGATION_LIMITS = (Limit(30, _HOUR), Limit(100, _DAY))
+"""Runs of the agent: several requests to the AI each."""
 READ_LIMITS = (Limit(60, _HOUR), Limit(200, _DAY))
 """Documents read by the AI."""
 SENSITIVE_LIMITS = (Limit(5, _HOUR), Limit(20, _DAY))

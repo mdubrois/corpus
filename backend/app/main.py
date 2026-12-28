@@ -19,6 +19,7 @@ from app.adapters.inbound.routers import (
     account,
     calendar,
     documents,
+    investigations,
     public,
     trackers,
     twin,
@@ -54,6 +55,7 @@ def create_app(
     api.include_router(account.router, dependencies=private)
     api.include_router(twin.router, dependencies=private)
     api.include_router(documents.router, dependencies=private)
+    api.include_router(investigations.router, dependencies=private)
     api.include_router(trackers.router, dependencies=private)
     api.include_router(calendar.router, dependencies=private)
     app.include_router(api)

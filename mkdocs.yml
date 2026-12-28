@@ -10,6 +10,7 @@ nav:
   - Data inventory: data-inventory.md
   - Product:
       - Health agent: health-agent.md
+      - Investigations: investigations.md
       - Documents: documents.md
       - Medications: medications.md
       - Trackers: trackers.md

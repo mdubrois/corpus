@@ -14,7 +14,8 @@ from app.application.ports.health import (
     MedicationProvider,
 )
 from app.application.ports.system import Clock, Secrets
-from app.domain.errors import InvalidState, NotFound, Unavailable
+from app.domain.errors import InvalidInput, InvalidState, NotFound, Unavailable
+from app.domain.investigation import branch_of
 from app.domain.medication import Medication, MedicationSource
 from app.domain.records import (
     AGENT,
@@ -27,9 +28,11 @@ from app.domain.records import (
     DailySummary,
     Document,
     HealthRecord,
+    Investigation,
     Measurement,
     MedicationIntake,
     Metric,
+    Note,
     RecordData,
     UserEntry,
     check_entry,
@@ -97,7 +100,8 @@ class TwinService:
         condition_id: str | None = None,
     ) -> RecordPage:
         """Without a kind, daily summaries are left out, which would bury the rest, and
-        so are documents, which are shown with what they are linked to. A document whose
+        so are documents, which are shown with what they are linked to, and
+        investigations, which have their own page. A document whose
         content is not complete is never listed.
         ``name``, ``start``, ``end`` and ``condition_id`` narrow the list; the last one
         keeps the records linked to that condition."""
@@ -108,7 +112,9 @@ class TwinService:
                 record.data.kind == kind
                 or (
                     kind is None
-                    and not isinstance(record.data, DailySummary | Document)
+                    and not isinstance(
+                        record.data, DailySummary | Document | Investigation
+                    )
                 )
             )
             and getattr(record.data, "ready", True)
@@ -127,6 +133,7 @@ class TwinService:
     ) -> HealthRecord:
         check_entry(data, self._clock.now())
         await self.check_links(twin_id, links(data))
+        await self._check_branch_note(twin_id, data)
         return await self._store(twin_id, data, author=twin_id)
 
     async def update_record(
@@ -146,6 +153,7 @@ class TwinService:
             data = replace(data, hidden=current.data.hidden)
         # Links it already had were checked when they were added.
         await self.check_links(twin_id, links(data) - links(current.data))
+        await self._check_branch_note(twin_id, data, record_id)
         record = replace(current, data=data, updated_at=now, updated_by=twin_id)
         if not await self._health.replace(twin_id, record):
             raise NotFound("not_found")
@@ -219,6 +227,31 @@ class TwinService:
         existing = {(r.id, r.data.kind) for r in await self._health.all(twin_id)}
         if not wanted <= existing:
             raise NotFound("linked_item_not_found")
+
+    async def _check_branch_note(
+        self, twin_id: str, data: RecordData, record_id: str | None = None
+    ) -> None:
+        """A branch of a discussion has one note at most."""
+        if not isinstance(data, Note) or not data.turn_id:
+            return
+        records = await self._health.all(twin_id)
+        for found in records:
+            discussion = found.data
+            if found.id not in data.investigation_ids:
+                continue
+            if not isinstance(discussion, Investigation):
+                continue
+            if data.turn_id not in {turn.id for turn in discussion.turns}:
+                raise InvalidInput("invalid_input")
+            branch = branch_of(discussion.turns, data.turn_id)
+            for other in records:
+                if (
+                    other.id != record_id
+                    and isinstance(other.data, Note)
+                    and found.id in other.data.investigation_ids
+                    and other.data.turn_id in branch
+                ):
+                    raise InvalidState("note_exists")
 
     async def _store(
         self, twin_id: str, data: RecordData, *, author: str
@@ -328,7 +361,8 @@ class TwinService:
             for record in await self._health.all(twin_id)
             if record.concerns(now - _ANALYSIS_WINDOW)
             and not isinstance(
-                record.data, Analysis | Appointment | DailySummary | Document
+                record.data,
+                Analysis | Appointment | DailySummary | Document | Investigation,
             )
         ]
         # What is still going on may have started long ago: it must not be the part

@@ -114,6 +114,10 @@ async def _to_domain(body: EntryRequest, container: Container) -> UserEntry:
                 food_supplement_ids=unique_ids(body.food_supplement_ids),
                 analysis_ids=unique_ids(body.analysis_ids),
                 appointment_ids=unique_ids(body.appointment_ids),
+                symptom_ids=unique_ids(body.symptom_ids),
+                document_ids=unique_ids(body.document_ids),
+                investigation_ids=unique_ids(body.investigation_ids),
+                turn_id=body.turn_id,
             )
         case MeasurementRequest():
             unit = METRIC_UNITS[body.metric] if body.metric else body.unit

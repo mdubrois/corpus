@@ -12,8 +12,15 @@ from typing import Any
 # third-party imports
 from pydantic import BaseModel, Field
 
+from app.adapters.outbound.agent.openrouter import claude_client
+
 # local imports
-from app.adapters.outbound.agent.openrouter import NO_COLLECTION, claude_client
+from app.adapters.outbound.constants import (
+    AI_MAX_RETRIES,
+    HEALTH_AGENT_MAX_TOKENS,
+    HEALTH_AGENT_TIMEOUT_SECONDS,
+    NO_COLLECTION,
+)
 from app.application.ports.health import AgentRequest
 from app.domain.errors import Unavailable
 from app.domain.records import MAX_NAME, Activity, Analysis, Finding, RecordData
@@ -91,7 +98,11 @@ def usable(response: Any) -> Any:
 
 class ClaudeHealthAgent:
     def __init__(
-        self, *, api_key: str, model: str, timeout_seconds: float = 90
+        self,
+        *,
+        api_key: str,
+        model: str,
+        timeout_seconds: float = HEALTH_AGENT_TIMEOUT_SECONDS,
     ) -> None:
         self._api_key = api_key
         self._model = model
@@ -100,11 +111,11 @@ class ClaudeHealthAgent:
     async def analyze(self, request: AgentRequest) -> Analysis:
         with claude_errors():
             async with claude_client(
-                self._api_key, timeout=self._timeout, max_retries=1
+                self._api_key, timeout=self._timeout, max_retries=AI_MAX_RETRIES
             ) as client:
                 response = await client.messages.parse(
                     model=self._model,
-                    max_tokens=16000,
+                    max_tokens=HEALTH_AGENT_MAX_TOKENS,
                     system=_SYSTEM_PROMPT,
                     messages=[{"role": "user", "content": build_prompt(request)}],
                     output_format=_Answer,

@@ -1,10 +1,10 @@
-import { TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { Analysis, Entry } from '../../shared/api/types';
 import { formatDate } from '../../shared/i18n/format';
 import { formatEntryDate } from '../entries/entryDate';
 import { useEntryText } from '../entries/useEntryText';
+import Urgent from './Urgent';
 
 /** One answer of the agent, always with its sources, its doubts and the disclaimer. */
 export default function AnalysisView({
@@ -32,16 +32,7 @@ export default function AnalysisView({
         })}
       </h3>
       {analysis.name && <p className="font-bold">{analysis.name}</p>}
-      {analysis.urgent && (
-        <div role="alert" className="rounded-xl border-2 border-(--chart-heart) p-3">
-          <p className="flex items-center gap-2 font-bold">
-            <TriangleAlert size={17} aria-hidden="true" />
-            {t('agent.urgent')}
-          </p>
-          <p className="mt-1">{analysis.urgent_reason}</p>
-          <p className="mt-1 font-bold">{t('agent.urgentHelp')}</p>
-        </div>
-      )}
+      {analysis.urgent && <Urgent reason={analysis.urgent_reason} />}
       <p className="whitespace-pre-line">
         {analysis.is_sample ? t('agent.sampleText') : analysis.description}
       </p>

@@ -62,7 +62,7 @@ def _record(record_id: str, data: RecordData) -> HealthRecord:
         lambda: _symptom(severity=-1),
         lambda: BodyPin((0.0, 5.0, 0.0), (0.0, 0.0, 1.0)),
         lambda: BodyPin((0.0, 1.0, 0.0), (0.0, float("nan"), 1.0)),
-        lambda: _note(description="x" * 2001),
+        lambda: _note(description="x" * 8001),
         lambda: _note(name="x" * 201),
         lambda: _measure(Metric.SLEEP_HOURS, 25),
         lambda: _measure(Metric.RESTING_HEART_RATE, 5),

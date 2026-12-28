@@ -94,6 +94,13 @@ calendars = Table(
     Column("blob", LargeBinary),
     schema="health",
 )
+cooks = Table(  # the only one of Dotty that this code uses; the rest goes with it
+    "cooks",
+    metadata,
+    Column("id", _uuid, primary_key=True),
+    Column("owner", Text),
+    schema="dotty",
+)
 rate_limits = Table(
     "rate_limits",
     metadata,

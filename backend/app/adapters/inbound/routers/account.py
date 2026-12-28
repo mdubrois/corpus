@@ -51,6 +51,7 @@ async def session(caller: CallerDep, container: ContainerDep) -> SessionResponse
             ai_analysis=consents[ConsentPurpose.AI_ANALYSIS],
         ),
         agent=container.agent_mode,
+        investigations_enabled=container.investigations.enabled,
         documents_enabled=container.documents.enabled,
     )
 

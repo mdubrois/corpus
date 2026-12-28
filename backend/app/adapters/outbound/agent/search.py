@@ -3,11 +3,17 @@
 # third-party imports
 from pydantic import BaseModel
 
-# local imports
 from app.adapters.outbound.agent.claude import claude_errors, usable
-from app.adapters.outbound.agent.openrouter import ZERO_RETENTION, claude_client
+from app.adapters.outbound.agent.openrouter import claude_client
 
-_MAX_TERMS = 40
+# local imports
+from app.adapters.outbound.constants import (
+    AI_MAX_RETRIES,
+    SEARCH_MAX_TERMS,
+    SEARCH_MAX_TOKENS,
+    SEARCH_TIMEOUT_SECONDS,
+    ZERO_RETENTION,
+)
 
 _SYSTEM_PROMPT = """\
 Someone searches their own documents (medical reports, lab results, bills, tickets) in \
@@ -27,7 +33,11 @@ class _Answer(BaseModel):
 
 class ClaudeQueryExpander:
     def __init__(
-        self, *, api_key: str, model: str, timeout_seconds: float = 15
+        self,
+        *,
+        api_key: str,
+        model: str,
+        timeout_seconds: float = SEARCH_TIMEOUT_SECONDS,
     ) -> None:
         self._api_key = api_key
         self._model = model
@@ -36,11 +46,11 @@ class ClaudeQueryExpander:
     async def expand(self, query: str) -> list[str]:
         with claude_errors():
             async with claude_client(
-                self._api_key, timeout=self._timeout, max_retries=1
+                self._api_key, timeout=self._timeout, max_retries=AI_MAX_RETRIES
             ) as client:
                 response = await client.messages.parse(
                     model=self._model,
-                    max_tokens=2000,
+                    max_tokens=SEARCH_MAX_TOKENS,
                     system=_SYSTEM_PROMPT,
                     messages=[{"role": "user", "content": query}],
                     output_format=_Answer,
@@ -48,4 +58,4 @@ class ClaudeQueryExpander:
                     extra_body=ZERO_RETENTION,
                 )
         answer: _Answer = usable(response)
-        return answer.terms[:_MAX_TERMS]
+        return answer.terms[:SEARCH_MAX_TERMS]

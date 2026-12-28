@@ -35,7 +35,7 @@ DSN = os.environ.get("TEST_DATABASE_URL", "")
 TABLES = (
     "identity.accounts, identity.sessions, identity.consents, "
     "identity.export_tickets, health.twins, health.records, health.trackers, "
-    "health.calendars, health.document_chunks, ops.rate_limits"
+    "health.calendars, health.document_chunks, ops.rate_limits, dotty.cooks"
 )
 KEY_1 = "1:" + base64.b64encode(b"k" * 32).decode()
 KEY_2 = "2:" + base64.b64encode(b"n" * 32).decode()
@@ -54,7 +54,7 @@ def app() -> Any:
     if not DSN:
         pytest.skip("TEST_DATABASE_URL is not set")
     asyncio.run(migrate(DSN))
-    run(f"TRUNCATE {TABLES}")
+    run(f"TRUNCATE {TABLES} CASCADE")
     return make_app(database_url=DSN)
 
 

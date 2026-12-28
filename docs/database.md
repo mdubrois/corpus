@@ -1,6 +1,6 @@
 # Database Schema
 
-corpus uses one PostgreSQL database with three schemas, plus one table for the migration runner.
+corpus uses one PostgreSQL database with four schemas, plus one table for the migration runner.
 
 | Schema | Table | Holds |
 | --- | --- | --- |
@@ -12,10 +12,12 @@ corpus uses one PostgreSQL database with three schemas, plus one table for the m
 | `health` | [`records`](#healthrecords) | Every health record, encrypted |
 | `health` | [`trackers`](#healthtrackers) | Tracker keys and sync state, encrypted |
 | `health` | [`calendars`](#healthcalendars) | Calendar access and sync state, encrypted |
+| `health` | [`document_chunks`](#healthdocument_chunks) | Parts of the text of documents, for the search, encrypted |
+| `dotty` | [`cooks` and ten others](#dotty) | Graphs of the investigations, encrypted |
 | `ops` | [`rate_limits`](#opsrate_limits) | Request counters |
 | `public` | [`schema_migrations`](#publicschema_migrations) | Migrations already applied |
 
-The schema is defined by the SQL files in `backend/app/adapters/outbound/postgres/migrations/`. `tables.py`, next to them, describes the same tables for queries only: it does not list constraints or indexes. This page reflects migration `0003_calendars`; update it with each new migration.
+The schema is defined by the SQL files in `backend/app/adapters/outbound/postgres/migrations/`. `tables.py`, next to them, describes the same tables for queries only: it does not list constraints or indexes. This page reflects migration `0005_dotty`; update it with each new migration.
 
 What a health record contains once decrypted is described in [Health data model](#health-data-model).
 
@@ -29,6 +31,8 @@ erDiagram
     "health.twins" ||--o{ "health.records" : "twin_id"
     "health.twins" ||--o| "health.trackers" : "twin_id"
     "health.twins" ||--o| "health.calendars" : "twin_id"
+    "health.twins" ||--o{ "health.document_chunks" : "twin_id"
+    "health.records" ||--o{ "health.document_chunks" : "document_id"
 
     "identity.accounts" {
         uuid id PK
@@ -193,6 +197,33 @@ At most one row per twin. Same columns and same rules as [`health.trackers`](#he
 
 Once decrypted, `blob` is `null` after a disconnection, or JSON with `refresh_token`, `last_synced_at` and `ignored` (keyed hashes of the titles that are not about health or a trip). See [Google Calendar](calendar.md).
 
+### `health.document_chunks`
+
+Parts of the text read in a document, with what the [search](documents.md#finding-a-document) needs. Defined in `0004`.
+
+| Column | Type | Constraints | Notes |
+| --- | --- | --- | --- |
+| `id` | `UUID` | Primary key | Random id |
+| `twin_id` | `UUID` | Not null, references `health.twins (id)`, on delete cascade | The twin it belongs to |
+| `document_id` | `UUID` | Not null, references `health.records (id)`, on delete cascade | The document it comes from |
+| `blob` | `BYTEA` | Not null | The chunk, encrypted with the twin's data key |
+
+## Dotty
+
+The tables of [Dotty](https://github.com/mdubrois/dotty), which holds the graph of each [investigation](investigations.md#storage). The app only reads and writes them through Dotty, except to erase.
+
+`dotty.cooks` has one row per investigation:
+
+| Column | Type | Constraints | Notes |
+| --- | --- | --- | --- |
+| `id` | `UUID` | Primary key | The id of the investigation in `health.records` |
+| `owner` | `TEXT` | Index | The twin id. No foreign key: Dotty owns this table |
+| `revision` | `BIGINT` | Not null | Counts the changes |
+| `lease_token`, `lease_expires_at` | `UUID`, `TIMESTAMPTZ` | | Set while it is being cooked, so that only one process does |
+| `graph` | `BYTEA` | Not null | The graph, encrypted |
+
+`records`, `cache`, `started`, `insertions`, `logs`, `messages`, `large_values`, `runs` and `events` hold its content, encrypted, and go with it (cascade). `schema_version` holds one number.
+
 ## Operations
 
 ### `ops.rate_limits`
@@ -225,6 +256,8 @@ Created by the migration runner (`migrate.py`), not by a migration file. It has 
 | --- | --- | --- |
 | `accounts.sealed`, `twins.wrapped_key` | AES-256-GCM | Derived from the master key, a different one for each column |
 | `records.blob`, `trackers.blob`, `calendars.blob` | AES-256-GCM | The twin's data key |
+| `document_chunks.blob` | AES-256-GCM | The twin's data key |
+| `graph` and `data` in the schema `dotty` | AES-256-GCM, by Dotty | Derived from the twin's data key |
 | `accounts.subject_hash` | HMAC-SHA-256 | Identity index key |
 | `sessions.token_hash`, `export_tickets.ticket_hash`, `rate_limits.key` | HMAC-SHA-256 | Session secret |
 
@@ -236,7 +269,7 @@ Created by the migration runner (`migrate.py`), not by a migration file. It has 
 
 Deleting an account takes two steps, health data first:
 
-1. Delete the `health.twins` row. Its records, tracker and calendar connections go with it (cascade), and so does the only copy of their key in the live database.
+1. Delete the `health.twins` row. Its records, tracker and calendar connections go with it (cascade), and so does the only copy of their key in the live database. The rows of `dotty.cooks` of this owner are deleted in the same transaction.
 2. Delete the `identity.accounts` row. Its sessions, consents and export tickets go with it (cascade).
 
 `ops.rate_limits` is not linked to accounts: its rows expire on their own. See the [data inventory](data-inventory.md) for the purpose and retention of each field.
@@ -300,6 +333,9 @@ flowchart LR
     analysis --> activity
     analysis --> appointment
     analysis <--> note
+    investigation --> symptom
+    investigation --> condition
+    investigation --> appointment
     note --> condition
     note --> medication
     note --> food_supplement
@@ -532,6 +568,19 @@ An answer of the [health agent](health-agent.md). Its links are the data it reli
 | `note_ids` | List of notes | List | Notes the analysis used; independent of `analysis_ids` on a note |
 | `activity_ids` | List of activities | List | |
 | `findings`, `questions`, `urgent`, `urgent_reason`, `model`, `is_sample` | As today | As today | Kept: the agent must explain, cite, state uncertainty and flag urgency |
+
+#### Investigation
+
+A discussion with the health agent about a symptom, a condition or an appointment: see [Investigations](investigations.md). The agent writes it. It is left out of lists of entries unless asked for by kind.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | Text | Yes | That of the entry when it started |
+| `about` | Text | Yes | `symptom`, `condition` or `appointment` |
+| `date_time` | Timestamp | Yes | When it started |
+| `symptom_ids`, `condition_ids`, `appointment_ids` | Lists | List | One id in one of the three, or none once this entry is deleted |
+| `model` | Text | Yes | |
+| `turns` | List of turns | List | Id, id of the parent turn, question or option, reasoning steps with what they read, answer (empty until answered), options with their evidence, urgency, `merged_id` (first turn of the branch set aside, for a merge) |
 
 ### Link rules
 

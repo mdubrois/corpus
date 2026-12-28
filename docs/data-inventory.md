@@ -17,6 +17,8 @@ Every personal data field, why it is kept, and how it goes away. Update this pag
 | Export links | One download | `identity.export_tickets` | Keyed hash | Single use, 5 minutes |
 | Conditions, symptoms, notes, measurements, medications, food supplements, activities, appointments, analyses, and the links between them | The service itself | `health.records` | AES-256-GCM with a key per twin | Until deleted by the user, or account erasure |
 | Documents: anonymised images and PDF, and the text read in them | Keep reports and imaging with the appointment or condition they are about | Private Vercel Blob store, under a random name; name, description, type, sizes, links and text in `health.records` | Anonymised in the browser, the original is never received. AES-256-GCM with a key per twin | Until deleted by the user, or account erasure. An upload never finished: deleted at the first upload made more than a day later |
+| Investigations: questions, reasoning, names and links of what was read, answers, options | Prepare an appointment | `health.records` | AES-256-GCM with a key per twin | Until deleted by the user, or account erasure |
+| Conversations of the investigations with the model: what it read, searched and answered | Go on with an investigation | Schema `dotty` | AES-256-GCM with a key derived from that of the twin | With the investigation. Not in the export |
 | Garmin daily summaries: steps, distance, floors, calories, heart rate, intensity minutes, stress, Body Battery, respiration, blood oxygen | Show them in the charts and the timeline | `health.records` | AES-256-GCM with a key per twin | Until account erasure |
 | Garmin API key, date of the last sync | Import the daily summaries | `health.trackers` | AES-256-GCM with a key per twin; only the last 3 characters of the key are shown | Until the user disconnects Garmin, or account erasure. Not in the export |
 | Imported appointments: title, date, location, category, Google event id, whether it is hidden | Show health appointments and trips in the timeline | `health.records` | AES-256-GCM with a key per twin; the user's own name and email addresses are removed from the title and the location | Until the event is deleted in Google Calendar, or account erasure |
@@ -25,7 +27,7 @@ Every personal data field, why it is kept, and how it goes away. Update this pag
 | IP address, account id | Limit abuse | `ops.rate_limits` | Keyed hash | About 2 days |
 | Security events | Detect abuse | Server logs | Keyed hash of the account, no health data | Set by the hosting plan |
 
-Export: all `health.records` of the user, in JSON and CSV, and the files of the documents. Erasure: the files of the documents, the twin key and records, then the account and everything attached to it. Database backups follow the retention of the hosting plan.
+Export: all `health.records` of the user, in JSON and CSV, and the files of the documents. Erasure: the files of the documents, the twin key, records and investigations, then the account and everything attached to it. Database backups follow the retention of the hosting plan.
 
 ## Recipients
 
@@ -43,6 +45,9 @@ Export: all `health.records` of the user, in JSON and CSV, and the files of the 
 | OpenRouter, then a Claude provider | What is typed in the search of documents, without the user's name, email nor birth date | At each search with the AI button |
 | OpenRouter, then a Claude provider | Excerpts of the documents found by a search (the chunk found and 2 around it, 6 documents at most) with their names, without the user's name, email nor birth date | At each search with the AI button |
 | OpenRouter, then Voyage AI (MongoDB), which may keep it: no zero data retention | The text read in documents, and what is typed in their search, without the user's name, email nor birth date | When a document is read, and at each search with the AI button |
+| OpenRouter, then a Claude provider | What the model chooses to read in all the entries, appointments, medical tests, texts of documents and Garmin metrics, and the user's questions, without identity | [Investigations](investigations.md), at each question or option, if the user agreed to the AI |
+| OpenRouter, then a search engine, which may keep it | Searches written by the model: general medical terms, which can show a symptom or a disease. It is told to add nothing about the person | Same, when the model decides to search |
+| OpenRouter, then a Claude provider | The conversation of one branch of an investigation, what was read included, without identity. Same model and rules as the investigation | When the user asks for a note from it, if they agreed to the AI |
 
 ## Before opening to other people
 

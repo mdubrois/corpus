@@ -21,6 +21,11 @@ from garmin_personal_api import (
 )
 
 # local imports
+from app.adapters.outbound.constants import (
+    GARMIN_DAYS_PER_REQUEST,
+    GARMIN_SOURCE_ID,
+    GARMIN_TIMEOUT_SECONDS,
+)
 from app.domain.errors import InvalidState, Unavailable
 from app.domain.records import (
     DailyBodyBattery,
@@ -35,16 +40,9 @@ from app.domain.records import (
     DailySummary,
 )
 
-_SOURCE_ID = "garmin"
-_DAYS_PER_REQUEST = 90
-"""Garmin answers a request for a whole year with an error 500."""
-_TIMEOUT_SECONDS = 15
-"""Per request. A first sync makes six: all of them fit in the 120 s of the Vercel
-function."""
-
 
 class GarminTracker:
-    id = _SOURCE_ID
+    id = GARMIN_SOURCE_ID
 
     def __init__(
         self, session_factory: Callable[[], requests.Session] = requests.Session
@@ -68,14 +66,14 @@ class GarminTracker:
                 session.max_redirects = 0  # the key only ever goes to Garmin
                 token = PersonalApiAuthenticator(
                     session=session,
-                    timeout=_TIMEOUT_SECONDS,
+                    timeout=GARMIN_TIMEOUT_SECONDS,
                     # The library insists on saving the token, in clear, in a file.
                     bearer_token_cache_file=os.devnull,
                 ).obtain_token(api_key, force_refresh=True)
                 if period is None:
                     return []
                 client = GarminPersonalApiClient(
-                    token.access_token, session=session, timeout=_TIMEOUT_SECONDS
+                    token.access_token, session=session, timeout=GARMIN_TIMEOUT_SECONDS
                 )
                 return _read(client, *period)
         except HttpError as error:
@@ -88,7 +86,7 @@ class GarminTracker:
 def _read(client: GarminPersonalApiClient, start: date, end: date) -> list[Any]:
     days: list[Any] = []
     while start <= end:
-        last = min(start + timedelta(days=_DAYS_PER_REQUEST - 1), end)
+        last = min(start + timedelta(days=GARMIN_DAYS_PER_REQUEST - 1), end)
         answer = client.get_daily_summaries(start, last)
         # No content at all is a valid way to say that there is nothing.
         found = [] if answer is None else _section(answer, "data")
@@ -167,7 +165,9 @@ def to_summary(day: Any) -> DailySummary | None:
         for name, section in sections.items()
         if section != type(section)()
     }
-    return DailySummary(date=day_date, source=_SOURCE_ID, **known) if known else None
+    return (
+        DailySummary(date=day_date, source=GARMIN_SOURCE_ID, **known) if known else None
+    )
 
 
 def _section(parent: Any, name: str) -> Any:

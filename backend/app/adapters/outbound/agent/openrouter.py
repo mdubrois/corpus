@@ -10,18 +10,16 @@ from typing import Any
 import httpx
 
 # local imports
+from app.adapters.outbound.constants import (
+    EMBEDDING_BATCH_SIZE,
+    NO_COLLECTION,
+    OPENROUTER_API_URL,
+    OPENROUTER_EMBEDDING_TIMEOUT_SECONDS,
+)
 from app.domain.errors import Unavailable
 from app.domain.search import normalize
 
 logger = logging.getLogger(__name__)
-
-_URL = "https://openrouter.ai/api"
-NO_COLLECTION = {"provider": {"data_collection": "deny"}}
-"""Only providers that do not keep the data to train on it."""
-ZERO_RETENTION = {"provider": {"data_collection": "deny", "zdr": True}}
-"""And that do not keep it at all. Not every model has such a provider."""
-_BATCH = 32
-_TIMEOUT_SECONDS = 60
 
 
 def claude_client(api_key: str, **options: Any) -> Any:
@@ -30,7 +28,9 @@ def claude_client(api_key: str, **options: Any) -> Any:
     import anthropic
 
     # An explicit token: the SDK then ignores ANTHROPIC_API_KEY, which must not leak.
-    return anthropic.AsyncAnthropic(auth_token=api_key, base_url=_URL, **options)
+    return anthropic.AsyncAnthropic(
+        auth_token=api_key, base_url=OPENROUTER_API_URL, **options
+    )
 
 
 class OpenRouterEmbedder:
@@ -55,12 +55,12 @@ class OpenRouterEmbedder:
         kind = "query" if query else "document"
         vectors: list[tuple[float, ...]] = []
         async with httpx.AsyncClient(
-            base_url=_URL,
+            base_url=OPENROUTER_API_URL,
             headers={"Authorization": f"Bearer {self._api_key}"},
-            timeout=_TIMEOUT_SECONDS,
+            timeout=OPENROUTER_EMBEDDING_TIMEOUT_SECONDS,
             transport=self._transport,
         ) as client:
-            for batch in batched(texts, _BATCH, strict=False):
+            for batch in batched(texts, EMBEDDING_BATCH_SIZE, strict=False):
                 vectors.extend(await self._embed(client, list(batch), kind))
         return vectors
 

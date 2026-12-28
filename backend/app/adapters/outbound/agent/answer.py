@@ -9,9 +9,16 @@ from typing import Any
 import jiter
 from pydantic import BaseModel, Field
 
-# local imports
 from app.adapters.outbound.agent.claude import claude_errors, usable
-from app.adapters.outbound.agent.openrouter import ZERO_RETENTION, claude_client
+from app.adapters.outbound.agent.openrouter import claude_client
+
+# local imports
+from app.adapters.outbound.constants import (
+    AI_MAX_RETRIES,
+    ANSWER_MAX_TOKENS,
+    ANSWER_TIMEOUT_SECONDS,
+    ZERO_RETENTION,
+)
 from app.domain.account import Language
 from app.domain.search import (
     AnswerPiece,
@@ -57,7 +64,11 @@ class _Answer(BaseModel):
 
 class ClaudeAnswerWriter:
     def __init__(
-        self, *, api_key: str, model: str, timeout_seconds: float = 90
+        self,
+        *,
+        api_key: str,
+        model: str,
+        timeout_seconds: float = ANSWER_TIMEOUT_SECONDS,
     ) -> None:
         self._api_key = api_key
         self._model = model
@@ -70,11 +81,11 @@ class ClaudeAnswerWriter:
         with claude_errors():
             async with (
                 claude_client(
-                    self._api_key, timeout=self._timeout, max_retries=1
+                    self._api_key, timeout=self._timeout, max_retries=AI_MAX_RETRIES
                 ) as client,
                 client.messages.stream(
                     model=self._model,
-                    max_tokens=8000,
+                    max_tokens=ANSWER_MAX_TOKENS,
                     system=_SYSTEM_PROMPT,
                     messages=[
                         {

@@ -10,11 +10,12 @@ from collections.abc import Sequence
 from typing import Protocol
 
 # local imports
+from app.adapters.outbound.constants import (
+    FILE_PARALLEL_CHECKS,
+)
 from app.adapters.outbound.encryption import MasterKeys, decrypt, encrypt
 from app.adapters.outbound.health_repository import RecordStore, open_twin_key
 from app.domain.errors import InvalidState
-
-_PARALLEL_CHECKS = 8
 
 
 class FileStorage(Protocol):
@@ -51,7 +52,7 @@ class EncryptedDocumentFiles:
         return decrypt(key, blob, _context(twin_id, file_id, number))
 
     async def is_complete(self, file_id: str, parts: int) -> bool:
-        slots = asyncio.Semaphore(_PARALLEL_CHECKS)
+        slots = asyncio.Semaphore(FILE_PARALLEL_CHECKS)
 
         async def exists(number: int) -> bool:
             async with slots:

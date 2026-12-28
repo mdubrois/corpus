@@ -1,13 +1,11 @@
 """Documents of the signed-in user: anonymised in the browser, sent in parts."""
 
 # system imports
-from collections.abc import AsyncIterator
 from typing import Annotated
 from uuid import UUID
 
 # third-party imports
 from fastapi import APIRouter, Depends, Path, Request, Response, status
-from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from app.adapters.inbound.dependencies import (
@@ -23,10 +21,10 @@ from app.adapters.inbound.dependencies import (
     limit_by_account,
     require_ai_consent,
 )
+from app.adapters.inbound.ndjson import NdjsonResponse, lines
 from app.adapters.inbound.routers.twin import to_response, unique_ids
 from app.adapters.inbound.schemas import (
     AnswerDoneEvent,
-    AnswerErrorEvent,
     AnswerLine,
     AnswerStartedEvent,
     AnswerTextEvent,
@@ -38,10 +36,8 @@ from app.adapters.inbound.schemas import (
     DocumentSearchResponse,
     DocumentUpdateRequest,
 )
-from app.adapters.inbound.security import log_exception
 
 # local imports
-from app.domain.errors import Unavailable
 from app.domain.search import (
     AnswerDone,
     AnswerEvent,
@@ -115,12 +111,6 @@ async def search_documents(
     return {"items": matches}
 
 
-class NdjsonResponse(StreamingResponse):
-    """One JSON object per line."""
-
-    media_type = "application/x-ndjson"
-
-
 @router.post(
     "/answer",
     response_class=NdjsonResponse,
@@ -150,21 +140,7 @@ async def answer_from_documents(
         birth_date=account.birth_date,
         language=account.language,
     )
-    return NdjsonResponse(_lines(request, events))
-
-
-async def _lines(
-    request: Request, events: AsyncIterator[AnswerEvent]
-) -> AsyncIterator[str]:
-    """The status is already sent when a failure happens here: it is told in a line."""
-    try:
-        async for event in events:
-            yield _line(event).model_dump_json() + "\n"
-    except Unavailable as error:
-        yield AnswerErrorEvent(code=error.code).model_dump_json() + "\n"
-    except Exception as error:
-        log_exception(request, error)
-        yield AnswerErrorEvent(code="internal_error").model_dump_json() + "\n"
+    return NdjsonResponse(lines(request, (_line(event) async for event in events)))
 
 
 def _line(event: AnswerEvent) -> BaseModel:

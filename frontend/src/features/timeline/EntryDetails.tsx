@@ -10,6 +10,7 @@ import { textAction } from '../../shared/ui/styles';
 import AnalysisView from '../agent/AnalysisView';
 import AddDocumentsButton from '../documents/AddDocumentsButton';
 import { useDocuments } from '../documents/useDocuments';
+import DiscussionBadge from '../entries/DiscussionBadge';
 import { entryDate, formatEntryDate, isDayOnly } from '../entries/entryDate';
 import { conditionIds } from '../entries/entryForm';
 import { useAllEntries } from '../entries/useEntries';
@@ -56,11 +57,18 @@ export function EntryContent({
   const wanted = links(shown);
   const isRelated = (other: Entry) =>
     other.id !== shown.id && (wanted.includes(other.id) || links(other).includes(shown.id));
-  const related = (all.data ?? []).filter(isRelated);
+  // Documents are listed apart. Those of an appointment or a condition have their own
+  // section.
+  const hasDocuments = shown.kind === 'appointment' || shown.kind === 'condition';
+  const linked = hasDocuments ? [] : (documents.data ?? []).filter(isRelated);
+  const related = [...(all.data ?? []).filter(isRelated), ...linked];
 
   return (
     <>
-      <p className="mb-3 text-sm font-bold text-violet">{t(`kind.${shown.kind}`)}</p>
+      <div className="mb-3">
+        <p className="text-sm font-bold text-violet">{t(`kind.${shown.kind}`)}</p>
+        <DiscussionBadge entry={shown} />
+      </div>
       {shown.kind !== 'analysis' ? (
         <Fields entry={shown} />
       ) : (
@@ -71,7 +79,7 @@ export function EntryContent({
           <DocumentView key={shown.id} document={shown} />
         </Suspense>
       )}
-      {(shown.kind === 'appointment' || shown.kind === 'condition') && (
+      {hasDocuments && (
         <section className="mt-5">
           <h3 className="text-sm font-bold">{t('nav.documents')}</h3>
           {documents.isPending && <Loading />}

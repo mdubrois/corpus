@@ -14,6 +14,7 @@ Corpus aims to give users a complete, private, and understandable view of their 
 - Upload and storage of medical documents and imaging (MRI, CT scan, X-ray, ultrasound, blood tests, reports) as images, image sequences or PDF, linked to appointments and conditions, and anonymized in the browser before they are sent, and searchable by the text read in them (see [docs/documents.md](./docs/documents.md)). A medical test is an appointment with a category such as MRI or blood test.
 - Visualization of health data as interactive charts (trends over time, comparisons, ranges, anomalies).
 - Health agent (AI) that analyzes the collected data and documents to detect problems, explain findings in plain language, and suggest follow-up questions for a medical professional.
+- Investigations: from a symptom, a condition or an appointment and a question, the health agent shows its reasoning, answers, proposes options (possible causes, leads), opens one branch per option the user picks, and answers questions in each branch, to prepare an appointment. The whole discussion is shown like a git graph. See [docs/investigations.md](./docs/investigations.md).
 - Multilingual interface (i18n): the app supports several display languages. English (`en`, the default) and French (`fr`) are delivered; the user picks one in the settings.
 - Interactive 3D human body view (front and back) where the user can pinpoint exactly where a pain or symptom is located, with its intensity (0-10) and description. The health agent identifies the precise anatomical name of the selected zone (muscle, joint, organ, region) and links it to related data (injuries, scans, activities).
 - Medication tracking: the user searches and selects medications from a reference list (name, CIS/CIP code, dosage, generics, leaflet) provided by country-specific medication connectors (France first), instead of typing free text.
@@ -44,6 +45,7 @@ Corpus aims to give users a complete, private, and understandable view of their 
 - User clicks on the body view to locate a pain; the agent names the anatomical zone and the pain is saved on the timeline.
 - User explores charts and the health timeline.
 - User asks the health agent to analyze new or existing data (e.g. an MRI report or scan).
+- User investigates a symptom before an appointment: possible causes, branches, questions for the doctor.
 - User shares selected data with a healthcare professional.
 - User can download all of their data at any time.
 
@@ -65,9 +67,20 @@ The agent analyzes structured data (metrics, labs, tracker data) and unstructure
 
 Details: [docs/health-agent.md](./docs/health-agent.md)
 
+## Investigations (Dotty graphs)
+
+Read [docs/investigations.md](./docs/investigations.md) before any work on this: it has the concept, the vocabulary, how it works and what is left to check.
+
+- An **investigation** starts from one symptom, condition or appointment. Each question, with its reasoning (**steps**), answer and **options**, is a **turn**. Two turns after the same parent are two **branches**. A branch can be merged into others: it is set aside, and they are told that it is no longer relevant. An option is a lead for the doctor; a symptom becomes a condition only once a doctor finds the diagnosis.
+- [Dotty](https://github.com/mdubrois/dotty) is the AI engine: one encrypted cook graph per investigation, which holds the whole history, in the Postgres schema `dotty`. A health record with the same id holds the discussion to show and export. Designs are JSON files in `backend/app/graph/`. Only outbound adapters import `dotty`.
+- The model reads the data of one twin through a read-only MCP server (FastMCP, stdio).
+- The model can search the web. Its instructions forbid details about the person in searches: keep that rule.
+- Adding a turn and answering it are two requests: a question is saved before the model is asked.
+
 ## Stack
 
 - Backend: FastAPI
+- AI graphs: Dotty (from GitHub, pinned to a tag), with a FastMCP server over stdio
 - Frontend: React
 - Database: PostgreSQL (or any preferred relational database)
 - File storage: encrypted object storage for documents and imaging
@@ -132,7 +145,8 @@ corpus/
 │   ├── app/application/   Use cases; ports/ holds the interfaces they depend on.
 │   ├── app/adapters/      inbound: routers, schemas, security, wiring
 │   │                      outbound: encryption, files, Postgres, Google, medications, agent
-│   ├── scripts/           export_openapi.py, vercel_migrate.sh
+│   ├── app/graph/         Dotty graphs (JSON), cooked by adapters/outbound/agent
+│   ├── scripts/           export_openapi.py, vercel_migrate.sh, try_investigation.py
 │   └── tests/             unit (no I/O), api (HTTP), integration (Postgres)
 ├── frontend/              React, Vite, TypeScript, Tailwind v4 (Figma design)
 │   ├── src/features/      One folder per feature: components, hooks, tests
@@ -170,7 +184,7 @@ When adding a feature: domain → port → use case → outbound adapter → rou
 
 ## Conventions
 
-- Python 3.13, `uv`, `ruff`, `mypy`. Type hints and docstrings on public functions. Imports grouped under `# system imports`, `# third-party imports`, `# local imports`.
+- Python 3.14 (Dotty needs it), `uv`, `ruff`, `mypy`. Type hints and docstrings on public functions. Imports grouped under `# system imports`, `# third-party imports`, `# local imports`.
 - Queries use SQLAlchemy Core with bound parameters. Migrations are numbered SQL files, additive, never edited once applied.
 - Routes: response model, explicit status code, `extra="forbid"` on inputs. Anything outside `routers/public.py` needs a session and a CSRF token.
 - Errors are stable codes. Every code a user can meet has a text in `errors` of every locale file.
@@ -186,6 +200,9 @@ cd backend && uv run uvicorn app.main:app --reload
 cd backend && uv run pytest          # add TEST_DATABASE_URL=... for the Postgres tests
 cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy app
 cd backend && uv run python -m app.adapters.outbound.postgres.migrate   # needs DATABASE_URL
+
+# Try an investigation on made-up data (local Postgres, billed by OpenRouter)
+cd backend && uv run --env-file .env python -m scripts.try_investigation
 
 # After changing a route or a schema
 cd backend && uv run python scripts/export_openapi.py ../frontend/openapi.json
@@ -237,6 +254,7 @@ One backend (port 8000) and one frontend (port 5173), never a second copy.
 - [docs/security-guidelines.md](./docs/security-guidelines.md): full security requirements
 - [docs/security-checklist.md](./docs/security-checklist.md): security summary, definition of done, agent rules
 - [docs/health-agent.md](./docs/health-agent.md): health agent behavior
+- [docs/investigations.md](./docs/investigations.md): symptom investigations, Dotty graphs, MCP server
 - [docs/medications.md](./docs/medications.md): medication providers and connectors
 - [docs/trackers.md](./docs/trackers.md): Garmin and wearable data
 - [docs/documents.md](./docs/documents.md): documents, anonymizing, storage

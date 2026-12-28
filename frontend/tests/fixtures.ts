@@ -15,6 +15,7 @@ export function makeSession(overrides: Partial<Session> = {}): Session {
     consents: { health_storage: true, ai_analysis: false },
     agent: 'sample',
     documents_enabled: true,
+    investigations_enabled: true,
     ...overrides,
   };
 }

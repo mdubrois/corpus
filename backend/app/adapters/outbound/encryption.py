@@ -16,8 +16,11 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
-_KEY_BYTES = 32
-_NONCE_BYTES = 12
+# local imports
+from app.adapters.outbound.constants import (
+    ENCRYPTION_KEY_BYTES,
+    ENCRYPTION_NONCE_BYTES,
+)
 
 
 def new_data_key() -> bytes:
@@ -27,12 +30,12 @@ def new_data_key() -> bytes:
 def encrypt(key: bytes, plaintext: bytes, context: str) -> bytes:
     """Return nonce + ciphertext. ``context`` is authenticated: a blob copied to
     another row or another twin no longer decrypts."""
-    nonce = os.urandom(_NONCE_BYTES)
+    nonce = os.urandom(ENCRYPTION_NONCE_BYTES)
     return nonce + AESGCM(key).encrypt(nonce, plaintext, context.encode())
 
 
 def decrypt(key: bytes, blob: bytes, context: str) -> bytes:
-    nonce, ciphertext = blob[:_NONCE_BYTES], blob[_NONCE_BYTES:]
+    nonce, ciphertext = blob[:ENCRYPTION_NONCE_BYTES], blob[ENCRYPTION_NONCE_BYTES:]
     return AESGCM(key).decrypt(nonce, ciphertext, context.encode())
 
 
@@ -46,7 +49,7 @@ class Sealed:
 
 class MasterKeys:
     def __init__(self, keys: dict[int, bytes]) -> None:
-        if not keys or any(len(key) != _KEY_BYTES for key in keys.values()):
+        if not keys or any(len(key) != ENCRYPTION_KEY_BYTES for key in keys.values()):
             raise ValueError("MASTER_KEYS needs at least one 32-byte key.")
         self._keys = keys
         self.current_version = max(keys)
@@ -68,7 +71,7 @@ class MasterKeys:
         """One key per use, so the same key never protects two kinds of data."""
         return HKDF(
             algorithm=hashes.SHA256(),
-            length=_KEY_BYTES,
+            length=ENCRYPTION_KEY_BYTES,
             salt=None,
             info=purpose.encode(),
         ).derive(self._keys[version])

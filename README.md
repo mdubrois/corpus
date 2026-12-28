@@ -21,7 +21,7 @@ Corpus is not a medical device and does not replace professional advice.
 
 ## Getting started
 
-You need Python 3.13 with [uv](https://docs.astral.sh/uv/), Node.js 20.19+ and, for a persistent database, Docker.
+You need Python 3.14 with [uv](https://docs.astral.sh/uv/), Node.js 20.19+ and, for a persistent database, Docker.
 
 ```bash
 cd backend && uv sync && cp .env.example .env    # then fill the three required keys
@@ -49,6 +49,7 @@ cd backend && uv run --env-file .env python -m app.adapters.outbound.postgres.mi
 
 - [Development](docs/development.md): architecture, security design, tests
 - [Deployment](docs/deployment.md): Vercel, Neon, Google, keys, rotation
+- [Investigations](docs/investigations.md): from a symptom to questions for the doctor
 - [Documents](docs/documents.md): anonymising, storage, limits
 - [Data inventory](docs/data-inventory.md): what is stored, why, for how long
 - [AGENTS.md](AGENTS.md): product description and rules

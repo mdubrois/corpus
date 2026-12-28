@@ -8,6 +8,8 @@
 - The agent must flag urgent-looking findings and recommend consulting a professional, never prescribe or change treatment.
 - Data sent to an AI model must be minimized and pseudonymized (pseudonymous ID only, no name or email) and follow the security guidelines.
 
+[Investigations](investigations.md) are its second form: a discussion with branches about one symptom, condition or appointment, in which the agent reads the data by itself. They are what the page **Health agent** shows. The analysis of the last 90 days has no button any more: its route stays, and past analyses are in the timeline.
+
 ## OpenRouter
 
 Every AI request of the app goes through [OpenRouter](https://openrouter.ai) with `OPENROUTER_API_KEY`. Each request asks for providers that do not collect the data (`data_collection: deny`), and for zero data retention (`zdr`) when the model has such a provider.

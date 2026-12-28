@@ -17,29 +17,28 @@ import httpx
 from authlib.integrations.httpx_client import AsyncOAuth2Client
 
 # local imports
+from app.adapters.outbound.constants import (
+    GOOGLE_AUTHORIZE_URL,
+    GOOGLE_CALENDAR_EVENT_PAGE_URL,
+    GOOGLE_CALENDAR_EVENTS_URL,
+    GOOGLE_CALENDAR_FIELDS,
+    GOOGLE_CALENDAR_ID,
+    GOOGLE_CALENDAR_MAX_PAGES,
+    GOOGLE_CALENDAR_PAGE_SIZE,
+    GOOGLE_CALENDAR_SCOPE,
+    GOOGLE_CALENDAR_TIMEOUT_SECONDS,
+    GOOGLE_REVOKE_URL,
+    GOOGLE_TOKEN_URL,
+)
 from app.application.ports.calendar import CalendarAttempt
 from app.domain.calendar import CalendarEvent, CalendarEvents
 from app.domain.errors import InvalidState, Unavailable
 
 logger = logging.getLogger(__name__)
 
-_SCOPE = "https://www.googleapis.com/auth/calendar.events.owned.readonly"
-"""The narrowest one that reads titles: events of the user's own calendars."""
-_AUTHORIZE_URL = "https://accounts.google.com/o/oauth2/v2/auth"
-_TOKEN_URL = "https://oauth2.googleapis.com/token"  # a URL  # noqa: S105  # nosec B105
-_REVOKE_URL = "https://oauth2.googleapis.com/revoke"
-_EVENTS_URL = "https://www.googleapis.com/calendar/v3/calendars/primary/events"
-_EVENT_PAGE = "https://www.google.com/calendar/event?eid="
-_FIELDS = (
-    "nextPageToken,items(id,status,summary,location,htmlLink,start(date,dateTime),"
-    "attendees(self,responseStatus))"
-)
-_PAGE_SIZE = 2500
-_MAX_PAGES = 10
-
 
 class GoogleCalendar:
-    id = "google_calendar"
+    id = GOOGLE_CALENDAR_ID
 
     def __init__(
         self,
@@ -55,17 +54,19 @@ class GoogleCalendar:
         self._transport = transport
 
     def _http(self) -> httpx.AsyncClient:
-        return httpx.AsyncClient(timeout=10, transport=self._transport)
+        return httpx.AsyncClient(
+            timeout=GOOGLE_CALENDAR_TIMEOUT_SECONDS, transport=self._transport
+        )
 
     def authorization_url(self, attempt: CalendarAttempt) -> str:
         client = AsyncOAuth2Client(
             client_id=self._client_id,
             redirect_uri=self._redirect_uri,
-            scope=_SCOPE,
+            scope=GOOGLE_CALENDAR_SCOPE,
             code_challenge_method="S256",
         )
         url, _ = client.create_authorization_url(
-            _AUTHORIZE_URL,
+            GOOGLE_AUTHORIZE_URL,
             state=attempt.state,
             code_verifier=attempt.code_verifier,
             access_type="offline",
@@ -83,7 +84,10 @@ class GoogleCalendar:
         if answer is None:
             raise InvalidState("calendar_connection_failed")
         token = answer.get("refresh_token")
-        if _SCOPE not in str(answer.get("scope", "")).split() or not token:
+        if (
+            GOOGLE_CALENDAR_SCOPE not in str(answer.get("scope", "")).split()
+            or not token
+        ):
             raise InvalidState("calendar_access_refused")
         return str(token)
 
@@ -100,15 +104,17 @@ class GoogleCalendar:
             "timeMax": end.isoformat(),
             "singleEvents": "true",
             "eventTypes": ["default", "fromGmail"],  # no birthday, focus time...
-            "maxResults": _PAGE_SIZE,
-            "fields": _FIELDS,
+            "maxResults": GOOGLE_CALENDAR_PAGE_SIZE,
+            "fields": GOOGLE_CALENDAR_FIELDS,
         }
         headers = {"Authorization": f"Bearer {answer.get('access_token')}"}
         items: list[dict[str, Any]] = []
         async with self._http() as client:
-            for _ in range(_MAX_PAGES):
+            for _ in range(GOOGLE_CALENDAR_MAX_PAGES):
                 page = await _json(
-                    client.get(_EVENTS_URL, params=params, headers=headers)
+                    client.get(
+                        GOOGLE_CALENDAR_EVENTS_URL, params=params, headers=headers
+                    )
                 )
                 items += page.get("items", [])
                 if not page.get("nextPageToken"):
@@ -129,7 +135,9 @@ class GoogleCalendar:
     async def revoke(self, refresh_token: str) -> None:
         try:
             async with self._http() as client:
-                response = await client.post(_REVOKE_URL, data={"token": refresh_token})
+                response = await client.post(
+                    GOOGLE_REVOKE_URL, data={"token": refresh_token}
+                )
             if response.is_error:
                 logger.warning("calendar revocation got %s", response.status_code)
         except httpx.HTTPError:
@@ -137,7 +145,7 @@ class GoogleCalendar:
 
     def event_url(self, event_id: str, address: str) -> str:
         eid = base64.urlsafe_b64encode(f"{event_id} {address}".encode()).decode()
-        return _EVENT_PAGE + eid.rstrip("=")
+        return GOOGLE_CALENDAR_EVENT_PAGE_URL + eid.rstrip("=")
 
     async def _token(self, **grant: str) -> dict[str, Any] | None:
         """Answer of the token endpoint. None if Google refuses the grant."""
@@ -148,7 +156,7 @@ class GoogleCalendar:
         }
         async with self._http() as client:
             try:
-                response = await client.post(_TOKEN_URL, data=data)
+                response = await client.post(GOOGLE_TOKEN_URL, data=data)
                 if (
                     response.status_code == httpx.codes.BAD_REQUEST
                     and response.json().get("error") == "invalid_grant"

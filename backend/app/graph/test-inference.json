@@ -1,0 +1,106 @@
+{
+  "schema_version": "1.2.0",
+  "uid": "cb383c2e-7104-4cd7-9ef2-076b5f5dd657",
+  "name": "inference",
+  "description": "",
+  "version": "0.1.0",
+  "context_options": {},
+  "execution": {
+    "env": {},
+    "interpreters": {}
+  },
+  "inputs": {
+    "model": {
+      "type": "str"
+    },
+    "provider": {
+      "type": "str"
+    },
+    "prompt": {
+      "type": "str"
+    },
+    "system": {
+      "type": "str"
+    },
+    "tools": {
+      "type": "list[tool_spec]"
+    },
+    "web_search": {
+      "type": "bool"
+    }
+  },
+  "outputs": {
+    "text": {
+      "type": "str"
+    },
+    "messages": {
+      "type": "list[message]"
+    },
+    "usage": {
+      "type": "usage"
+    }
+  },
+  "nodes": [
+    {
+      "name": "agent_loop",
+      "type": "builtin:agent-loop",
+      "type_version": "0.2.0",
+      "color": "#4f7cd1",
+      "inputs": {
+        "data_collection": "deny"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "graph.inputs.model",
+      "target": "agent_loop.inputs.model"
+    },
+    {
+      "source": "graph.inputs.provider",
+      "target": "agent_loop.inputs.provider"
+    },
+    {
+      "source": "graph.inputs.prompt",
+      "target": "agent_loop.inputs.prompt"
+    },
+    {
+      "source": "graph.inputs.system",
+      "target": "agent_loop.inputs.system"
+    },
+    {
+      "source": "graph.inputs.tools",
+      "target": "agent_loop.inputs.tools"
+    },
+    {
+      "source": "agent_loop.outputs.text",
+      "target": "graph.outputs.text"
+    },
+    {
+      "source": "agent_loop.outputs.messages",
+      "target": "graph.outputs.messages"
+    },
+    {
+      "source": "agent_loop.outputs.usage",
+      "target": "graph.outputs.usage"
+    },
+    {
+      "source": "graph.inputs.web_search",
+      "target": "agent_loop.inputs.web_search"
+    }
+  ],
+  "positions": {
+    "graph.inputs": [
+      -112,
+      -250
+    ],
+    "graph.outputs": [
+      827,
+      -239
+    ],
+    "agent_loop": [
+      361,
+      -245
+    ]
+  }
+}

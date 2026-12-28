@@ -18,6 +18,9 @@ from typing import Any, Literal, Protocol
 from pydantic import TypeAdapter
 
 # local imports
+from app.adapters.outbound.constants import (
+    TWIN_KEY_PURPOSE,
+)
 from app.adapters.outbound.encryption import (
     MasterKeys,
     Sealed,
@@ -33,7 +36,6 @@ from app.domain.records import HealthRecord
 from app.domain.search import Chunk
 from app.domain.tracker import Connections
 
-TWIN_KEY_PURPOSE = "twin-key"
 _records = TypeAdapter(HealthRecord)
 _connections = TypeAdapter(Connections)
 _calendar: TypeAdapter[CalendarConnection | None] = TypeAdapter(
@@ -218,6 +220,19 @@ class EncryptedHealthRepository:
             await self._encrypt(twin_id, changed),
             removed,
         )
+
+
+class SingleTwinHealthRepository(EncryptedHealthRepository):
+    """The same, with the data key of one twin instead of the master keys: the process
+    that has it cannot read any other twin."""
+
+    def __init__(self, store: RecordStore, twin_id: str, key: bytes) -> None:
+        self._store = store
+        self._twin_id = twin_id
+        self._twin_key = key
+
+    async def _key(self, twin_id: str) -> bytes | None:
+        return self._twin_key if twin_id == self._twin_id else None
 
 
 class EncryptedDocumentIndex:

@@ -20,11 +20,13 @@ from pydantic import (
 
 # local imports
 from app.domain.account import BodyModel, ConsentPurpose, Language, UnitSystem
+from app.domain.investigation import MAX_QUESTION, MAX_TURNS
 from app.domain.records import (
     MAX_DOCUMENT_BYTES,
     MAX_DOCUMENT_TEXT,
     MAX_LINKS,
     MAX_NAME,
+    MAX_NOTE,
     MAX_SEQUENCE,
     MAX_SEVERITY,
     MAX_TEXT,
@@ -85,6 +87,9 @@ class SessionResponse(Response):
     consents: ConsentsResponse
     agent: Literal["claude", "sample", "disabled"]
     documents_enabled: bool = Field(description="Whether files can be stored.")
+    investigations_enabled: bool = Field(
+        description="Whether discussions with the agent are available."
+    )
 
 
 class PreferencesRequest(Request):
@@ -120,6 +125,7 @@ Name = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_NAME)
 ]
 Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=MAX_TEXT)]
+Note = Annotated[str, StringConstraints(strip_whitespace=True, max_length=MAX_NOTE)]
 Unit = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_UNIT)
 ]
@@ -168,6 +174,11 @@ class NoteRequest(_EntryRequest):
     food_supplement_ids: Links = []
     analysis_ids: Links = []
     appointment_ids: Links = []
+    symptom_ids: Links = []
+    document_ids: Links = []
+    investigation_ids: Links = []
+    turn_id: str | None = Field(default=None, pattern=r"^turn_[0-9]{1,3}$")
+    description: Note = ""
 
 
 class MeasurementRequest(_EntryRequest):
@@ -275,6 +286,32 @@ class NoteResponse(_Entry):
     food_supplement_ids: list[UUID]
     analysis_ids: list[UUID]
     appointment_ids: list[UUID]
+    symptom_ids: list[UUID]
+    document_ids: list[UUID]
+    investigation_ids: list[UUID] = Field(description="Discussions it sums up.")
+    turn_id: str | None = Field(
+        default=None, description="Set if made from a discussion: its last turn."
+    )
+
+
+class NoteDraftResponse(Response):
+    """A note proposed from a discussion. Not saved: add it as an entry once checked."""
+
+    name: str
+    description: str
+    date_time: datetime
+    condition_ids: list[UUID]
+    symptom_ids: list[UUID]
+    appointment_ids: list[UUID]
+    document_ids: list[UUID]
+    activity_ids: list[UUID]
+    medication_ids: list[UUID]
+    food_supplement_ids: list[UUID]
+    investigation_ids: list[UUID]
+    turn_id: str
+    note_id: UUID | None = Field(
+        description="Note that this branch already has: update it, do not add one."
+    )
 
 
 class MeasurementResponse(_Entry):
@@ -642,6 +679,131 @@ class AnswerDoneEvent(Response):
 class AnswerErrorEvent(Response):
     type: Literal["error"] = "error"
     code: str = Field(description="The answer could not be finished.")
+
+
+class SourceResponse(Response):
+    name: str = Field(description="For read_metrics, the code of the metric.")
+    id: UUID | None = Field(description="The entry that was read.")
+    url: str | None = Field(description="The web page that was read.")
+
+
+class StepResponse(Response):
+    kind: Literal["thought", "read", "search"]
+    text: str = Field(description="The thought.")
+    tool: str = Field(description="What read the journal.")
+    sources: list[SourceResponse]
+
+
+class OptionResponse(Response):
+    name: str
+    explanation: str
+    supporting: list[str]
+    against: list[str]
+    uncertainty: str
+    evidence: list[UUID]
+    questions: list[str]
+
+
+class TurnResponse(Response):
+    id: str
+    parent_id: str | None
+    question: str = Field(description="Empty for an option or a merge.")
+    option: str | None = Field(description="Option of its parent that it looks into.")
+    answer: str | None = Field(description="Null: not answered yet, or it failed.")
+    steps: list[StepResponse]
+    options: list[OptionResponse]
+    urgent: bool
+    urgent_reason: str
+    merged_id: str | None = Field(
+        description="First turn of the branch set aside that it takes into account."
+    )
+
+
+class InvestigationSummaryResponse(Response):
+    id: UUID
+    name: str = Field(description="Of the entry it started from.")
+    about: Literal["symptom", "condition", "appointment"]
+    question: str
+    date_time: datetime
+    updated_at: datetime
+    turn_count: int
+    urgent: bool
+
+
+class InvestigationResponse(Response):
+    id: UUID
+    name: str
+    about: Literal["symptom", "condition", "appointment"]
+    date_time: datetime
+    updated_at: datetime
+    turns: list[TurnResponse] = Field(description="In the order they were asked.")
+
+
+QuestionText = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_QUESTION)
+]
+TurnId = Annotated[str, StringConstraints(pattern=r"^turn_[0-9]{1,3}$")]
+
+
+class InvestigationRequest(Request):
+    entry_id: UUID = Field(description="A symptom, a condition or an appointment.")
+    question: QuestionText
+
+
+class QuestionRequest(Request):
+    turn_id: TurnId = Field(description="The turn that the question follows.")
+    question: QuestionText
+
+
+class MergeRequest(Request):
+    turn_id: TurnId = Field(description="Where the branch to set aside starts.")
+    into: list[TurnId] = Field(
+        min_length=1,
+        max_length=MAX_TURNS,
+        description="Last turn of each branch to tell about it.",
+    )
+
+
+class NoteDraftRequest(Request):
+    turn_id: TurnId = Field(description="Last turn of the branch to sum up.")
+
+
+class ExploreRequest(Request):
+    turn_id: TurnId
+    options: list[Annotated[int, Field(ge=0, le=50)]] = Field(
+        min_length=1, max_length=10, description="Positions in the options of the turn."
+    )
+
+
+class ThoughtLine(Response):
+    type: Literal["thought"] = "thought"
+    turn_id: str
+    text: str = Field(description="The next piece of a thought.")
+
+
+class StepLine(Response):
+    type: Literal["step"] = "step"
+    turn_id: str
+    step: StepResponse
+
+
+class TurnTextLine(Response):
+    type: Literal["text"] = "text"
+    turn_id: str
+    text: str = Field(description="The next piece of the answer.")
+
+
+class InvestigationLine(Response):
+    type: Literal["done"] = "done"
+    investigation: InvestigationResponse = Field(description="As it was saved.")
+
+
+class ProgressLine(
+    RootModel[
+        ThoughtLine | StepLine | TurnTextLine | InvestigationLine | AnswerErrorEvent
+    ]
+):
+    """One line of what the agent is doing, sent as it happens."""
 
 
 class AnswerLine(

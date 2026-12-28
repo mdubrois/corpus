@@ -20,13 +20,14 @@ from vercel.blob import (
 )
 
 # local imports
+from app.adapters.outbound.constants import (
+    VERCEL_BLOB_MAX_DELETED_AT_ONCE,
+    VERCEL_BLOB_TIMEOUT_SECONDS,
+    VERCEL_BLOB_TOKEN_PREFIX,
+)
 from app.domain.errors import Unavailable
 
 logger = logging.getLogger(__name__)
-
-TOKEN_PREFIX = "vercel_blob_rw_"  # not a secret  # noqa: S105  # nosec B105
-_TIMEOUT_SECONDS = 30
-_MAX_DELETED_AT_ONCE = 1000
 
 
 class VercelBlobStorage:
@@ -36,10 +37,12 @@ class VercelBlobStorage:
         client: Callable[[], httpx2.AsyncClient] | None = None,
     ) -> None:
         """``token`` looks like ``vercel_blob_rw_<store id>_<secret>``."""
-        store_id = token.removeprefix(TOKEN_PREFIX).partition("_")[0]
+        store_id = token.removeprefix(VERCEL_BLOB_TOKEN_PREFIX).partition("_")[0]
         credentials = BlobCredentials(token, store_id)
         self._options = BlobServiceOptions(credentials_factory=lambda: credentials)
-        self._client = client or (lambda: httpx2.AsyncClient(timeout=_TIMEOUT_SECONDS))
+        self._client = client or (
+            lambda: httpx2.AsyncClient(timeout=VERCEL_BLOB_TIMEOUT_SECONDS)
+        )
 
     @asynccontextmanager
     async def _session(self) -> AsyncIterator[None]:
@@ -83,5 +86,7 @@ class VercelBlobStorage:
 
     async def delete(self, names: Sequence[str]) -> None:
         async with self._session():
-            for start in range(0, len(names), _MAX_DELETED_AT_ONCE):
-                await delete_blob(names[start : start + _MAX_DELETED_AT_ONCE])
+            for start in range(0, len(names), VERCEL_BLOB_MAX_DELETED_AT_ONCE):
+                await delete_blob(
+                    names[start : start + VERCEL_BLOB_MAX_DELETED_AT_ONCE]
+                )

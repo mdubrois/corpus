@@ -17,6 +17,14 @@ export type PlacedEntry = Extract<Entry, { kind: 'symptom' | 'condition' | 'note
   zone: Zone;
 };
 export type Analysis = Schemas['AnalysisResponse'];
+export type Investigation = Schemas['InvestigationResponse'];
+export type InvestigationSummary = Schemas['InvestigationSummaryResponse'];
+export type NoteDraft = Schemas['NoteDraftResponse'];
+export type Turn = Schemas['TurnResponse'];
+export type Step = Schemas['StepResponse'];
+export type Source = Schemas['SourceResponse'];
+/** One line of what the agent is doing. */
+export type ProgressLine = Schemas['ProgressLine'];
 export type EntryRequest =
   | Schemas['ConditionRequest']
   | Schemas['SymptomRequest']

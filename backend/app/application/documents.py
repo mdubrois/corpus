@@ -32,6 +32,7 @@ from app.domain.records import (
     check_entry,
     links,
     redact_identity,
+    without_links_to,
 )
 from app.domain.search import (
     MAX_SOURCES,
@@ -440,7 +441,9 @@ class DocumentService:
 
     async def _delete(self, twin_id: str, record_id: str, document: Document) -> None:
         await self._files.delete(document.file_id, document.part_count)
-        await self._health.delete(twin_id, record_id, [])  # nothing links to it
+        records = await self._health.all(twin_id)
+        updates = without_links_to({record_id}, records, self._clock.now(), twin_id)
+        await self._health.delete(twin_id, record_id, updates)
 
     async def _delete_abandoned(self, twin_id: str) -> None:
         """Uploads that were never finished."""

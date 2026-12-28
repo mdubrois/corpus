@@ -2,7 +2,6 @@
 import { request, requestLines, requestBlob } from './client';
 import type {
   AnswerLine,
-  Analysis,
   AppointmentCategory,
   AuthConfig,
   CalendarStatus,
@@ -18,11 +17,15 @@ import type {
   EntryPage,
   EntryRequest,
   EntrySearch,
+  Investigation,
+  InvestigationSummary,
+  NoteDraft,
   Language,
   BodyModel,
   Medication,
   MedicationSource,
   MetricSeries,
+  ProgressLine,
   Session,
   TrackerStatus,
   UnitSystem,
@@ -105,5 +108,24 @@ export const api = {
   medicationSources: () => request<MedicationSource[]>('GET', '/medication-sources'),
   searchMedications: (query: string) =>
     request<{ items: Medication[] }>('POST', '/medications/search', { query }),
-  analyze: (language: Language) => request<Analysis>('POST', '/analyses', { language }),
+
+  investigations: () => request<InvestigationSummary[]>('GET', '/investigations'),
+  investigation: (id: string) => request<Investigation>('GET', `/investigations/${id}`),
+  startInvestigation: (entryId: string, question: string) =>
+    request<Investigation>('POST', '/investigations', { entry_id: entryId, question }),
+  exploreOptions: (id: string, turnId: string, options: number[]) =>
+    request<Investigation>('POST', `/investigations/${id}/branches`, { turn_id: turnId, options }),
+  askQuestion: (id: string, turnId: string, question: string) =>
+    request<Investigation>('POST', `/investigations/${id}/questions`, {
+      turn_id: turnId,
+      question,
+    }),
+  /** Sets a branch aside, and tells the branches that end with these turns. */
+  mergeBranch: (id: string, turnId: string, into: string[]) =>
+    request<Investigation>('POST', `/investigations/${id}/merges`, { turn_id: turnId, into }),
+  /** Answers what has no answer, and tells the reasoning as it goes. */
+  draftNote: (id: string, turnId: string) =>
+    request<NoteDraft>('POST', `/investigations/${id}/note-draft`, { turn_id: turnId }),
+  answerInvestigation: (id: string, onLine: (line: ProgressLine) => void) =>
+    requestLines<ProgressLine>('POST', `/investigations/${id}/answers`, undefined, onLine),
 };
