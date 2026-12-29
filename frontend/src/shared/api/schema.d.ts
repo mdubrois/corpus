@@ -731,9 +731,74 @@ export interface paths {
     post?: never;
     /**
      * Disconnect Tracker
-     * @description Forget the key. What was already imported stays.
+     * @description Forget the key or the access. What was already imported stays.
      */
     delete: operations['disconnect_tracker_api_trackers__source__delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/trackers/{source}/authorization': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Finish Tracker Authorization
+     * @description Finish the connection with what the source gave to the browser.
+     */
+    put: operations['finish_tracker_authorization_api_trackers__source__authorization_put'];
+    /**
+     * Authorize Tracker
+     * @description Start the connection: the browser then goes to the source with this address.
+     */
+    post: operations['authorize_tracker_api_trackers__source__authorization_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/trackers/{source}/confirmation': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Confirm Tracker
+     * @description The user says that the person who gave access is them: imports can start.
+     */
+    post: operations['confirm_tracker_api_trackers__source__confirmation_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/trackers/{source}/data': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Delete Tracker Data
+     * @description Delete everything imported, for instance if it was of someone else. Disconnects
+     *     too: the next sync would bring it back.
+     */
+    delete: operations['delete_tracker_data_api_trackers__source__data_delete'];
     options?: never;
     head?: never;
     patch?: never;
@@ -907,7 +972,7 @@ export interface components {
        * Source
        * @description Set if imported: only its name and description can be changed.
        */
-      source: 'garmin' | null;
+      source: ('garmin' | 'withings') | null;
       /**
        * Source Title
        * @description Its title there; empty if none.
@@ -1825,9 +1890,9 @@ export interface components {
       date: string;
       /**
        * Source
-       * @constant
+       * @enum {string}
        */
-      source: 'garmin';
+      source: 'garmin' | 'withings';
       steps: components['schemas']['DailyStepsResponse'] | null;
       floors: components['schemas']['DailyFloorsResponse'] | null;
       calories: components['schemas']['DailyCaloriesResponse'] | null;
@@ -2033,6 +2098,7 @@ export interface components {
         | components['schemas']['DocumentResponse']
         | components['schemas']['AnalysisResponse']
         | components['schemas']['DailySummaryResponse']
+        | components['schemas']['ReadingResponse']
       )[];
       /** Total */
       total: number;
@@ -2057,6 +2123,7 @@ export interface components {
             | 'document'
             | 'analysis'
             | 'daily_summary'
+            | 'reading'
           )
         | null;
       /**
@@ -2133,6 +2200,16 @@ export interface components {
       uncertainty: string;
       /** Evidence */
       evidence: string[];
+    };
+    /**
+     * FinishTrackerRequest
+     * @description What the source added to the address of the page. In the body, not in the URL.
+     */
+    FinishTrackerRequest: {
+      /** Code */
+      code: string;
+      /** State */
+      state: string;
     };
     /** FoodSupplementRequest */
     FoodSupplementRequest: {
@@ -2513,7 +2590,28 @@ export interface components {
       | 'respiration'
       | 'spo2'
       | 'weight'
-      | 'height';
+      | 'height'
+      | 'fat_ratio'
+      | 'fat_mass'
+      | 'fat_free_mass'
+      | 'muscle_mass'
+      | 'bone_mass'
+      | 'body_water'
+      | 'extracellular_water'
+      | 'intracellular_water'
+      | 'visceral_fat'
+      | 'basal_metabolic_rate'
+      | 'metabolic_age'
+      | 'systolic_pressure'
+      | 'diastolic_pressure'
+      | 'pulse'
+      | 'pulse_wave_velocity'
+      | 'vascular_age'
+      | 'nerve_health_score'
+      | 'nerve_response_score'
+      | 'skin_conductance'
+      | 'body_temperature'
+      | 'skin_temperature';
     /** MetricPointResponse */
     MetricPointResponse: {
       /**
@@ -2523,6 +2621,11 @@ export interface components {
       occurred_at: string;
       /** Value */
       value: number;
+      /**
+       * Source
+       * @description None if typed.
+       */
+      source: ('garmin' | 'withings') | null;
     };
     /** MetricSeriesResponse */
     MetricSeriesResponse: {
@@ -2759,6 +2862,40 @@ export interface components {
       /** Question */
       question: string;
     };
+    /**
+     * ReadingResponse
+     * @description What a device measured at once, imported from a tracker. Read-only.
+     */
+    ReadingResponse: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Created At */
+      created_at: string | null;
+      /** Updated At */
+      updated_at: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: 'reading';
+      /**
+       * Date Time
+       * Format: date-time
+       */
+      date_time: string;
+      /**
+       * Source
+       * @enum {string}
+       */
+      source: 'garmin' | 'withings';
+      /** Values */
+      values: {
+        [key: string]: number;
+      };
+    };
     /** SessionResponse */
     SessionResponse: {
       /** Name */
@@ -2969,6 +3106,14 @@ export interface components {
        */
       text: string;
     };
+    /** TrackerAuthorizationResponse */
+    TrackerAuthorizationResponse: {
+      /**
+       * Url
+       * @description Address of the source where the user gives access.
+       */
+      url: string;
+    };
     /** TrackerStatusResponse */
     TrackerStatusResponse: {
       /** Connected */
@@ -2980,6 +3125,18 @@ export interface components {
       key_ending: string | null;
       /** Last Synced At */
       last_synced_at: string | null;
+      /**
+       * Needs Confirmation
+       * @description The user must first say that the person who gave access is them.
+       */
+      needs_confirmation: boolean;
+      /** @description Helps to answer. Null once they have, or if there is none. */
+      last_weighing: components['schemas']['WeighingResponse'] | null;
+      /**
+       * Skipped
+       * @description Measurements of the last sync that may be of someone else.
+       */
+      skipped: number;
     };
     /** TurnResponse */
     TurnResponse: {
@@ -3038,6 +3195,16 @@ export interface components {
      * @enum {string}
      */
     UnitSystem: 'metric' | 'imperial';
+    /** WeighingResponse */
+    WeighingResponse: {
+      /**
+       * Date Time
+       * Format: date-time
+       */
+      date_time: string;
+      /** Weight Kg */
+      weight_kg: number;
+    };
   };
   responses: never;
   parameters: never;
@@ -4163,6 +4330,7 @@ export interface operations {
               | 'document'
               | 'analysis'
               | 'daily_summary'
+              | 'reading'
             )
           | null;
         limit?: number;
@@ -4291,7 +4459,8 @@ export interface operations {
             | components['schemas']['AppointmentResponse']
             | components['schemas']['DocumentResponse']
             | components['schemas']['AnalysisResponse']
-            | components['schemas']['DailySummaryResponse'];
+            | components['schemas']['DailySummaryResponse']
+            | components['schemas']['ReadingResponse'];
         };
       };
       /** @description Unauthorized */
@@ -4490,7 +4659,8 @@ export interface operations {
             | components['schemas']['AppointmentResponse']
             | components['schemas']['DocumentResponse']
             | components['schemas']['AnalysisResponse']
-            | components['schemas']['DailySummaryResponse'];
+            | components['schemas']['DailySummaryResponse']
+            | components['schemas']['ReadingResponse'];
         };
       };
       /** @description Unauthorized */
@@ -6689,7 +6859,7 @@ export interface operations {
         'x-csrf-token'?: string;
       };
       path: {
-        source: 'garmin';
+        source: 'garmin' | 'withings';
       };
       cookie?: never;
     };
@@ -6867,7 +7037,357 @@ export interface operations {
         'x-csrf-token'?: string;
       };
       path: {
-        source: 'garmin';
+        source: 'garmin' | 'withings';
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  finish_tracker_authorization_api_trackers__source__authorization_put: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path: {
+        source: 'withings';
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FinishTrackerRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TrackerStatusResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  authorize_tracker_api_trackers__source__authorization_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path: {
+        source: 'withings';
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TrackerAuthorizationResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  confirm_tracker_api_trackers__source__confirmation_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path: {
+        source: 'withings';
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TrackerStatusResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  delete_tracker_data_api_trackers__source__data_delete: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path: {
+        source: 'withings';
       };
       cookie?: never;
     };
@@ -6952,7 +7472,7 @@ export interface operations {
         'x-csrf-token'?: string;
       };
       path: {
-        source: 'garmin';
+        source: 'garmin' | 'withings';
       };
       cookie?: never;
     };

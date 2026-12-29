@@ -406,6 +406,27 @@ class Metric(StrEnum):
     SPO2 = "spo2"
     WEIGHT = "weight"
     HEIGHT = "height"
+    FAT_RATIO = "fat_ratio"
+    FAT_MASS = "fat_mass"
+    FAT_FREE_MASS = "fat_free_mass"
+    MUSCLE_MASS = "muscle_mass"
+    BONE_MASS = "bone_mass"
+    BODY_WATER = "body_water"
+    EXTRACELLULAR_WATER = "extracellular_water"
+    INTRACELLULAR_WATER = "intracellular_water"
+    VISCERAL_FAT = "visceral_fat"
+    BASAL_METABOLIC_RATE = "basal_metabolic_rate"
+    METABOLIC_AGE = "metabolic_age"
+    SYSTOLIC_PRESSURE = "systolic_pressure"
+    DIASTOLIC_PRESSURE = "diastolic_pressure"
+    PULSE = "pulse"
+    PULSE_WAVE_VELOCITY = "pulse_wave_velocity"
+    VASCULAR_AGE = "vascular_age"
+    NERVE_HEALTH_SCORE = "nerve_health_score"
+    NERVE_RESPONSE_SCORE = "nerve_response_score"
+    SKIN_CONDUCTANCE = "skin_conductance"
+    BODY_TEMPERATURE = "body_temperature"
+    SKIN_TEMPERATURE = "skin_temperature"
 
 
 METRIC_BOUNDS: dict[Metric, tuple[float, float]] = {
@@ -424,6 +445,27 @@ METRIC_BOUNDS: dict[Metric, tuple[float, float]] = {
     Metric.SPO2: (1, 100),
     Metric.WEIGHT: (1, 500),
     Metric.HEIGHT: (30, 280),
+    Metric.FAT_RATIO: (1, 90),
+    Metric.FAT_MASS: (0.1, 400),
+    Metric.FAT_FREE_MASS: (1, 400),
+    Metric.MUSCLE_MASS: (1, 300),
+    Metric.BONE_MASS: (0.1, 50),
+    Metric.BODY_WATER: (1, 300),
+    Metric.EXTRACELLULAR_WATER: (0.1, 200),
+    Metric.INTRACELLULAR_WATER: (0.1, 200),
+    Metric.VISCERAL_FAT: (0, 100),
+    Metric.BASAL_METABOLIC_RATE: (200, 10_000),
+    Metric.METABOLIC_AGE: (1, 150),
+    Metric.SYSTOLIC_PRESSURE: (30, 350),
+    Metric.DIASTOLIC_PRESSURE: (10, 250),
+    Metric.PULSE: (20, 300),
+    Metric.PULSE_WAVE_VELOCITY: (1, 50),
+    Metric.VASCULAR_AGE: (1, 150),
+    Metric.NERVE_HEALTH_SCORE: (0, 200),
+    Metric.NERVE_RESPONSE_SCORE: (0, 200),
+    Metric.SKIN_CONDUCTANCE: (0, 500),
+    Metric.BODY_TEMPERATURE: (33, 45),
+    Metric.SKIN_TEMPERATURE: (20, 45),
 }
 METRIC_UNITS: dict[Metric, str] = {
     Metric.RESTING_HEART_RATE: "bpm",
@@ -441,6 +483,27 @@ METRIC_UNITS: dict[Metric, str] = {
     Metric.SPO2: "%",
     Metric.WEIGHT: "kg",
     Metric.HEIGHT: "cm",
+    Metric.FAT_RATIO: "%",
+    Metric.FAT_MASS: "kg",
+    Metric.FAT_FREE_MASS: "kg",
+    Metric.MUSCLE_MASS: "kg",
+    Metric.BONE_MASS: "kg",
+    Metric.BODY_WATER: "kg",
+    Metric.EXTRACELLULAR_WATER: "kg",
+    Metric.INTRACELLULAR_WATER: "kg",
+    Metric.VISCERAL_FAT: "points",
+    Metric.BASAL_METABOLIC_RATE: "kcal",
+    Metric.METABOLIC_AGE: "years",
+    Metric.SYSTOLIC_PRESSURE: "mmHg",
+    Metric.DIASTOLIC_PRESSURE: "mmHg",
+    Metric.PULSE: "bpm",
+    Metric.PULSE_WAVE_VELOCITY: "m/s",
+    Metric.VASCULAR_AGE: "years",
+    Metric.NERVE_HEALTH_SCORE: "points",
+    Metric.NERVE_RESPONSE_SCORE: "points",
+    Metric.SKIN_CONDUCTANCE: "µS",
+    Metric.BODY_TEMPERATURE: "°C",
+    Metric.SKIN_TEMPERATURE: "°C",
 }
 
 
@@ -1019,6 +1082,25 @@ def _divided(seconds: int | None, unit: int) -> float | None:
     return None if seconds is None else round(seconds / unit, 2)
 
 
+@dataclass(frozen=True, kw_only=True)
+class Reading:
+    """What a device of the user measured at once: a weighing with the body composition,
+    a blood pressure, a temperature... One record per measurement."""
+
+    source: str
+    source_ref: str
+    """Keyed hash of the id in the source."""
+    person_ref: str
+    """Keyed hash of the person in the source: an account there can have several, and
+    two people must never end up in one twin."""
+    date_time: datetime
+    day: date
+    """The user's local day, compared with the days of the other sources."""
+    values: dict[Metric, float]
+    """In the units of ``METRIC_UNITS``."""
+    kind: Literal["reading"] = "reading"
+
+
 UserEntry = (
     Condition
     | Symptom
@@ -1030,9 +1112,9 @@ UserEntry = (
     | Appointment
 )
 """What a user can write. Analyses and investigations are written by the agent
-only, daily summaries by imports only, and documents with their content."""
+only, daily summaries and readings by imports only, and documents with their content."""
 
-RecordData = UserEntry | Document | Analysis | Investigation | DailySummary
+RecordData = UserEntry | Document | Analysis | Investigation | DailySummary | Reading
 
 AGENT = "agent"
 """Author of analyses and investigations. Imported records have their source as author,
@@ -1099,7 +1181,7 @@ class HealthRecord:
     def is_imported(self) -> bool:
         """Whether it comes from a connector: its source has the last word."""
         data = self.data
-        return isinstance(data, DailySummary) or (
+        return isinstance(data, DailySummary | Reading) or (
             isinstance(data, Activity | Appointment) and data.source is not None
         )
 

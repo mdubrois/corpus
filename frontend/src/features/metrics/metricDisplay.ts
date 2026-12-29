@@ -9,6 +9,10 @@ import { metricLimits } from './metricStyles';
 const imperial: Partial<Record<Metric, { unit: 'inches' | 'pounds'; size: number }>> = {
   height: { unit: 'inches', size: 2.54 },
   weight: { unit: 'pounds', size: 0.45359237 },
+  fat_mass: { unit: 'pounds', size: 0.45359237 },
+  fat_free_mass: { unit: 'pounds', size: 0.45359237 },
+  muscle_mass: { unit: 'pounds', size: 0.45359237 },
+  bone_mass: { unit: 'pounds', size: 0.45359237 },
 };
 const converted = (metric: Metric, system: UnitSystem) =>
   system === 'imperial' ? imperial[metric] : undefined;

@@ -87,6 +87,17 @@ GARMIN_ACTIVITIES_PER_REQUEST = 100
 GARMIN_TIMEOUT_SECONDS = 15
 GARMIN_SYNC_SECONDS = 200
 
+# Withings
+WITHINGS_SOURCE_ID = "withings"
+WITHINGS_AUTHORIZE_URL = "https://account.withings.com/oauth2_user/authorize2"
+WITHINGS_API_URL = "https://wbsapi.withings.net"
+# The narrowest scope that reads measurements: no activity, no sleep, no profile.
+WITHINGS_SCOPE = "user.metrics"
+WITHINGS_TIMEOUT_SECONDS = 15
+WITHINGS_MAX_PAGES = 100
+# For a whole sync: well before the 300 s of the Vercel function.
+WITHINGS_SYNC_SECONDS = 200
+
 # OpenRouter: every request to a model goes through it
 OPENROUTER_API_URL = "https://openrouter.ai/api"
 OPENROUTER_CHAT_URL = f"{OPENROUTER_API_URL}/v1"

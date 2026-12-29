@@ -19,6 +19,7 @@ from app.domain.records import (
     HealthRecord,
     Investigation,
     Note,
+    Reading,
 )
 from app.domain.search import find_terms, passage_at
 
@@ -42,8 +43,8 @@ _SHARED = (
 """The only fields that the agent sees: a field added later stays out until it is
 listed. Left out on purpose: authors (they hold the twin id), locations, source ids,
 3D pins and file names in the storage."""
-_LEFT_OUT = (Analysis, DailySummary, Investigation)
-"""Its own past answers are no evidence, and the days of a tracker are given as
+_LEFT_OUT = (Analysis, DailySummary, Investigation, Reading)
+"""Its own past answers are no evidence, and what a tracker measured is given as
 metrics."""
 
 

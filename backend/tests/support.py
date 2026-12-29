@@ -17,6 +17,7 @@ from app.application.ports.calendar import CalendarAttempt
 from app.application.ports.files import DocumentReader
 from app.application.ports.identity import SignInAttempt
 from app.application.ports.investigation import Investigator
+from app.application.ports.trackers import TrackerAccess
 from app.config import Settings
 
 # local imports
@@ -48,6 +49,8 @@ from app.domain.records import (
     DailySummary,
     DocumentText,
     DocumentType,
+    Metric,
+    Reading,
 )
 from app.domain.search import (
     AnswerPiece,
@@ -56,7 +59,7 @@ from app.domain.search import (
     Written,
     normalize,
 )
-from app.domain.tracker import TrackerData
+from app.domain.tracker import TrackerData, Weighing
 from app.main import create_app
 
 ORIGIN = "http://localhost:5173"
@@ -154,6 +157,58 @@ class FakeTracker:
             for index in range((end - start).days)  # nothing yet for the last day
         ]
         return TrackerData(days=days, activities=self.activities)
+
+
+class FakeWithings:
+    """An account with several people: the code names who gives access."""
+
+    id = "withings"
+
+    def __init__(self) -> None:
+        self.error: DomainError | None = None
+        self.readings: list[Reading] = []
+        self.skipped = 0
+        self.renewed: list[str] = []
+        self.asked: list[tuple[str, date, datetime | None]] = []
+        self.revoked: list[str] = []
+
+    def reading(self, ref: str, moment: datetime, **values: float) -> None:
+        self.readings.append(
+            Reading(
+                source=self.id,
+                source_ref=ref,
+                person_ref="",
+                date_time=moment,
+                day=moment.date(),
+                values={Metric(name): value for name, value in values.items()},
+            )
+        )
+
+    def authorization_url(self, state: str) -> str:
+        return "https://account.withings.com/fake?" + urlencode({"state": state})
+
+    async def exchange(self, code: str) -> TrackerAccess:
+        if code == "forged":
+            raise InvalidState("withings_connection_failed")
+        return TrackerAccess(f"user-{code}", "access", "refresh-0")
+
+    async def renew(self, refresh_token: str) -> TrackerAccess:
+        self.renewed.append(refresh_token)
+        return TrackerAccess("ignored", "access", f"refresh-{len(self.renewed)}")
+
+    async def last_weighing(self, access_token: str, oldest: date) -> Weighing | None:
+        return Weighing(T0, 70.5)
+
+    async def read(
+        self, access_token: str, oldest: date, updated_since: datetime | None
+    ) -> TrackerData:
+        if self.error:
+            raise self.error
+        self.asked.append((access_token, oldest, updated_since))
+        return TrackerData(readings=list(self.readings), skipped=self.skipped)
+
+    async def revoke(self, user_id: str) -> None:
+        self.revoked.append(user_id)
 
 
 class FakeCalendar:
@@ -339,6 +394,7 @@ def make_app(
     expander: FakeExpander | None = None,
     writer: FakeWriter | None = None,
     investigator: Investigator | None = None,
+    withings: FakeWithings | None = None,
     **settings: Any,
 ) -> Any:
     overrides = Overrides(
@@ -346,6 +402,7 @@ def make_app(
         medications=[FakeMedications()],
         clock=clock or FakeClock(),
         trackers=[tracker or FakeTracker()],
+        oauth_trackers=[withings] if withings else None,
         calendar=calendar or FakeCalendar(),
         categorizer=categorizer or FakeCategorizer(),
         files=files,
@@ -394,6 +451,12 @@ class Browser:
         started = self.call("POST", "/calendar/authorization").json()
         state = parse_qs(urlsplit(started["url"]).query)["state"][0]
         return self.call("PUT", "/calendar", json={"code": code, "state": state})
+
+    def connect_withings(self, code: str = "marie") -> Response:
+        path = "/trackers/withings/authorization"
+        started = self.call("POST", path).json()
+        state = parse_qs(urlsplit(started["url"]).query)["state"][0]
+        return self.call("PUT", path, json={"code": code, "state": state})
 
     def add(self, **entry: Any) -> Response:
         """Add an entry. Its name and its date, if not given, are filled in."""

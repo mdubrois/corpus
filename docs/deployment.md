@@ -51,6 +51,10 @@ Needed only for the [calendar import](calendar.md), with the same OAuth client:
 !!! warning "Testing status"
     While the consent screen is in "Testing", Google ends the calendar access after 7 days and the user has to give it again. Publishing the app removes this limit; Google may then ask to verify it.
 
+### Withings
+
+Needed only for the [Withings connector](trackers.md#withings-connector). In the [Withings dashboard](https://developer.withings.com/dashboard/), create an app for the Public API, with the callback URLs `https://<your domain>/withings` and `http://localhost:5173/withings`.
+
 ## 3. Environment variables
 
 In **Settings → Environment Variables**, with different values for Production and Preview. Mark every secret as **Sensitive**.
@@ -63,6 +67,7 @@ In **Settings → Environment Variables**, with different values for Production 
 | `IDENTITY_INDEX_KEY` | Random, 48+ characters. Never change it |
 | `SESSION_SECRET` | Random, 48+ characters |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | From step 2 |
+| `WITHINGS_CLIENT_ID`, `WITHINGS_CLIENT_SECRET` | Optional. From the Withings app. Unset: Withings cannot be connected |
 | `AUTH_ALLOWED_EMAILS` | `you@example.com`. Empty: nobody can sign in |
 | `BLOB_READ_WRITE_TOKEN` | Optional. From the private Blob store. Unset: no documents |
 | `OPENROUTER_API_KEY` | Optional. Unset: no AI, and documents are searched by their words only |

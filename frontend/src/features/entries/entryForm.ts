@@ -134,8 +134,8 @@ const text = (value: number | null | undefined) => (value == null ? '' : String(
 /** Whether the form can show it: the others are not written there. */
 const isTyped = (
   entry: Entry,
-): entry is Exclude<Entry, { kind: 'analysis' | 'daily_summary' | 'document' }> =>
-  !['analysis', 'daily_summary', 'document'].includes(entry.kind);
+): entry is Exclude<Entry, { kind: 'analysis' | 'daily_summary' | 'reading' | 'document' }> =>
+  !['analysis', 'daily_summary', 'reading', 'document'].includes(entry.kind);
 
 type Measurement = Extract<Entry, { kind: 'measurement' }>;
 
@@ -155,7 +155,8 @@ export function initialForm(
   system: UnitSystem,
   draft?: NoteDraft,
 ): EntryForm {
-  const typed = entry && entry.kind !== 'daily_summary' ? entry : undefined;
+  const typed =
+    entry && entry.kind !== 'daily_summary' && entry.kind !== 'reading' ? entry : undefined;
   const now = new Date();
   const form: EntryForm = {
     kind: 'symptom',

@@ -16,6 +16,7 @@ import { conditionIds } from '../entries/entryForm';
 import { useAllEntries } from '../entries/useEntries';
 import { useEntryText, useMeasurementText } from '../entries/useEntryText';
 import { toDisplayed, useUnits } from '../metrics/metricDisplay';
+import { useReadingValues } from '../metrics/useReadingValues';
 
 const DocumentView = lazy(() => import('../documents/DocumentView'));
 
@@ -159,6 +160,7 @@ type Row = [name: string, value: string | false | null | undefined];
 function useRows(): (entry: Exclude<Entry, { kind: 'analysis' }>) => Row[] {
   const { t } = useTranslation();
   const measurementText = useMeasurementText();
+  const readingValues = useReadingValues();
   const { system, unitOf } = useUnits();
   const day = (value: string) => formatDay(value, { dateStyle: 'long' });
   const time = (value: string) => formatDate(value, { timeStyle: 'short' });
@@ -291,6 +293,11 @@ function useRows(): (entry: Exclude<Entry, { kind: 'analysis' }>) => Row[] {
           [t('entry.category'), entry.category && t(`appointmentCategory.${entry.category}`)],
           [t('details.location'), entry.location],
           [t('details.source'), entry.source && t('calendar.title')],
+        ];
+      case 'reading':
+        return [
+          [t('details.source'), t(`sources.${entry.source}`)],
+          ...readingValues(entry).map(({ name, value }): Row => [name, value]),
         ];
       case 'daily_summary': {
         const { steps, floors, calories, stress, respiration, spo2, sleep, weight } = entry;

@@ -51,6 +51,7 @@ from app.adapters.outbound.postgres.stores import (
 )
 from app.adapters.outbound.system import SystemClock, SystemSecrets
 from app.adapters.outbound.trackers.garmin import GarminTracker
+from app.adapters.outbound.trackers.withings import WithingsTracker
 from app.application.accounts import AccountService, SignedIn
 from app.application.calendar import CalendarService
 from app.application.documents import DocumentService
@@ -63,7 +64,7 @@ from app.application.ports.identity import IdentityProvider, IdentityRepository
 from app.application.ports.investigation import Investigator
 from app.application.ports.search import AnswerWriter, Embedder, QueryExpander
 from app.application.ports.system import Clock, Limit, RateLimiter, Secrets
-from app.application.ports.trackers import TrackerSource
+from app.application.ports.trackers import OAuthTrackerSource, TrackerSource
 from app.application.trackers import TrackerService
 from app.application.twin import TwinService
 from app.config import Settings
@@ -73,6 +74,8 @@ from app.domain.errors import InvalidCredential, NotAllowed, RateLimited
 CALLBACK_PATH = "/api/auth/google/callback"
 CALENDAR_PAGE = "/google-calendar"
 """Page of the frontend: only it can send the session and the CSRF token."""
+WITHINGS_PAGE = "/withings"
+"""Same."""
 AgentMode = Literal["claude", "sample", "disabled"]
 
 
@@ -84,6 +87,7 @@ class Overrides:
     medications: list[MedicationProvider] | None = None
     agent: HealthAgent | None = None
     trackers: list[TrackerSource] | None = None
+    oauth_trackers: list[OAuthTrackerSource] | None = None
     calendar: CalendarSource | None = None
     categorizer: AppointmentCategorizer | None = None
     clock: Clock | None = None
@@ -171,6 +175,7 @@ def build_container(settings: Settings, overrides: Overrides) -> Container:
         documents=documents,
         trackers=TrackerService(
             sources=overrides.trackers or [GarminTracker()],
+            oauth_sources=overrides.oauth_trackers or _build_withings(settings),
             trackers=health,
             health=health,
             clock=clock,
@@ -224,6 +229,18 @@ def _build_calendar(settings: Settings) -> CalendarSource | None:
         client_secret=settings.google_client_secret.get_secret_value(),
         redirect_uri=f"{settings.app_url}{CALENDAR_PAGE}",
     )
+
+
+def _build_withings(settings: Settings) -> list[OAuthTrackerSource]:
+    if not settings.withings_client_id or not settings.withings_client_secret:
+        return []
+    return [
+        WithingsTracker(
+            client_id=settings.withings_client_id,
+            client_secret=settings.withings_client_secret.get_secret_value(),
+            redirect_uri=f"{settings.app_url}{WITHINGS_PAGE}",
+        )
+    ]
 
 
 def _build_files(settings: Settings) -> FileStorage | None:

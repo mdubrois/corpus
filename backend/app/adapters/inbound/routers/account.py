@@ -170,6 +170,7 @@ async def delete_account(
     container.accounts.require_recent_sign_in(caller.session)
     await container.documents.delete_all(caller.account.twin_id)
     await container.calendars.disconnect(caller.account)  # also revokes the access
+    await container.trackers.revoke_all(caller.account.twin_id)
     await container.accounts.delete_account(caller)
     container.cookies.clear_session(response)
     log_security(request, "account_deleted", actor=actor(container, caller.account.id))

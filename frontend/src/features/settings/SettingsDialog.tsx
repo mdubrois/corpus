@@ -25,6 +25,7 @@ import CalendarCard from '../calendar/CalendarCard';
 import ConsentCard from '../consent/ConsentCard';
 import Avatar from '../preferences/Avatar';
 import GarminCard from '../trackers/GarminCard';
+import WithingsCard from '../trackers/WithingsCard';
 
 const sections = {
   user: User,
@@ -90,6 +91,7 @@ export default function SettingsDialog({
           {section === 'connectors' && (
             <>
               <GarminCard consented={session.consents.health_storage} />
+              <WithingsCard consented={session.consents.health_storage} />
               <CalendarCard session={session} />
             </>
           )}

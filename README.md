@@ -9,7 +9,7 @@ Corpus is not a medical device and does not replace professional advice.
 | Available | Planned |
 | --- | --- |
 | Google sign-in with an allowlist of accounts | Documents read by the health agent, DICOM |
-| 3D body in liquid glass: turn around it, pin a symptom on the exact spot (289 zones based on the TA98 surface anatomy, down to each finger phalanx, pain from 0 to 10) | Garmin and other trackers |
+| 3D body in liquid glass: turn around it, pin a symptom on the exact spot (289 zones based on the TA98 surface anatomy, down to each finger phalanx, pain from 0 to 10) | Trackers other than Garmin and Withings |
 | Metrics entered by hand: resting heart rate, sleep, steps | Sharing with a professional |
 | Timeline: add, correct, delete, filter | Organs and finer anatomy on the 3D body |
 | Appointments and medical tests: month calendar of past and upcoming ones | |

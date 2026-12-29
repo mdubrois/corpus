@@ -27,6 +27,7 @@ import Avatar from '../preferences/Avatar';
 import SettingsDialog from '../settings/SettingsDialog';
 import SyncFailure from '../trackers/SyncFailure';
 import { useGarminSync } from '../trackers/useGarmin';
+import { useWithingsSync } from '../trackers/useWithings';
 import { ShellContext, type EntryOptions } from './shellContext';
 
 const pages = {
@@ -71,6 +72,8 @@ export default function AppShell() {
   const consented = session?.consents.health_storage ?? false;
 
   const { mutate: syncGarmin, error: syncError, reset: dismissSync } = useGarminSync(consented);
+  const withings = useWithingsSync(consented);
+  const { mutate: syncWithings } = withings;
   const calendar = useCalendarSync(
     consented && Boolean(session?.consents.ai_analysis) && session?.agent !== 'disabled',
   );
@@ -90,9 +93,10 @@ export default function AppShell() {
       openEntry: (options = {}) => setForm(options),
       notify: (text: string) => setNotice({ text, path: pathname }),
       syncGarmin: () => syncGarmin(),
+      syncWithings: () => syncWithings(),
       syncCalendar: () => syncCalendar(),
     }),
-    [pathname, syncGarmin, syncCalendar],
+    [pathname, syncGarmin, syncWithings, syncCalendar],
   );
 
   return (
@@ -221,7 +225,19 @@ export default function AppShell() {
           onClose={dismissSync}
         />
       )}
-      {calendar.error && !syncError && (
+      {withings.error && !syncError && (
+        <SyncFailure
+          source="withings"
+          error={withings.error}
+          onRetry={() => syncWithings()}
+          onSettings={() => {
+            withings.reset();
+            showSettings('connectors');
+          }}
+          onClose={withings.reset}
+        />
+      )}
+      {calendar.error && !syncError && !withings.error && (
         <SyncFailure
           source="calendar"
           error={calendar.error}

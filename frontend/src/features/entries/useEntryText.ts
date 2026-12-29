@@ -5,6 +5,7 @@ import type { Entry, Metric } from '../../shared/api/types';
 import { formatBytes, formatDay, formatNumber } from '../../shared/i18n/format';
 import { documentType } from '../documents/documentType';
 import { hasTwoUnits, toDisplayed, useUnits } from '../metrics/metricDisplay';
+import { useReadingValues } from '../metrics/useReadingValues';
 
 /** Value of a measurement with its unit, in the user's unit system. */
 export function useMeasurementText(): (entry: Extract<Entry, { kind: 'measurement' }>) => string {
@@ -27,6 +28,7 @@ export const activityTitle = (
 export function useEntryText(): (entry: Entry) => { title: string; detail: string } {
   const { t } = useTranslation();
   const measurementText = useMeasurementText();
+  const readingValues = useReadingValues();
   const { system, unitOf } = useUnits();
   const join = (...parts: (string | false | null | undefined)[]) =>
     parts.filter(Boolean).join(' · ');
@@ -114,6 +116,11 @@ export function useEntryText(): (entry: Entry) => { title: string; detail: strin
           ),
         };
       }
+      case 'reading':
+        return {
+          title: t('entry.reading', { source: t(`sources.${entry.source}`) }),
+          detail: join(...readingValues(entry).map(({ name, value }) => `${name} ${value}`)),
+        };
       case 'analysis':
         return {
           title: entry.name || t('kind.analysis'),

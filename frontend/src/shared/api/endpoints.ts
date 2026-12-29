@@ -98,6 +98,15 @@ export const api = {
   disconnectGarmin: () => request<void>('DELETE', '/trackers/garmin'),
   syncGarmin: () => request<TrackerStatus>('POST', '/trackers/garmin/sync'),
 
+  withings: () => request<TrackerStatus>('GET', '/trackers/withings'),
+  authorizeWithings: () => request<{ url: string }>('POST', '/trackers/withings/authorization'),
+  connectWithings: (code: string, state: string) =>
+    request<TrackerStatus>('PUT', '/trackers/withings/authorization', { code, state }),
+  confirmWithings: () => request<TrackerStatus>('POST', '/trackers/withings/confirmation'),
+  disconnectWithings: () => request<void>('DELETE', '/trackers/withings'),
+  deleteWithingsData: () => request<void>('DELETE', '/trackers/withings/data'),
+  syncWithings: () => request<TrackerStatus>('POST', '/trackers/withings/sync'),
+
   calendar: () => request<CalendarStatus>('GET', '/calendar'),
   authorizeCalendar: () => request<{ url: string }>('POST', '/calendar/authorization'),
   connectCalendar: (code: string, state: string) =>

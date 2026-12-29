@@ -23,6 +23,7 @@ const kinds: EntryKind[] = [
   'appointment',
   'analysis',
   'daily_summary',
+  'reading',
 ];
 const PAGE = 25;
 

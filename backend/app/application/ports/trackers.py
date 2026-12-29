@@ -2,13 +2,13 @@
 
 # system imports
 from collections.abc import Sequence
-from dataclasses import dataclass
-from datetime import date
+from dataclasses import dataclass, field
+from datetime import date, datetime
 from typing import Protocol
 
 # local imports
 from app.domain.records import HealthRecord
-from app.domain.tracker import Connections, TrackerData
+from app.domain.tracker import Connections, TrackerData, Weighing
 
 
 class TrackerSource(Protocol):
@@ -24,6 +24,56 @@ class TrackerSource(Protocol):
 
     async def read(self, api_key: str, start: date, end: date) -> TrackerData:
         """Days that have data and activities, from ``start`` to ``end`` included."""
+        ...
+
+
+@dataclass(frozen=True)
+class TrackerAttempt:
+    """Secrets of one authorization, kept in a short-lived cookie."""
+
+    state: str
+    owner: str
+    """Keyed hash of the account that started it: no other one can finish it."""
+
+
+@dataclass(frozen=True)
+class TrackerAccess:
+    user_id: str
+    """The person who gave access: an account of the source can hold several."""
+    access_token: str = field(repr=False)
+    refresh_token: str = field(repr=False)
+    """Replaces the last one, which soon stops working."""
+
+
+class OAuthTrackerSource(Protocol):
+    """Connector to a source where the user signs in, instead of giving a key.
+
+    Methods raise ``InvalidState`` if the user must give access (again), and
+    ``Unavailable`` if the source does not answer properly."""
+
+    @property
+    def id(self) -> str: ...
+
+    def authorization_url(self, state: str) -> str:
+        """Where to send the browser to give access."""
+        ...
+
+    async def exchange(self, code: str) -> TrackerAccess: ...
+
+    async def renew(self, refresh_token: str) -> TrackerAccess: ...
+
+    async def last_weighing(self, access_token: str, oldest: date) -> Weighing | None:
+        """The last one that is surely of this person."""
+        ...
+
+    async def read(
+        self, access_token: str, oldest: date, updated_since: datetime | None
+    ) -> TrackerData:
+        """What was measured from ``oldest`` on, or only what changed."""
+        ...
+
+    async def revoke(self, user_id: str) -> None:
+        """Give the access back. Best effort: never raises."""
         ...
 
 
@@ -47,6 +97,7 @@ class TrackerRepository(Protocol):
         *,
         added: Sequence[HealthRecord] = (),
         changed: Sequence[HealthRecord] = (),
+        removed: Sequence[str] = (),
     ) -> bool:
         """Save the connections and the records of an import, all or nothing. False,
         and nothing is saved, if the connections are no longer those of ``version``."""

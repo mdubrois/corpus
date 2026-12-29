@@ -10,8 +10,12 @@ import {
   garminOn,
   importedAppointment,
   makeSession,
+  reading,
   symptom,
   typedActivity,
+  withingsAsks,
+  withingsOff,
+  withingsOn,
 } from '../tests/fixtures';
 import { renderWithProviders } from '../tests/render';
 import { AppRoutes } from './App';
@@ -74,6 +78,13 @@ vi.mock('./shared/api/endpoints', () => ({
     connectGarmin: vi.fn(),
     disconnectGarmin: vi.fn(),
     syncGarmin: vi.fn(),
+    withings: vi.fn(),
+    authorizeWithings: vi.fn(),
+    connectWithings: vi.fn(),
+    confirmWithings: vi.fn(),
+    disconnectWithings: vi.fn(),
+    deleteWithingsData: vi.fn(),
+    syncWithings: vi.fn(),
     hideAppointment: vi.fn(),
     correctAppointment: vi.fn(),
     calendar: vi.fn(),
@@ -95,6 +106,7 @@ beforeEach(() => {
   mocked.metrics.mockResolvedValue([]);
   mocked.medicationSources.mockResolvedValue([]);
   mocked.garmin.mockResolvedValue(garminOff);
+  mocked.withings.mockResolvedValue(withingsOff);
   mocked.calendar.mockResolvedValue(calendarOff);
   mocked.investigations.mockResolvedValue([]);
 });
@@ -132,7 +144,7 @@ describe('consent', () => {
     );
     open('/');
     await userEvent.click(await screen.findByRole('button', { name: 'J’accepte' }));
-    expect(mocked.recordConsent).toHaveBeenCalledWith('health_storage', true, '2026-12-29.2');
+    expect(mocked.recordConsent).toHaveBeenCalledWith('health_storage', true, '2026-12-29.3');
     expect(mocked.entries).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Ajouter une entrée' })).toBeNull();
   });
@@ -145,7 +157,7 @@ describe('home', () => {
     mocked.metrics.mockResolvedValue([
       {
         metric: 'resting_heart_rate',
-        points: [{ occurred_at: new Date().toISOString(), value: 62 }],
+        points: [{ occurred_at: new Date().toISOString(), value: 62, source: null }],
         average: 62,
         change: null,
       },
@@ -693,6 +705,92 @@ describe('signed in', () => {
     await userEvent.click(within(confirm).getByRole('button', { name: 'Se déconnecter' }));
     await screen.findByRole('link', { name: 'Continuer avec Google' });
     expect(queryClient.getQueriesData({ queryKey: ['entries'] })).toEqual([]);
+  });
+});
+
+describe('withings', () => {
+  const connectors = async () => {
+    open('/timeline?settings=connectors');
+    return within(await screen.findByRole('dialog', { name: 'Paramètres' }));
+  };
+
+  it('asks whose data it is before the first import', async () => {
+    mocked.connectWithings.mockResolvedValue(withingsAsks);
+    mocked.withings.mockResolvedValue(withingsAsks);
+    open('/withings?code=made-up&state=abc');
+    const dialog = within(await screen.findByRole('dialog', { name: 'Paramètres' }));
+    expect(await dialog.findByText('Est-ce bien vous ?')).toBeInTheDocument();
+    expect(dialog.getByText(/70,5 kg, le 14 janvier 2026/)).toBeInTheDocument();
+    expect(mocked.connectWithings.mock.calls).toEqual([['made-up', 'abc']]);
+    expect(mocked.syncWithings).not.toHaveBeenCalled();
+
+    mocked.confirmWithings.mockResolvedValue(withingsOn);
+    mocked.withings.mockResolvedValue(withingsOn);
+    mocked.syncWithings.mockResolvedValue(withingsOn);
+    await userEvent.click(dialog.getByRole('button', { name: 'Oui, importer mes données' }));
+    await waitFor(() => expect(mocked.syncWithings).toHaveBeenCalledTimes(1));
+    expect(await dialog.findByText('Connecté, en lecture seule')).toBeInTheDocument();
+  });
+
+  it('disconnects when it is someone else', async () => {
+    mocked.withings.mockResolvedValue(withingsAsks);
+    mocked.disconnectWithings.mockResolvedValue();
+    const dialog = await connectors();
+    const refuse = await dialog.findByRole('button', { name: 'Non, déconnecter' });
+    mocked.withings.mockResolvedValue(withingsOff);
+    await userEvent.click(refuse);
+    expect(await dialog.findByRole('button', { name: 'Connecter Withings' })).toBeEnabled();
+    expect(mocked.syncWithings).not.toHaveBeenCalled();
+  });
+
+  it('syncs on arrival, and says what was left out', async () => {
+    const partial = { ...withingsOn, skipped: 2 };
+    mocked.withings.mockResolvedValue(partial);
+    mocked.syncWithings.mockResolvedValue(partial);
+    const dialog = await connectors();
+    await waitFor(() => expect(mocked.syncWithings).toHaveBeenCalledTimes(1));
+    expect(await dialog.findByText(/^2 mesures/)).toBeInTheDocument();
+  });
+
+  it('explains a failed sync', async () => {
+    mocked.withings.mockResolvedValue(withingsOn);
+    mocked.syncWithings.mockRejectedValue(new ApiError(409, 'withings_access_expired'));
+    open('/');
+    const title = 'La synchronisation avec Withings a échoué';
+    const popup = within(await screen.findByRole('dialog', { name: title }));
+    expect(popup.getByRole('alert')).toHaveTextContent('ne donne plus accès');
+  });
+
+  it('refuses another person', async () => {
+    mocked.connectWithings.mockRejectedValue(new ApiError(409, 'tracker_other_person'));
+    open('/withings?code=made-up&state=abc');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ce n’est pas la personne');
+  });
+
+  it('says so when the access was refused', async () => {
+    open('/withings?error=access_denied&state=abc');
+    expect(await screen.findByRole('alert')).toHaveTextContent('n’a pas donné accès');
+    expect(mocked.connectWithings).not.toHaveBeenCalled();
+  });
+
+  it('deletes the data only after a confirmation', async () => {
+    mocked.deleteWithingsData.mockResolvedValue();
+    const dialog = await connectors();
+    const name = 'Supprimer les données Withings';
+    await userEvent.click(await dialog.findByRole('button', { name }));
+    expect(mocked.deleteWithingsData).not.toHaveBeenCalled();
+    const confirm = screen.getByRole('dialog', { name: `${name} ?` });
+    await userEvent.click(within(confirm).getByRole('button', { name }));
+    await waitFor(() => expect(mocked.deleteWithingsData).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(confirm).not.toBeInTheDocument());
+  });
+
+  it('shows a reading in the timeline', async () => {
+    mocked.entries.mockResolvedValue({ items: [reading], total: 1 });
+    open('/timeline');
+    expect(await screen.findByText('Mesure · Withings')).toBeInTheDocument();
+    const detail = 'Tension systolique 121 mmHg · Tension diastolique 80 mmHg';
+    expect(screen.getByText(detail)).toBeInTheDocument();
   });
 });
 

@@ -348,7 +348,11 @@ class FoodSupplementResponse(_Entry):
     end_date: date | None
 
 
-TrackerSourceId = Literal["garmin"]
+TrackerSourceId = Literal["garmin", "withings"]
+KeyTrackerId = Literal["garmin"]
+"""Connected with a key that the user types."""
+OAuthTrackerId = Literal["withings"]
+"""Connected by signing in there."""
 
 
 class ActivityResponse(_Entry):
@@ -520,6 +524,18 @@ class DailySummaryResponse(Response):
     weight: DailyWeightResponse | None
 
 
+class ReadingResponse(Response):
+    """What a device measured at once, imported from a tracker. Read-only."""
+
+    id: UUID
+    created_at: datetime | None
+    updated_at: datetime | None
+    kind: Literal["reading"]
+    date_time: datetime
+    source: TrackerSourceId
+    values: dict[Metric, float]
+
+
 EntryResponse = Annotated[
     ConditionResponse
     | SymptomResponse
@@ -531,7 +547,8 @@ EntryResponse = Annotated[
     | AppointmentResponse
     | DocumentResponse
     | AnalysisResponse
-    | DailySummaryResponse,
+    | DailySummaryResponse
+    | ReadingResponse,
     Field(discriminator="kind"),
 ]
 EntryKind = Literal[
@@ -546,6 +563,7 @@ EntryKind = Literal[
     "document",
     "analysis",
     "daily_summary",
+    "reading",
 ]
 
 
@@ -611,6 +629,7 @@ class EntryPageResponse(Response):
 class MetricPointResponse(Response):
     occurred_at: datetime
     value: float
+    source: TrackerSourceId | None = Field(description="None if typed.")
 
 
 class MetricSeriesResponse(Response):
@@ -631,10 +650,35 @@ class ConnectTrackerRequest(Request):
     api_key: Secret[ApiKey] = Field(description="Personal API key. Never returned.")
 
 
+class WeighingResponse(Response):
+    date_time: datetime
+    weight_kg: float
+
+
 class TrackerStatusResponse(Response):
     connected: bool
     key_ending: str | None = Field(description="Last three characters of the key.")
     last_synced_at: datetime | None
+    needs_confirmation: bool = Field(
+        description="The user must first say that the person who gave access is them."
+    )
+    last_weighing: WeighingResponse | None = Field(
+        description="Helps to answer. Null once they have, or if there is none."
+    )
+    skipped: int = Field(
+        description="Measurements of the last sync that may be of someone else."
+    )
+
+
+class TrackerAuthorizationResponse(Response):
+    url: str = Field(description="Address of the source where the user gives access.")
+
+
+class FinishTrackerRequest(Request):
+    """What the source added to the address of the page. In the body, not in the URL."""
+
+    code: Secret[Annotated[str, StringConstraints(min_length=1, max_length=2000)]]
+    state: str = Field(max_length=200)
 
 
 # ---------------------------------------------------------------- calendar

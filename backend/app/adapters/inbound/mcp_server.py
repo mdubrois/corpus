@@ -99,8 +99,9 @@ def build_server(journal: JournalReader) -> FastMCP:
     async def read_metrics(
         days: Annotated[int, Field(ge=1, le=365)] = 30,
     ) -> list[dict[str, Any]]:
-        """Read the daily metrics of the last days, from a watch or typed: resting
-        heart rate, sleep, steps, stress, Body Battery, breathing, blood oxygen... Each
+        """Read the daily metrics of the last days, from a watch, a scale, a blood
+        pressure monitor, a thermometer or typed: resting heart rate, sleep, steps,
+        stress, blood oxygen, body composition, blood pressure, temperature... Each
         has its average, its change from the first to the last day, and its points."""
         with _tool_errors():
             return await journal.metrics(days)

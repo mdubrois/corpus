@@ -26,7 +26,14 @@ from tests.support import (
 )
 
 PATH = "/trackers/garmin"
-DISCONNECTED = {"connected": False, "key_ending": None, "last_synced_at": None}
+DISCONNECTED = {
+    "connected": False,
+    "key_ending": None,
+    "last_synced_at": None,
+    "needs_confirmation": False,
+    "last_weighing": None,
+    "skipped": 0,
+}
 TODAY = T0.date()
 RUN = Activity(
     name="",
@@ -75,9 +82,9 @@ def test_only_the_end_of_the_key_is_ever_shown(browser: Browser) -> None:
     assert browser.call("GET", PATH).json() == DISCONNECTED
     connected = connect(browser)
     assert connected.json() == {
+        **DISCONNECTED,
         "connected": True,
         "key_ending": TRACKER_KEY[-3:],
-        "last_synced_at": None,
     }
     assert browser.call("GET", PATH).json() == connected.json()
 

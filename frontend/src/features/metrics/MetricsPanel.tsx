@@ -10,13 +10,14 @@ import { LoadError, Loading } from '../../shared/ui/States';
 import { panel, sectionTitle, subtle } from '../../shared/ui/styles';
 import MetricChart from './MetricChart';
 import { toDisplayed, useUnits } from './metricDisplay';
-import { metricStyles } from './metricStyles';
+import { deviceMetrics, metricStyles } from './metricStyles';
 import Sparkline from './Sparkline';
 
 const ranges = { week: 7, month: 30, quarter: 90, year: 365 } as const;
 type Range = keyof typeof ranges;
 
-/** Every metric over a chosen period when detailed. Otherwise, for the home page: the last
+/** Every metric over a chosen period when detailed, except those of special devices that
+ * have no measurement. Otherwise, for the home page: the last
  * 7 days, and only the metrics that have measurements. */
 export default function MetricsPanel({ detailed = false }: { detailed?: boolean }) {
   const { t } = useTranslation();
@@ -25,7 +26,9 @@ export default function MetricsPanel({ detailed = false }: { detailed?: boolean 
   const metrics = useQuery({ queryKey: ['metrics', days], queryFn: () => api.metrics(days) });
   const to = new Date(metrics.dataUpdatedAt || 0);
   const from = new Date(to.getTime() - days * 86_400_000);
-  const shown = metrics.data?.filter((series) => detailed || series.points.length > 0);
+  const shown = metrics.data?.filter(
+    ({ metric, points }) => points.length > 0 || (detailed && !deviceMetrics.has(metric)),
+  );
 
   return (
     <section className={`${panel} p-5 sm:p-6`} aria-labelledby="metrics-heading">
@@ -127,6 +130,7 @@ function MetricCard({
                 to={to}
                 color={color}
                 label={t(`metric.${series.metric}`)}
+                sourceName={(source) => t(`sources.${source}`)}
                 formatValue={(value) => `${formatNumber(shown(value), digits)} ${unit}`}
               />
               <div className="flex justify-between text-xs text-muted">

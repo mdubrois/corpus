@@ -1,6 +1,6 @@
 # Tracker Data (Garmin and other wearables)
 
-Trackers and smartwatches feed the digital twin with continuous data. Garmin is the first supported source.
+Trackers and smartwatches feed the digital twin with continuous data. Garmin and Withings are supported.
 
 - Activities (type of sport, times, and summary metrics; never GPS tracks)
 - Heart rate (resting, continuous), HRV
@@ -14,7 +14,21 @@ Trackers and smartwatches feed the digital twin with continuous data. Garmin is 
 
 Each source is a pluggable connector with its own encrypted credentials and sync status. Imported data is normalized into a common schema so charts and the health agent work the same regardless of the source.
 
-The Garmin daily summaries, sleep, weight and activities are implemented. HRV, body composition and menstrual cycle are not.
+The Garmin daily summaries, sleep, weight and activities are implemented. HRV and menstrual cycle are not. Body composition comes from Withings, with blood pressure, cardiovascular health, nerve health and temperature.
+
+## Which source wins
+
+Garmin and Withings can copy each other's data, so the same weighing can come twice. Everything is stored as each source gave it, and the choice is made when the metrics are read, in `domain/sources.py`. The charts and the health agent get the same result.
+
+| Metrics | Order |
+| --- | --- |
+| Weight and body composition, blood pressure, pulse wave velocity and vascular age, nerve health, temperature | Withings, then Garmin |
+| Everything else: steps, calories, sleep, heart rate, stress, Body Battery, respiration, blood oxygen | Garmin, then Withings |
+
+- **By metric and day.** The best source that has a value for the day wins, with all its values of that day. Another source fills the days that it misses.
+- **Never mixed.** The values of one night come from one source, and so do the two blood pressures and the pulse.
+- **Typed values** are always kept.
+- The order is the same for everyone. Changing it needs no new import. The timeline shows what each source gave, without choosing.
 
 ## Garmin connector
 
@@ -33,4 +47,30 @@ Uses the [Garmin Connect Personal API client](https://github.com/garmin/connect-
 - **Charts.** Steps, active calories and intensity minutes of the current day are left out until it is over. The timeline shows imported days with the "Daily summary" filter only, and imported activities with the other entries.
 - **Health agent.** In an [investigation](investigations.md), it reads the sleep, the weight and the other daily values as metrics (`read_metrics`), and the activities with their measurements as entries (`list_entries`), without their Garmin title, which often names a place, nor the address of their page. Nothing imported is sent for a one-off analysis (`POST /analyses`).
 
-To add a source, implement `TrackerSource` in `adapters/outbound/trackers/`, add it to the list in `dependencies.py` and to `TrackerSourceId` in `schemas.py`.
+## Withings connector
+
+Uses the [Withings Public API](https://developer.withings.com/api-reference/) with OAuth, connected in **Settings → Connectors**. Setup: see [Deployment](deployment.md#withings).
+
+- **What.** `measure/getmeas` only, with the scope `user.metrics`. Each group of measurements becomes one [reading](database.md#reading) with its time, so that a morning and an evening blood pressure stay apart. Steps, sleep and activities are not asked. Not imported either: the ECG result, and the values per limb of a body scan.
+- **Nerve health.** Devices sold in Europe give a Nerve Health Score, those sold in the USA a Nerve Response Score. They are two metrics, never compared.
+- **When.** Each time the app is opened, once confirmed; after the confirmation; and on demand. The first sync covers the last 365 days. The next ones ask for what changed since the day before the last sync (`lastupdate`), which includes older measurements assigned later.
+- **Access.** Withings sends the browser back to the page `/withings`, like [Google Calendar](calendar.md#access). The code works for 30 seconds. Withings replaces the refresh token each time it is used: the new one is saved before anything is read, even if the sync then fails. Disconnecting or deleting the account revokes the access.
+- **Failures.** `withings_disabled`, `withings_connection_failed`, `withings_access_refused`, `withings_access_expired`, `withings_busy`, `withings_unavailable`.
+
+### Several people on one account
+
+The access is for one person of the Withings account. Corpus makes sure that it is the right one:
+
+1. Nothing is imported until the user confirms. To help, the settings show the last weighing of that person.
+2. Each reading has a keyed hash of the person. Connecting someone else is refused (`tracker_other_person`) while readings of the first one are stored, even after a disconnection.
+3. A measurement that Withings marks as possibly someone else's (`attrib` 1) is not imported. The settings say how many were left out by the last sync.
+4. **Delete the Withings data** removes every reading and disconnects.
+
+!!! warning "Limit"
+    A measurement already imported, then given to someone else or deleted in the Withings app, stays in Corpus. Delete the Withings data and connect again to start afresh.
+
+## Adding a source
+
+1. In `adapters/outbound/trackers/`, implement `TrackerSource` if the user gives a key, or `OAuthTrackerSource` if they sign in there.
+2. Add it to the matching list in `dependencies.py`, and to `TrackerSourceId` and `KeyTrackerId` or `OAuthTrackerId` in `schemas.py`.
+3. Give it a place in the orders of `domain/sources.py`.

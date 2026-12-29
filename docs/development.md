@@ -41,7 +41,7 @@ The backend is hexagonal: `domain` and `application` import no framework, and ad
 ## Adding things
 
 - **A medication source:** implement `MedicationProvider` in `adapters/outbound/medications/`, with recorded fixtures, and add it to the list in `dependencies.py`.
-- **A tracker:** see [Trackers](trackers.md#garmin-connector).
+- **A tracker:** see [Trackers](trackers.md#adding-a-source).
 - **A language:** add `frontend/src/shared/i18n/locales/<code>/common.json`, register it in `i18n/index.ts`, and add the code to `Language` in `backend/app/domain/account.py`. Have the disclaimers and consents reviewed by a person.
 - **A kind of entry:** a dataclass in `domain/records.py`, its request and response schemas, then the form and the texts. A link to another kind goes in `LINK_KINDS`. No migration is needed. Once there is real data, changing the shape of an existing kind means converting old records when they are read, in `health_repository.py`: they are encrypted, so SQL cannot do it. See the [data model](database.md#health-data-model).
 

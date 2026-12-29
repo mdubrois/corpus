@@ -174,6 +174,7 @@ class EncryptedHealthRepository:
         *,
         added: Sequence[HealthRecord] = (),
         changed: Sequence[HealthRecord] = (),
+        removed: Sequence[str] = (),
     ) -> bool:
         key = await self._key(twin_id)
         if key is None:
@@ -186,6 +187,7 @@ class EncryptedHealthRepository:
             encrypt(key, document, _trackers_context(twin_id)),
             await self._encrypt(twin_id, added),
             await self._encrypt(twin_id, changed),
+            removed,
         )
 
     # ------------------------------------------------------------ calendar

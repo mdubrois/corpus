@@ -187,7 +187,7 @@ At most one row per twin, for all its trackers.
 | `twin_id` | `UUID` | Primary key, references `health.twins (id)`, on delete cascade | The twin it belongs to |
 | `blob` | `BYTEA` | Not null | The connections, encrypted with the twin's data key |
 
-Once decrypted, `blob` is JSON with, for each source, `api_key`, `synced_through` (last day imported), `last_synced_at` and `import_version` (which kinds of data were imported). There is deliberately no readable date: compared with `identity.sessions`, it could tell which account owns the twin.
+Once decrypted, `blob` is JSON with, for each source, `api_key`, `synced_through` (last day imported), `last_synced_at` and `import_version` (which kinds of data were imported). For Withings, `api_key` holds the refresh token, and there are also `user_id` (the person at Withings), `confirmed`, `last_weighing` (until the user confirms) and `skipped`. There is deliberately no readable date: compared with `identity.sessions`, it could tell which account owns the twin.
 
 A sync replaces `blob` only if it is still the one it read, in the same transaction as the imported records. This is what prevents two imports at once, without a lock.
 
@@ -291,6 +291,7 @@ The digital twin holds these types of data. They are defined in `backend/app/dom
 | Analysis | `analysis` | Implemented |
 | Document | `document` | Implemented |
 | Daily summary (Garmin) | `daily_summary` | Implemented, except hiding a day |
+| Reading (Withings) | `reading` | Implemented |
 
 !!! warning "Not implemented yet"
     `hidden` on daily summaries and activities, and `daily_summary_ids`. The API refuses these fields for now.
@@ -311,7 +312,7 @@ Every item has these fields.
 | `twin_id` | UUID | Column `twin_id` | The user identifier: the pseudonymous id of the owner |
 | `created_at` | Timestamp with time zone | `blob` | When the item was created |
 | `updated_at` | Timestamp with time zone | `blob` | When it was last changed; equals `created_at` at first |
-| `created_by` | Text | `blob` | Who created it: the owner's `twin_id`, `agent`, or the source of imported data (`garmin`, `google_calendar`) |
+| `created_by` | Text | `blob` | Who created it: the owner's `twin_id`, `agent`, or the source of imported data (`garmin`, `withings`, `google_calendar`) |
 | `updated_by` | Text | `blob` | Who last changed it, same values |
 
 The server sets all six; a request that contains one is rejected. The API returns `id`, `created_at` and `updated_at`; the authors are only in the database and in the export.
@@ -453,6 +454,21 @@ Example with made-up values:
 - **Read-only for the user**, who cannot delete a day. Hiding a day and showing it again is planned.
 - **Planned: a hidden day keeps its record and its values.** It is left out of charts, the timeline and what the agent receives, and imports skip it, so it does not come back. It stays in the export, with its flag, and is erased with the account. The app must say "hide", not "delete", because the data is kept.
 - **The first import covers the last year**, about 365 records.
+
+#### Reading
+
+What a device measured at once, imported from [Withings](trackers.md#withings-connector): a weighing with the body composition, a blood pressure, a temperature. Read-only.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `date_time` | Date and time | Yes | When it was measured |
+| `day` | Date | Yes | The user's local day, to compare with other sources |
+| `source` | Text | Yes | `withings` |
+| `source_ref` | Text | Yes | Keyed hash of the id in the source, to recognise it at the next import |
+| `person_ref` | Text | Yes | Keyed hash of the person in the source, so that two people never mix. Left out of the API and of exports |
+| `values` | Value by metric | Yes | In the units of `METRIC_UNITS` |
+
+**Never store** the ids of the devices, nor the raw answer.
 
 #### Medication
 
@@ -600,12 +616,12 @@ A discussion with the health agent about a symptom, a condition or an appointmen
 
 ### Health agent
 
-The agent receives the entries of the last 90 days, plus the conditions, medications and food supplements that were still going on during that time, up to 300 entries. Appointments (medical tests included), documents, everything imported from Garmin and earlier analyses are not sent. An [investigation](investigations.md) reads more. Ids and links are replaced with short references, dates have no time, and authors are left out.
+The agent receives the entries of the last 90 days, plus the conditions, medications and food supplements that were still going on during that time, up to 300 entries. Appointments (medical tests included), documents, everything imported from Garmin or Withings and earlier analyses are not sent. An [investigation](investigations.md) reads more. Ids and links are replaced with short references, dates have no time, and authors are left out.
 
-### To do with Garmin
+### To do with trackers
 
-- **Consent:** the current text covers what the user types, documents, and Garmin daily summaries, sleep, weight and activities. Update it, and `CONSENT_TEXT_VERSION`, before storing other Garmin data, or sending documents or Garmin data for a one-off analysis.
-- **Limit of 5,000 records per twin:** daily summaries add 365 records a year per source, plus one per activity. Raise the limit if long histories are imported.
+- **Consent:** the current text covers what the user types, documents, and Garmin daily summaries, sleep, weight and activities, and Withings measurements. Update it, and `CONSENT_TEXT_VERSION`, before storing other tracker data, or sending documents or tracker data for a one-off analysis.
+- **Limit of 5,000 records per twin:** daily summaries add 365 records a year per source, plus one per activity and per Withings reading. Raise the limit if long histories are imported.
 
 ### To decide
 

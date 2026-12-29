@@ -53,12 +53,35 @@ export const garminOff: TrackerStatus = {
   connected: false,
   key_ending: null,
   last_synced_at: null,
+  needs_confirmation: false,
+  last_weighing: null,
+  skipped: 0,
 };
 
 export const garminOn: TrackerStatus = {
+  ...garminOff,
   connected: true,
   key_ending: 'xyz',
   last_synced_at: '2026-01-15T12:00:00Z',
+};
+
+export const withingsOff: TrackerStatus = garminOff;
+export const withingsOn: TrackerStatus = { ...garminOn, key_ending: null };
+export const withingsAsks: TrackerStatus = {
+  ...withingsOff,
+  connected: true,
+  needs_confirmation: true,
+  last_weighing: { date_time: '2026-01-14T07:00:00Z', weight_kg: 70.5 },
+};
+
+export const reading: Entry = {
+  id: '00000000-0000-4000-8000-000000000005',
+  created_at: '2026-01-15T12:00:00Z',
+  updated_at: '2026-01-15T12:00:00Z',
+  kind: 'reading',
+  date_time: '2026-01-15T07:00:00Z',
+  source: 'withings',
+  values: { systolic_pressure: 121, diastolic_pressure: 80 },
 };
 
 export const garminDay: Entry = {

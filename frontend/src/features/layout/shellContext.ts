@@ -16,6 +16,8 @@ export interface ShellActions {
   notify: (message: string) => void;
   /** Import the new Garmin days. A failure is explained in a pop-up. */
   syncGarmin: () => void;
+  /** Import the new Withings measurements. Same for a failure. */
+  syncWithings: () => void;
   /** Import the appointments of Google Calendar. Same for a failure. */
   syncCalendar: () => void;
 }
@@ -24,6 +26,7 @@ export const ShellContext = createContext<ShellActions>({
   openEntry: () => {},
   notify: () => {},
   syncGarmin: () => {},
+  syncWithings: () => {},
   syncCalendar: () => {},
 });
 

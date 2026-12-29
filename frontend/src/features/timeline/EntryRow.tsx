@@ -3,6 +3,7 @@ import {
   CalendarClock,
   ClipboardPlus,
   Dumbbell,
+  Gauge,
   ExternalLink,
   Eye,
   EyeOff,
@@ -50,6 +51,7 @@ const icons = {
   document: FileText,
   analysis: Sparkles,
   daily_summary: Watch,
+  reading: Gauge,
 };
 
 /** Opened only when the user clicks: Google then gets the place, which comes from its own
@@ -81,6 +83,7 @@ export default function EntryRow({
   const appointment = entry.kind === 'appointment' ? entry : null;
   const imported =
     entry.kind === 'daily_summary' ||
+    entry.kind === 'reading' ||
     ((entry.kind === 'activity' || entry.kind === 'appointment') && Boolean(entry.source));
   const VisibilityIcon = appointment?.hidden ? EyeOff : Eye; // what it is now
   const action = `${subtle} relative z-10 size-11 px-0`; // above the area that opens the details
@@ -204,20 +207,23 @@ export default function EntryRow({
             <VisibilityIcon size={16} aria-hidden="true" />
           </button>
         )}
-        {editable && entry.kind !== 'daily_summary' && entry.kind !== 'analysis' && (
-          <button
-            type="button"
-            className={action}
-            aria-label={t('timeline.editEntry', { title })}
-            onClick={() =>
-              (imported && appointment) || entry.kind === 'document'
-                ? setCorrecting(true)
-                : openEntry({ entry })
-            }
-          >
-            <Pencil size={16} />
-          </button>
-        )}
+        {editable &&
+          entry.kind !== 'daily_summary' &&
+          entry.kind !== 'reading' &&
+          entry.kind !== 'analysis' && (
+            <button
+              type="button"
+              className={action}
+              aria-label={t('timeline.editEntry', { title })}
+              onClick={() =>
+                (imported && appointment) || entry.kind === 'document'
+                  ? setCorrecting(true)
+                  : openEntry({ entry })
+              }
+            >
+              <Pencil size={16} />
+            </button>
+          )}
         {editable && !imported && (
           <button
             type="button"

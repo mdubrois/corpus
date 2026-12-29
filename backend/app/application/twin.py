@@ -34,6 +34,7 @@ from app.domain.records import (
     MedicationIntake,
     Metric,
     Note,
+    Reading,
     RecordData,
     UserEntry,
     check_entry,
@@ -41,6 +42,7 @@ from app.domain.records import (
     map_links,
     without_links_to,
 )
+from app.domain.sources import ImportedValue, preferred
 
 _ANALYSIS_WINDOW = timedelta(days=90)
 _ANALYSIS_MAX_RECORDS = 300
@@ -58,6 +60,8 @@ class RecordPage:
 class MetricPoint:
     occurred_at: datetime
     value: float
+    source: str | None = None
+    """None if the user typed it."""
 
 
 @dataclass(frozen=True)
@@ -100,9 +104,9 @@ class TwinService:
         end: datetime | None = None,
         condition_id: str | None = None,
     ) -> RecordPage:
-        """Without a kind, daily summaries are left out, which would bury the rest, and
-        so are documents, which are shown with what they are linked to, and
-        investigations, which have their own page. A document whose
+        """Without a kind, daily summaries and readings are left out, which would bury
+        the rest, and so are documents, which are shown with what they are linked to,
+        and investigations, which have their own page. A document whose
         content is not complete is never listed.
         ``name``, ``start``, ``end`` and ``condition_id`` narrow the list; the last one
         keeps the records linked to that condition."""
@@ -114,7 +118,7 @@ class TwinService:
                 or (
                     kind is None
                     and not isinstance(
-                        record.data, DailySummary | Document | Investigation
+                        record.data, DailySummary | Reading | Document | Investigation
                     )
                 )
             )
@@ -284,10 +288,12 @@ class TwinService:
     async def metrics(self, twin_id: str, days: int) -> list[MetricSeries]:
         """One series per metric over the last ``days`` days, oldest point first.
         Combines what the user typed with the days imported from trackers. Totals of
-        the day still going on are left out: they would look like a sudden drop."""
+        the day still going on are left out: they would look like a sudden drop.
+        When several trackers have the same metric, ``domain/sources.py`` picks one."""
         now = self._clock.now()
         since = now - timedelta(days=days)
         points: dict[Metric, list[MetricPoint]] = {metric: [] for metric in Metric}
+        imported: list[ImportedValue] = []
         for record in await self._health.all(twin_id):
             data = record.data
             if isinstance(data, DailySummary) and data.date > since.date():
@@ -295,13 +301,24 @@ class TwinService:
                 noon = datetime.combine(data.date, time(12), UTC)
                 for metric, value in data.metrics.items():
                     if metric not in DAY_TOTALS or data.date < now.date():
-                        points[metric].append(MetricPoint(noon, value))
+                        imported.append(
+                            ImportedValue(metric, data.source, data.date, noon, value)
+                        )
+            elif isinstance(data, Reading) and data.date_time >= since:
+                imported += [
+                    ImportedValue(metric, data.source, data.day, data.date_time, value)
+                    for metric, value in data.values.items()
+                ]
             elif (
                 isinstance(data, Measurement)
                 and data.metric is not None
                 and data.date_time >= since
             ):
                 points[data.metric].append(MetricPoint(data.date_time, data.value))
+        for item in preferred(imported):
+            points[item.metric].append(
+                MetricPoint(item.moment, item.value, item.source)
+            )
         for series in points.values():
             series.sort(key=lambda point: point.occurred_at)
         return [

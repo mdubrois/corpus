@@ -4,6 +4,12 @@ import Dialog from '../../shared/ui/Dialog';
 import { FormError } from '../../shared/ui/States';
 import { primary, subtle } from '../../shared/ui/styles';
 
+const texts = {
+  garmin: ['sources.syncFailed', 'sources.syncFailedHint', 'sources.openSettings'],
+  withings: ['withings.syncFailed', 'withings.syncFailedHint', 'withings.openSettings'],
+  calendar: ['calendar.syncFailed', 'calendar.syncFailedHint', 'calendar.openSettings'],
+} as const;
+
 /** Pop-up that says why the sync failed. The app goes on behind it. */
 export default function SyncFailure({
   source,
@@ -12,23 +18,21 @@ export default function SyncFailure({
   onSettings,
   onClose,
 }: {
-  source: 'garmin' | 'calendar';
+  source: keyof typeof texts;
   error: Error;
   onRetry: () => void;
   onSettings: () => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const calendar = source === 'calendar';
+  const [title, hint, settings] = texts[source];
   return (
-    <Dialog title={t(calendar ? 'calendar.syncFailed' : 'sources.syncFailed')} onClose={onClose}>
+    <Dialog title={t(title)} onClose={onClose}>
       <FormError error={error} />
-      <p className="mt-3 text-sm text-muted">
-        {t(calendar ? 'calendar.syncFailedHint' : 'sources.syncFailedHint')}
-      </p>
+      <p className="mt-3 text-sm text-muted">{t(hint)}</p>
       <div className="mt-4 flex flex-wrap justify-end gap-2">
         <button type="button" className={subtle} onClick={onSettings}>
-          {t(calendar ? 'calendar.openSettings' : 'sources.openSettings')}
+          {t(settings)}
         </button>
         <button type="button" className={primary} onClick={onRetry}>
           {t('common.retry')}

@@ -19,6 +19,7 @@ from fastapi import FastAPI, Request, Response, status
 from app.adapters.inbound.errors import error_response
 from app.application.ports.calendar import CalendarAttempt
 from app.application.ports.identity import SignInAttempt
+from app.application.ports.trackers import TrackerAttempt
 from app.config import Settings
 from app.domain.account import SESSION_ABSOLUTE_TTL
 from app.domain.records import PART_BYTES
@@ -41,6 +42,7 @@ _HEADERS = {
 _ATTEMPT_TTL = timedelta(minutes=10)
 _ATTEMPT_AUDIENCE = "corpus:sign-in"
 _CALENDAR_AUDIENCE = "corpus:calendar"
+_TRACKER_AUDIENCE = "corpus:tracker"
 _ALGORITHM = "HS256"
 
 
@@ -127,6 +129,7 @@ class Cookies:
         self.session_name = f"{prefix}corpus-session"
         self.attempt_name = f"{prefix}corpus-sign-in"
         self.calendar_name = f"{prefix}corpus-calendar"
+        self.tracker_name = f"{prefix}corpus-tracker"
 
     def set_session(self, response: Response, token: str) -> None:
         response.set_cookie(
@@ -208,6 +211,30 @@ class Cookies:
     def clear_calendar_attempt(self, response: Response) -> None:
         response.delete_cookie(
             self.calendar_name, httponly=True, secure=self._secure, samesite="strict"
+        )
+
+    def set_tracker_attempt(self, response: Response, attempt: TrackerAttempt) -> None:
+        """Strict, like the one of the calendar."""
+        response.set_cookie(
+            self.tracker_name,
+            self._sign(
+                {"state": attempt.state, "owner": attempt.owner}, _TRACKER_AUDIENCE
+            ),
+            max_age=int(_ATTEMPT_TTL.total_seconds()),
+            httponly=True,
+            secure=self._secure,
+            samesite="strict",
+        )
+
+    def read_tracker_attempt(self, request: Request) -> TrackerAttempt | None:
+        claims = self._read(request.cookies.get(self.tracker_name), _TRACKER_AUDIENCE)
+        if claims is None:
+            return None
+        return TrackerAttempt(state=claims["state"], owner=claims["owner"])
+
+    def clear_tracker_attempt(self, response: Response) -> None:
+        response.delete_cookie(
+            self.tracker_name, httponly=True, secure=self._secure, samesite="strict"
         )
 
     def _sign(self, claims: dict[str, str], audience: str) -> str:
