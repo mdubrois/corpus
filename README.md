@@ -1,6 +1,8 @@
 # corpus
 
-A private digital twin for health data: symptoms on a body view, measurements, medications and notes in one encrypted place, with an optional AI agent that helps prepare medical appointments. The interface is in French; more languages can be added.
+Corpus is an health assistant that helps you manage your health data:
+symptoms on a body view, measurements, medications and notes in one encrypted place,
+with an optional AI agent that helps prepare medical appointments.
 
 Corpus is not a medical device and does not replace professional advice.
 
