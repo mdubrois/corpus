@@ -17,4 +17,5 @@
 
 ### Changed
 
+- Replace the logo with the new Corpus icon on the sign-in page, in the left menu, in the browser tab and on the iOS home screen
 - Rename Appointments to Calendar in the left menu, and fit the whole calendar in the window
