@@ -1,24 +1,33 @@
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
 import type { Entry, Metric } from '../../shared/api/types';
 import { formatBytes, formatDay, formatNumber } from '../../shared/i18n/format';
 import { documentType } from '../documents/documentType';
-import { toDisplayed, useUnits } from '../metrics/metricDisplay';
+import { hasTwoUnits, toDisplayed, useUnits } from '../metrics/metricDisplay';
 
 /** Value of a measurement with its unit, in the user's unit system. */
 export function useMeasurementText(): (entry: Extract<Entry, { kind: 'measurement' }>) => string {
   const { system, unitOf } = useUnits();
   return ({ metric, value, unit }) => {
     const shown = metric ? toDisplayed(metric, value, system) : value;
-    return `${formatNumber(shown, metric === 'height' ? 1 : 2)} ${metric ? unitOf(metric) : unit}`;
+    return `${formatNumber(shown, metric && hasTwoUnits(metric) ? 1 : 2)} ${metric ? unitOf(metric) : unit}`;
   };
 }
+
+/** Title of an activity that the user has not named: its sport, then its title in the app
+ * it comes from. */
+export const activityTitle = (
+  { sport, source_title }: Extract<Entry, { kind: 'activity' }>,
+  t: TFunction,
+) => [t(`sport.${sport}`), source_title].filter(Boolean).join(' - ');
 
 /** Title and detail line of an entry, in the user's language. Old entries have no name:
  * what they are about is shown instead. */
 export function useEntryText(): (entry: Entry) => { title: string; detail: string } {
   const { t } = useTranslation();
   const measurementText = useMeasurementText();
+  const { system, unitOf } = useUnits();
   const join = (...parts: (string | false | null | undefined)[]) =>
     parts.filter(Boolean).join(' · ');
   const period = (end: string | null) =>
@@ -63,20 +72,25 @@ export function useEntryText(): (entry: Entry) => { title: string; detail: strin
         const sport = t(`sport.${entry.sport}`);
         const minutes = (Date.parse(entry.end_time) - Date.parse(entry.start_time)) / 60_000;
         return {
-          title: entry.name,
+          title: entry.name || activityTitle(entry, t),
           detail: join(
-            entry.name !== sport && sport,
+            entry.name && entry.name !== sport && sport,
             t('entry.minutes', { value: formatNumber(minutes) }),
             entry.distance_m !== null &&
               t('entry.kilometres', { value: formatNumber(entry.distance_m / 1000, 1) }),
+            entry.average_heart_rate_bpm != null &&
+              `${formatNumber(entry.average_heart_rate_bpm)} ${t('unit.resting_heart_rate')}`,
+            entry.calories_kcal !== null &&
+              `${formatNumber(entry.calories_kcal)} ${t('unit.active_calories')}`,
             entry.description,
           ),
         };
       }
       case 'daily_summary': {
-        const value = (metric: Metric, amount: number | null | undefined) =>
+        const value = (metric: Metric, amount: number | null | undefined, digits = 0) =>
           amount != null &&
-          `${t(`metric.${metric}`)} ${formatNumber(amount)} ${t(`unit.${metric}`)}`;
+          `${t(`metric.${metric}`)} ${formatNumber(toDisplayed(metric, amount, system), digits)} ${unitOf(metric)}`;
+        const asleep = entry.sleep?.duration_s;
         const { steps, floors, intensity_minutes: intensity } = entry;
         return {
           title: t('entry.dailySummary', { source: t(`sources.${entry.source}`) }),
@@ -95,6 +109,8 @@ export function useEntryText(): (entry: Entry) => { title: string; detail: strin
             value('body_battery', entry.body_battery?.max),
             value('respiration', entry.respiration?.average),
             value('spo2', entry.spo2?.average_pct),
+            value('sleep_hours', asleep && asleep / 3600, 1),
+            value('weight', entry.weight?.weight_kg, 1),
           ),
         };
       }

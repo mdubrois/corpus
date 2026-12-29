@@ -393,6 +393,10 @@ class BodyZone(StrEnum):
 class Metric(StrEnum):
     RESTING_HEART_RATE = "resting_heart_rate"
     SLEEP_HOURS = "sleep_hours"
+    DEEP_SLEEP_HOURS = "deep_sleep_hours"
+    REM_SLEEP_HOURS = "rem_sleep_hours"
+    AWAKE_MINUTES = "awake_minutes"
+    SLEEP_SCORE = "sleep_score"
     STEPS = "steps"
     ACTIVE_CALORIES = "active_calories"
     INTENSITY_MINUTES = "intensity_minutes"
@@ -400,12 +404,17 @@ class Metric(StrEnum):
     BODY_BATTERY = "body_battery"
     RESPIRATION = "respiration"
     SPO2 = "spo2"
+    WEIGHT = "weight"
     HEIGHT = "height"
 
 
 METRIC_BOUNDS: dict[Metric, tuple[float, float]] = {
     Metric.RESTING_HEART_RATE: (20, 250),
     Metric.SLEEP_HOURS: (0, 24),
+    Metric.DEEP_SLEEP_HOURS: (0, 24),
+    Metric.REM_SLEEP_HOURS: (0, 24),
+    Metric.AWAKE_MINUTES: (0, 1440),
+    Metric.SLEEP_SCORE: (0, 100),
     Metric.STEPS: (0, 200_000),
     Metric.ACTIVE_CALORIES: (0, 50_000),
     Metric.INTENSITY_MINUTES: (0, 1440),
@@ -413,11 +422,16 @@ METRIC_BOUNDS: dict[Metric, tuple[float, float]] = {
     Metric.BODY_BATTERY: (0, 100),
     Metric.RESPIRATION: (1, 100),
     Metric.SPO2: (1, 100),
+    Metric.WEIGHT: (1, 500),
     Metric.HEIGHT: (30, 280),
 }
 METRIC_UNITS: dict[Metric, str] = {
     Metric.RESTING_HEART_RATE: "bpm",
     Metric.SLEEP_HOURS: "h",
+    Metric.DEEP_SLEEP_HOURS: "h",
+    Metric.REM_SLEEP_HOURS: "h",
+    Metric.AWAKE_MINUTES: "min",
+    Metric.SLEEP_SCORE: "/100",
     Metric.STEPS: "steps",
     Metric.ACTIVE_CALORIES: "kcal",
     Metric.INTENSITY_MINUTES: "min",
@@ -425,6 +439,7 @@ METRIC_UNITS: dict[Metric, str] = {
     Metric.BODY_BATTERY: "/100",
     Metric.RESPIRATION: "/min",
     Metric.SPO2: "%",
+    Metric.WEIGHT: "kg",
     Metric.HEIGHT: "cm",
 }
 
@@ -443,6 +458,16 @@ class Sport(StrEnum):
     STRENGTH = "strength"
     YOGA = "yoga"
     PILATES = "pilates"
+    CARDIO = "cardio"
+    ROWING = "rowing"
+    CLIMBING = "climbing"
+    WINTER_SPORTS = "winter_sports"
+    RACKET_SPORTS = "racket_sports"
+    TEAM_SPORTS = "team_sports"
+    MARTIAL_ARTS = "martial_arts"
+    GOLF = "golf"
+    BREATHWORK = "breathwork"
+    MULTISPORT = "multisport"
     OTHER = "other"
 
 
@@ -502,6 +527,8 @@ class Symptom:
     pin: BodyPin | None = None
     """Set when placed on the 3D body; the zone is then the closest one."""
     condition_ids: list[str] = field(default_factory=list)
+    activity_ids: list[str] = field(default_factory=list)
+    """Those it appeared in, or is related to."""
     kind: Literal["symptom"] = "symptom"
 
     def __post_init__(self) -> None:
@@ -607,7 +634,9 @@ class FoodSupplement:
 
 @dataclass(frozen=True, kw_only=True)
 class Activity:
-    """One session of sport or wellness."""
+    """One session of sport or wellness, typed by the user or imported. An imported one
+    has no name until the user gives it one: its sport and ``source_title`` are shown
+    instead, so that the sport follows the language of the app."""
 
     name: str
     sport: Sport
@@ -616,14 +645,47 @@ class Activity:
     description: str = ""
     distance_m: float | None = None
     calories_kcal: float | None = None
+    source: str | None = None
+    """Tracker it was imported from. None if typed by the user."""
+    source_ref: str | None = None
+    """Keyed hash of its id there."""
+    source_title: str = ""
+    """Its title there, which often starts with a place."""
+    source_url: str | None = None
+    """Its page there, which can be public and name the user: only shown to them, and
+    never given to the health agent nor put in an export."""
+    # Below: only given by a source, which leaves out what it does not know.
+    duration_s: float | None = None
+    """Without the pauses."""
+    average_speed_mps: float | None = None
+    max_speed_mps: float | None = None
+    elevation_gain_m: float | None = None
+    average_heart_rate_bpm: int | None = None
+    max_heart_rate_bpm: int | None = None
+    heart_rate_zones_s: list[int] | None = None
+    """Seconds in each of the five zones, from the easiest."""
+    vo2_max: float | None = None
+    aerobic_effect: float | None = None
+    anaerobic_effect: float | None = None
+    """Both from 0 to 5."""
+    training_load: float | None = None
+    moderate_minutes: int | None = None
+    vigorous_minutes: int | None = None
+    body_battery_change: int | None = None
     kind: Literal["activity"] = "activity"
 
     def __post_init__(self) -> None:
         _check_text(self.name, self.description)
+        _check_text(self.source_title)
         _check_period(self.start_time, self.end_time)
         for value in (self.distance_m, self.calories_kcal):
             if value is not None and not (isfinite(value) and value >= 0):
                 raise InvalidInput("invalid_input")
+
+    def with_texts_of(self, other: "Activity") -> "Activity":
+        """On an imported activity, the texts belong to the user and the rest to the
+        source."""
+        return replace(self, name=other.name, description=other.description)
 
 
 class AppointmentCategory(StrEnum):
@@ -877,6 +939,31 @@ class DailySpo2:
 
 
 @dataclass(frozen=True, kw_only=True)
+class DailySleep:
+    """The night that ended on that day."""
+
+    start_time: datetime | None = None
+    end_time: datetime | None = None
+    duration_s: int | None = None
+    """Asleep: without the time awake, nor the naps."""
+    deep_s: int | None = None
+    light_s: int | None = None
+    rem_s: int | None = None
+    awake_s: int | None = None
+    awake_count: int | None = None
+    nap_s: int | None = None
+    score: int | None = None
+    """From 0 to 100."""
+
+
+@dataclass(frozen=True, kw_only=True)
+class DailyWeight:
+    """Last weighing of the day."""
+
+    weight_kg: float | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
 class DailySummary:
     """One day of tracker data. One record per date and source."""
 
@@ -892,6 +979,8 @@ class DailySummary:
     body_battery: DailyBodyBattery | None = None
     respiration: DailyRespiration | None = None
     spo2: DailySpo2 | None = None
+    sleep: DailySleep | None = None
+    weight: DailyWeight | None = None
     kind: Literal["daily_summary"] = "daily_summary"
 
     @property
@@ -900,6 +989,7 @@ class DailySummary:
         minutes = self.intensity_minutes
         battery = self.body_battery
         breaths = self.respiration
+        sleep = self.sleep or DailySleep()
         values: dict[Metric, float | None] = {
             Metric.STEPS: self.steps.count if self.steps else None,
             Metric.RESTING_HEART_RATE: self.heart_rate.resting_bpm
@@ -915,8 +1005,18 @@ class DailySummary:
             Metric.BODY_BATTERY: battery.max if battery else None,
             Metric.RESPIRATION: breaths.average if breaths else None,
             Metric.SPO2: self.spo2.average_pct if self.spo2 else None,
+            Metric.SLEEP_HOURS: _divided(sleep.duration_s, 3600),
+            Metric.DEEP_SLEEP_HOURS: _divided(sleep.deep_s, 3600),
+            Metric.REM_SLEEP_HOURS: _divided(sleep.rem_s, 3600),
+            Metric.AWAKE_MINUTES: _divided(sleep.awake_s, 60),
+            Metric.SLEEP_SCORE: sleep.score,
+            Metric.WEIGHT: self.weight.weight_kg if self.weight else None,
         }
         return {metric: v for metric, v in values.items() if v is not None}
+
+
+def _divided(seconds: int | None, unit: int) -> float | None:
+    return None if seconds is None else round(seconds / unit, 2)
 
 
 UserEntry = (
@@ -985,8 +1085,11 @@ class HealthRecord:
 
     def is_named(self, words: str) -> bool:
         """Whether the name has all these words, or parts of words. Case and accents
-        do not count. For a document, the words written in it count too."""
+        do not count. For a document, the words written in it count too, and for an
+        activity, those of its title in the source."""
         name = getattr(self.data, "name", "")
+        if isinstance(self.data, Activity):
+            name = f"{name}\n{self.data.source_title}"
         if isinstance(self.data, Document) and self.data.text:
             name = f"{name}\n{self.data.text}"
         name = fold(name)
@@ -997,7 +1100,7 @@ class HealthRecord:
         """Whether it comes from a connector: its source has the last word."""
         data = self.data
         return isinstance(data, DailySummary) or (
-            isinstance(data, Appointment) and data.source is not None
+            isinstance(data, Activity | Appointment) and data.source is not None
         )
 
     def concerns(self, since: datetime) -> bool:
@@ -1101,9 +1204,10 @@ def without_links_to(
 
 
 def check_entry(data: UserEntry | Document, now: datetime) -> None:
-    """Rules for what a user writes: a name, and no date in the future except for
-    appointments and planned ends."""
-    if not data.name.strip():
+    """Rules for what a user writes: a name, except for an imported activity, and no
+    date in the future except for appointments and planned ends."""
+    imported = isinstance(data, Activity) and data.source is not None
+    if not data.name.strip() and not imported:
         raise InvalidInput("empty_name")
     if isinstance(data, Document):
         return

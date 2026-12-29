@@ -24,18 +24,22 @@ from app.application.journal import TEXT_PAGE, JournalReader
 from app.application.twin import TwinService
 from app.domain.records import (
     AGENT,
+    Activity,
     Analysis,
     Appointment,
     BodyPin,
     BodyZone,
     Condition,
     DailyHeartRate,
+    DailySleep,
     DailySummary,
+    DailyWeight,
     Document,
     DocumentType,
     HealthRecord,
     Note,
     RecordData,
+    Sport,
     Symptom,
 )
 from tests.support import T0, FakeClock
@@ -217,6 +221,46 @@ async def test_metrics_come_from_the_watch(journal: Journal) -> None:
     assert series["metric"] == "resting_heart_rate"
     assert (series["average"], series["change"]) == (55, 10)
     assert series["points"] == [["2026-01-13", 50], ["2026-01-14", 60]]
+
+
+async def test_sleep_weight_and_activities_are_read(journal: Journal) -> None:
+    await journal.add(
+        DailySummary(
+            date=(T0 - timedelta(days=1)).date(),
+            source="garmin",
+            sleep=DailySleep(duration_s=27_000, deep_s=5400, score=81),
+            weight=DailyWeight(weight_kg=70.5),
+        )
+    )
+    await journal.add(
+        Activity(
+            name="",
+            sport=Sport.CYCLING,
+            start_time=T0,
+            end_time=T0,
+            source="garmin",
+            source_ref="hash-of-the-id",
+            source_title="Village Cycling",
+            source_url="https://garmin.example/555",
+            average_heart_rate_bpm=140,
+            training_load=90.5,
+        )
+    )
+    async with await journal.client() as client:
+        metrics = await call(client, "read_metrics", days=7)
+        entries = await call(client, "list_entries", kind="activity")
+    assert {series["metric"]: series["average"] for series in metrics} == {
+        "sleep_hours": 7.5,
+        "deep_sleep_hours": 1.5,
+        "sleep_score": 81,
+        "weight": 70.5,
+    }
+    [activity] = entries["items"]
+    assert activity["sport"] == "cycling"
+    assert activity["average_heart_rate_bpm"] == 140
+    assert activity["training_load"] == 90.5
+    for hidden in ("hash-of-the-id", "Village", "garmin.example"):
+        assert hidden not in json.dumps(entries)
 
 
 async def test_a_note_of_a_discussion_is_told_apart(journal: Journal) -> None:

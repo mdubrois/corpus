@@ -28,6 +28,10 @@ _SHARED = (
     *("name", "description", "category", "zone", "severity"),
     *("date_time", "start_date", "end_date", "start_time", "end_time"),
     *("value", "unit", "metric", "sport", "distance_m", "calories_kcal"),
+    *("duration_s", "average_speed_mps", "max_speed_mps", "elevation_gain_m"),
+    *("average_heart_rate_bpm", "max_heart_rate_bpm", "heart_rate_zones_s"),
+    *("vo2_max", "aerobic_effect", "anaerobic_effect", "training_load"),
+    *("moderate_minutes", "vigorous_minutes", "body_battery_change"),
     *("ingredients", "posology"),
     *(
         name
@@ -36,7 +40,7 @@ _SHARED = (
     ),
 )
 """The only fields that the agent sees: a field added later stays out until it is
-listed. Left out on purpose: authors (they hold the twin id), locations, calendar ids,
+listed. Left out on purpose: authors (they hold the twin id), locations, source ids,
 3D pins and file names in the storage."""
 _LEFT_OUT = (Analysis, DailySummary, Investigation)
 """Its own past answers are no evidence, and the days of a tracker are given as

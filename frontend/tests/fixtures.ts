@@ -31,6 +31,7 @@ export const symptom: Extract<Entry, { kind: 'symptom' }> = {
   severity: 4,
   description: 'Gêne après une marche',
   condition_ids: [],
+  activity_ids: [],
 };
 
 export const document: Extract<Entry, { kind: 'document' }> = {
@@ -76,6 +77,40 @@ export const garminDay: Entry = {
   body_battery: null,
   respiration: null,
   spo2: null,
+  sleep: {
+    start_time: '2026-01-14T22:30:00Z',
+    end_time: '2026-01-15T06:30:00Z',
+    duration_s: 27000,
+    deep_s: 5400,
+    light_s: 16200,
+    rem_s: 5400,
+    awake_s: 1800,
+    awake_count: 2,
+    nap_s: null,
+    score: 81,
+  },
+  weight: { weight_kg: 70.5 },
+};
+
+/** Values that only an imported activity has. */
+export const typedActivity = {
+  source: null,
+  source_title: '',
+  source_url: null,
+  duration_s: null,
+  average_speed_mps: null,
+  max_speed_mps: null,
+  elevation_gain_m: null,
+  average_heart_rate_bpm: null,
+  max_heart_rate_bpm: null,
+  heart_rate_zones_s: null,
+  vo2_max: null,
+  aerobic_effect: null,
+  anaerobic_effect: null,
+  training_load: null,
+  moderate_minutes: null,
+  vigorous_minutes: null,
+  body_battery_change: null,
 };
 
 export const calendarOff: CalendarStatus = { connected: false, last_synced_at: null };

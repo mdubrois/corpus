@@ -731,7 +731,7 @@ export interface paths {
     post?: never;
     /**
      * Disconnect Tracker
-     * @description Forget the key. The days already imported stay.
+     * @description Forget the key. What was already imported stays.
      */
     delete: operations['disconnect_tracker_api_trackers__source__delete'];
     options?: never;
@@ -750,7 +750,7 @@ export interface paths {
     put?: never;
     /**
      * Sync Tracker
-     * @description Import the days that are new or still changing; the last year the first time.
+     * @description Import what is new or still changing; the last year the first time.
      */
     post: operations['sync_tracker_api_trackers__source__sync_post'];
     delete?: never;
@@ -830,7 +830,11 @@ export interface components {
   schemas: {
     /** ActivityRequest */
     ActivityRequest: {
-      /** Name */
+      /**
+       * Name
+       * @description Only an imported one can have none.
+       * @default
+       */
       name: string;
       /**
        * Description
@@ -899,6 +903,55 @@ export interface components {
       distance_m: number | null;
       /** Calories Kcal */
       calories_kcal: number | null;
+      /**
+       * Source
+       * @description Set if imported: only its name and description can be changed.
+       */
+      source: 'garmin' | null;
+      /**
+       * Source Title
+       * @description Its title there; empty if none.
+       */
+      source_title: string;
+      /**
+       * Source Url
+       * @description Its page there, if imported.
+       */
+      source_url: string | null;
+      /**
+       * Duration S
+       * @description Without the pauses.
+       */
+      duration_s: number | null;
+      /** Average Speed Mps */
+      average_speed_mps: number | null;
+      /** Max Speed Mps */
+      max_speed_mps: number | null;
+      /** Elevation Gain M */
+      elevation_gain_m: number | null;
+      /** Average Heart Rate Bpm */
+      average_heart_rate_bpm: number | null;
+      /** Max Heart Rate Bpm */
+      max_heart_rate_bpm: number | null;
+      /**
+       * Heart Rate Zones S
+       * @description Seconds in each of the five zones, from the easiest.
+       */
+      heart_rate_zones_s: number[] | null;
+      /** Vo2 Max */
+      vo2_max: number | null;
+      /** Aerobic Effect */
+      aerobic_effect: number | null;
+      /** Anaerobic Effect */
+      anaerobic_effect: number | null;
+      /** Training Load */
+      training_load: number | null;
+      /** Moderate Minutes */
+      moderate_minutes: number | null;
+      /** Vigorous Minutes */
+      vigorous_minutes: number | null;
+      /** Body Battery Change */
+      body_battery_change: number | null;
     };
     /** AnalysisRequest */
     AnalysisRequest: {
@@ -1702,6 +1755,29 @@ export interface components {
       /** Max */
       max: number | null;
     };
+    /** DailySleepResponse */
+    DailySleepResponse: {
+      /** Start Time */
+      start_time: string | null;
+      /** End Time */
+      end_time: string | null;
+      /** Duration S */
+      duration_s: number | null;
+      /** Deep S */
+      deep_s: number | null;
+      /** Light S */
+      light_s: number | null;
+      /** Rem S */
+      rem_s: number | null;
+      /** Awake S */
+      awake_s: number | null;
+      /** Awake Count */
+      awake_count: number | null;
+      /** Nap S */
+      nap_s: number | null;
+      /** Score */
+      score: number | null;
+    };
     /** DailySpo2Response */
     DailySpo2Response: {
       /** Average Pct */
@@ -1761,6 +1837,14 @@ export interface components {
       body_battery: components['schemas']['DailyBodyBatteryResponse'] | null;
       respiration: components['schemas']['DailyRespirationResponse'] | null;
       spo2: components['schemas']['DailySpo2Response'] | null;
+      /** @description The night that ended on that day. */
+      sleep: components['schemas']['DailySleepResponse'] | null;
+      weight: components['schemas']['DailyWeightResponse'] | null;
+    };
+    /** DailyWeightResponse */
+    DailyWeightResponse: {
+      /** Weight Kg */
+      weight_kg: number | null;
     };
     /** DevSignInRequest */
     DevSignInRequest: {
@@ -2417,6 +2501,10 @@ export interface components {
     Metric:
       | 'resting_heart_rate'
       | 'sleep_hours'
+      | 'deep_sleep_hours'
+      | 'rem_sleep_hours'
+      | 'awake_minutes'
+      | 'sleep_score'
       | 'steps'
       | 'active_calories'
       | 'intensity_minutes'
@@ -2424,6 +2512,7 @@ export interface components {
       | 'body_battery'
       | 'respiration'
       | 'spo2'
+      | 'weight'
       | 'height';
     /** MetricPointResponse */
     MetricPointResponse: {
@@ -2747,6 +2836,16 @@ export interface components {
       | 'strength'
       | 'yoga'
       | 'pilates'
+      | 'cardio'
+      | 'rowing'
+      | 'climbing'
+      | 'winter_sports'
+      | 'racket_sports'
+      | 'team_sports'
+      | 'martial_arts'
+      | 'golf'
+      | 'breathwork'
+      | 'multisport'
       | 'other';
     /** StepLine */
     StepLine: {
@@ -2808,6 +2907,11 @@ export interface components {
        * @default []
        */
       condition_ids: string[];
+      /**
+       * Activity Ids
+       * @default []
+       */
+      activity_ids: string[];
     };
     /** SymptomResponse */
     SymptomResponse: {
@@ -2846,6 +2950,8 @@ export interface components {
       pin?: components['schemas']['BodyPinResponse'] | null;
       /** Condition Ids */
       condition_ids: string[];
+      /** Activity Ids */
+      activity_ids: string[];
     };
     /** ThoughtLine */
     ThoughtLine: {

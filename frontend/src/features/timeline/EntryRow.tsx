@@ -34,6 +34,7 @@ import { conditionIds } from '../entries/entryForm';
 import ImportedAppointmentDialog from '../entries/ImportedAppointmentDialog';
 import { useConditionNames, useDeleteEntry, useHideAppointment } from '../entries/useEntries';
 import { useEntryText } from '../entries/useEntryText';
+import { sportIcons } from '../entries/sportIcons';
 import { useShell } from '../layout/shellContext';
 import EntryDetails from './EntryDetails';
 
@@ -75,9 +76,12 @@ export default function EntryRow({
   const [detailed, setDetailed] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [correcting, setCorrecting] = useState(false);
-  const Icon = icons[entry.kind];
+  const Icon = entry.kind === 'activity' ? sportIcons[entry.sport] : icons[entry.kind];
+  const activityUrl = entry.kind === 'activity' ? entry.source_url : null;
   const appointment = entry.kind === 'appointment' ? entry : null;
-  const imported = entry.kind === 'daily_summary' || Boolean(appointment?.source);
+  const imported =
+    entry.kind === 'daily_summary' ||
+    ((entry.kind === 'activity' || entry.kind === 'appointment') && Boolean(entry.source));
   const VisibilityIcon = appointment?.hidden ? EyeOff : Eye; // what it is now
   const action = `${subtle} relative z-10 size-11 px-0`; // above the area that opens the details
 
@@ -99,7 +103,7 @@ export default function EntryRow({
 
   return (
     <li className="group relative flex flex-wrap items-center justify-between gap-2 py-3">
-      <div className="flex min-w-0 flex-1 items-center gap-3">
+      <div className="flex min-w-0 flex-1 items-start gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-lavender text-violet">
           <Icon size={17} aria-hidden="true" />
         </span>
@@ -178,6 +182,17 @@ export default function EntryRow({
             <ExternalLink size={16} aria-hidden="true" />
           </a>
         )}
+        {activityUrl && (
+          <a
+            href={activityUrl}
+            target="_blank"
+            rel="noreferrer"
+            className={action}
+            aria-label={t('entry.openActivity', { title })}
+          >
+            <ExternalLink size={16} aria-hidden="true" />
+          </a>
+        )}
         {editable && appointment && (
           <button
             type="button"
@@ -189,13 +204,15 @@ export default function EntryRow({
             <VisibilityIcon size={16} aria-hidden="true" />
           </button>
         )}
-        {editable && (appointment || !imported) && entry.kind !== 'analysis' && (
+        {editable && entry.kind !== 'daily_summary' && entry.kind !== 'analysis' && (
           <button
             type="button"
             className={action}
             aria-label={t('timeline.editEntry', { title })}
             onClick={() =>
-              imported || entry.kind === 'document' ? setCorrecting(true) : openEntry({ entry })
+              (imported && appointment) || entry.kind === 'document'
+                ? setCorrecting(true)
+                : openEntry({ entry })
             }
           >
             <Pencil size={16} />

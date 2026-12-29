@@ -76,11 +76,16 @@ FRANCE_MEDICATIONS_MAX_QUERY_WORDS = 6
 
 # Garmin Connect
 GARMIN_SOURCE_ID = "garmin"
+GARMIN_ACTIVITY_URL = "https://connect.garmin.com/app/activity"
 # Garmin answers a request for a whole year with an error 500.
 GARMIN_DAYS_PER_REQUEST = 90
-# Per request. A first sync makes six: all of them fit in the 120 s of the Vercel
-# function.
+# Sleep has much more detail per day: smaller answers.
+GARMIN_NIGHTS_PER_REQUEST = 28
+GARMIN_ACTIVITIES_PER_REQUEST = 100
+# Per request, and for a whole sync: it must end well before the 300 s of the Vercel
+# function. A first sync makes about thirty requests.
 GARMIN_TIMEOUT_SECONDS = 15
+GARMIN_SYNC_SECONDS = 200
 
 # OpenRouter: every request to a model goes through it
 OPENROUTER_API_URL = "https://openrouter.ai/api"

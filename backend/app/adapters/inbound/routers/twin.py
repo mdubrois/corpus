@@ -100,6 +100,7 @@ async def _to_domain(body: EntryRequest, container: Container) -> UserEntry:
                 severity=body.severity,
                 pin=_pin(body.pin),
                 condition_ids=unique_ids(body.condition_ids),
+                activity_ids=unique_ids(body.activity_ids),
             )
         case NoteRequest():
             return Note(

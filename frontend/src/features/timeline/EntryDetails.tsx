@@ -15,6 +15,7 @@ import { entryDate, formatEntryDate, isDayOnly } from '../entries/entryDate';
 import { conditionIds } from '../entries/entryForm';
 import { useAllEntries } from '../entries/useEntries';
 import { useEntryText, useMeasurementText } from '../entries/useEntryText';
+import { toDisplayed, useUnits } from '../metrics/metricDisplay';
 
 const DocumentView = lazy(() => import('../documents/DocumentView'));
 
@@ -158,16 +159,23 @@ type Row = [name: string, value: string | false | null | undefined];
 function useRows(): (entry: Exclude<Entry, { kind: 'analysis' }>) => Row[] {
   const { t } = useTranslation();
   const measurementText = useMeasurementText();
+  const { system, unitOf } = useUnits();
   const day = (value: string) => formatDay(value, { dateStyle: 'long' });
+  const time = (value: string) => formatDate(value, { timeStyle: 'short' });
   const moment = (value: string) => formatDate(value, { dateStyle: 'long', timeStyle: 'short' });
   const kilometres = (metres: number | null | undefined) =>
     metres != null && t('entry.kilometres', { value: formatNumber(metres / 1000, 1) });
   /** The values that are known, each with its name: "min 50 · max 140 bpm". */
-  const values = (unit: string, ...parts: [string, number | null | undefined][]) => {
-    const known = parts.filter(([, value]) => value != null);
-    const text = known.map(([name, value]) => `${name} ${formatNumber(value ?? 0)}`).join(' · ');
+  const values = (unit: string, ...parts: [string, number | false | null | undefined][]) => {
+    const known = parts.filter(([, value]) => value != null && value !== false);
+    const text = known.map(([name, value]) => `${name} ${formatNumber(value || 0)}`).join(' · ');
     return text && `${text} ${unit}`.trim();
   };
+
+  const inMinutes = (seconds: number | null | undefined) => seconds != null && seconds / 60;
+  const minutes = (seconds: number | null | undefined) =>
+    seconds != null && t('entry.minutes', { value: formatNumber(seconds / 60) });
+  const kmh = (speed: number | null | undefined) => speed != null && speed * 3.6;
 
   const when = (entry: Exclude<Entry, { kind: 'analysis' }>): Row[] => {
     if ('start_date' in entry)
@@ -202,15 +210,79 @@ function useRows(): (entry: Exclude<Entry, { kind: 'analysis' }>) => Row[] {
           [t('details.ingredients'), formatList(entry.ingredients)],
         ];
       case 'activity': {
-        const minutes = (Date.parse(entry.end_time) - Date.parse(entry.start_time)) / 60_000;
+        const seconds = (Date.parse(entry.end_time) - Date.parse(entry.start_time)) / 1000;
         return [
+          [t('details.source'), entry.source && t(`sources.${entry.source}`)],
           [t('entry.sport'), t(`sport.${entry.sport}`)],
-          [t('details.duration'), t('entry.minutes', { value: formatNumber(minutes) })],
+          [t('details.duration'), minutes(seconds)],
+          [t('details.movingTime'), minutes(entry.duration_s)],
           [t('details.distance'), kilometres(entry.distance_m)],
           [
             t('details.calories'),
             entry.calories_kcal !== null &&
               `${formatNumber(entry.calories_kcal)} ${t('unit.active_calories')}`,
+          ],
+          [
+            t('details.speed'),
+            values(
+              t('details.speedUnit'),
+              [t('details.average'), kmh(entry.average_speed_mps)],
+              [t('details.max'), kmh(entry.max_speed_mps)],
+            ),
+          ],
+          [
+            t('details.elevation'),
+            entry.elevation_gain_m != null &&
+              t('details.metres', { value: formatNumber(entry.elevation_gain_m) }),
+          ],
+          [
+            t('details.heartRate'),
+            values(
+              t('unit.resting_heart_rate'),
+              [t('details.average'), entry.average_heart_rate_bpm],
+              [t('details.max'), entry.max_heart_rate_bpm],
+            ),
+          ],
+          [
+            t('details.zones'),
+            values(
+              t('unit.intensity_minutes'),
+              ...(entry.heart_rate_zones_s ?? []).map((time, index): [string, number | false] => [
+                t('details.zone', { number: index + 1 }),
+                inMinutes(time),
+              ]),
+            ),
+          ],
+          [
+            t('metric.intensity_minutes'),
+            values(
+              t('unit.intensity_minutes'),
+              [t('details.moderate'), entry.moderate_minutes],
+              [t('details.vigorous'), entry.vigorous_minutes],
+            ),
+          ],
+          [
+            t('details.vo2Max'),
+            entry.vo2_max != null && `${formatNumber(entry.vo2_max, 1)} ${t('details.vo2MaxUnit')}`,
+          ],
+          [
+            t('details.trainingEffect'),
+            [
+              entry.aerobic_effect != null &&
+                `${t('details.aerobic')} ${formatNumber(entry.aerobic_effect, 1)}`,
+              entry.anaerobic_effect != null &&
+                `${t('details.anaerobic')} ${formatNumber(entry.anaerobic_effect, 1)}`,
+            ]
+              .filter(Boolean)
+              .join(' · '),
+          ],
+          [
+            t('details.trainingLoad'),
+            entry.training_load != null && formatNumber(entry.training_load),
+          ],
+          [
+            t('details.bodyBatteryChange'),
+            entry.body_battery_change != null && formatNumber(entry.body_battery_change),
           ],
         ];
       }
@@ -221,7 +293,7 @@ function useRows(): (entry: Exclude<Entry, { kind: 'analysis' }>) => Row[] {
           [t('details.source'), entry.source && t('calendar.title')],
         ];
       case 'daily_summary': {
-        const { steps, floors, calories, stress, respiration, spo2 } = entry;
+        const { steps, floors, calories, stress, respiration, spo2, sleep, weight } = entry;
         const { heart_rate: heart, intensity_minutes: intensity, body_battery: battery } = entry;
         const [min, max, average] = [t('details.min'), t('details.max'), t('details.average')];
         const resting = t('details.resting');
@@ -288,6 +360,38 @@ function useRows(): (entry: Exclude<Entry, { kind: 'analysis' }>) => Row[] {
           [
             t('metric.spo2'),
             values(t('unit.spo2'), [average, spo2?.average_pct], [min, spo2?.min_pct]),
+          ],
+          [
+            t('details.night'),
+            sleep?.start_time &&
+              sleep.end_time &&
+              t('details.nightTimes', { start: time(sleep.start_time), end: time(sleep.end_time) }),
+          ],
+          [
+            t('metric.sleep_hours'),
+            sleep?.duration_s != null &&
+              `${formatNumber(sleep.duration_s / 3600, 1)} ${t('unit.sleep_hours')}`,
+          ],
+          [
+            t('details.sleepStages'),
+            values(
+              t('unit.awake_minutes'),
+              [t('details.deep'), inMinutes(sleep?.deep_s)],
+              [t('details.light'), inMinutes(sleep?.light_s)],
+              [t('details.rem'), inMinutes(sleep?.rem_s)],
+            ),
+          ],
+          [t('metric.awake_minutes'), minutes(sleep?.awake_s)],
+          [t('details.awakeCount'), sleep?.awake_count != null && formatNumber(sleep.awake_count)],
+          [t('details.nap'), minutes(sleep?.nap_s)],
+          [
+            t('metric.sleep_score'),
+            sleep?.score != null && `${formatNumber(sleep.score)} ${t('unit.sleep_score')}`,
+          ],
+          [
+            t('metric.weight'),
+            weight?.weight_kg != null &&
+              `${formatNumber(toDisplayed('weight', weight.weight_kg, system), 1)} ${unitOf('weight')}`,
           ],
         ];
       }

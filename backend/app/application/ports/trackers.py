@@ -7,8 +7,8 @@ from datetime import date
 from typing import Protocol
 
 # local imports
-from app.domain.records import DailySummary, HealthRecord
-from app.domain.tracker import Connections
+from app.domain.records import HealthRecord
+from app.domain.tracker import Connections, TrackerData
 
 
 class TrackerSource(Protocol):
@@ -22,10 +22,8 @@ class TrackerSource(Protocol):
 
     async def check_key(self, api_key: str) -> None: ...
 
-    async def daily_summaries(
-        self, api_key: str, start: date, end: date
-    ) -> list[DailySummary]:
-        """Days that have data, from ``start`` to ``end`` included."""
+    async def read(self, api_key: str, start: date, end: date) -> TrackerData:
+        """Days that have data and activities, from ``start`` to ``end`` included."""
         ...
 
 

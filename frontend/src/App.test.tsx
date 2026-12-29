@@ -11,6 +11,7 @@ import {
   importedAppointment,
   makeSession,
   symptom,
+  typedActivity,
 } from '../tests/fixtures';
 import { renderWithProviders } from '../tests/render';
 import { AppRoutes } from './App';
@@ -131,7 +132,7 @@ describe('consent', () => {
     );
     open('/');
     await userEvent.click(await screen.findByRole('button', { name: 'J’accepte' }));
-    expect(mocked.recordConsent).toHaveBeenCalledWith('health_storage', true, '2026-12-28.5');
+    expect(mocked.recordConsent).toHaveBeenCalledWith('health_storage', true, '2026-12-29.2');
     expect(mocked.entries).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Ajouter une entrée' })).toBeNull();
   });
@@ -399,6 +400,7 @@ describe('signed in', () => {
           end_time: '2026-01-11T10:30:00Z',
           distance_m: 32500,
           calories_kcal: null,
+          ...typedActivity,
         },
       ],
     });
@@ -1118,7 +1120,102 @@ it('shows every known value of an imported day', async () => {
   await userEvent.click(await screen.findByRole('button', { name: /^Bilan quotidien/ }));
   const dialog = within(screen.getByRole('dialog'));
   expect(dialog.getByText('au repos 55 · min 50 · max 140 bpm')).toBeInTheDocument();
+  expect(dialog.getByText('profond 90 · léger 270 · paradoxal 90 min')).toBeInTheDocument();
+  expect(dialog.getByText('70,5 kg')).toBeInTheDocument();
   expect(dialog.queryByText('Stress')).toBeNull(); // not given by the watch
+});
+
+it('shows an imported activity by its sport and title, and only lets its texts change', async () => {
+  const activity: Entry = {
+    ...typedActivity,
+    id: 'a1',
+    created_at: null,
+    updated_at: null,
+    kind: 'activity',
+    name: '',
+    description: '',
+    sport: 'running',
+    start_time: '2026-01-11T09:00:00Z',
+    end_time: '2026-01-11T10:00:00Z',
+    distance_m: 10000,
+    calories_kcal: 938,
+    source: 'garmin',
+    source_title: 'Deauville Jogging',
+    source_url: 'https://connect.garmin.com/app/activity/555',
+    average_heart_rate_bpm: 150,
+    max_heart_rate_bpm: 172,
+    average_speed_mps: 2.5,
+    heart_rate_zones_s: [60, 0, 3000, 480, 0],
+  };
+  mocked.entries.mockResolvedValue({ items: [activity], total: 1 });
+  mocked.updateEntry.mockResolvedValue(activity);
+  open('/timeline');
+  expect(await screen.findByText('60 min · 10 km · 150 bpm · 938 kcal')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /^Supprimer :/ })).toBeNull();
+
+  const title = 'Course à pied - Deauville Jogging';
+  expect(
+    screen.getByRole('link', { name: `Ouvrir dans Garmin Connect : ${title}` }),
+  ).toHaveAttribute('href', activity.source_url);
+
+  await userEvent.click(screen.getByRole('button', { name: title }));
+  const details = within(screen.getByRole('dialog'));
+  expect(details.getByText('moyenne 150 · max 172 bpm')).toBeInTheDocument();
+  expect(details.getByText('moyenne 9 km/h')).toBeInTheDocument();
+  await userEvent.click(details.getByRole('button', { name: 'Fermer' }));
+
+  // Saved as it is, the proposed title stays the one of Garmin. Changed, it is a name.
+  for (const [typed, name] of [
+    [title, ''],
+    ['Footing', 'Footing'],
+  ] as const) {
+    await userEvent.click(screen.getByRole('button', { name: `Modifier : ${title}` }));
+    const form = within(screen.getByRole('dialog'));
+    expect(form.queryByLabelText('Sport')).toBeNull();
+    const field = form.getByLabelText('Nom');
+    expect(field).toHaveValue(title);
+    await userEvent.clear(field);
+    await userEvent.type(field, typed);
+    await userEvent.click(form.getByRole('button', { name: 'Enregistrer' }));
+    expect(mocked.updateEntry).toHaveBeenLastCalledWith(
+      'a1',
+      expect.objectContaining({ kind: 'activity', name }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  }
+});
+
+it('links a symptom to an activity', async () => {
+  const run: Entry = {
+    ...typedActivity,
+    id: 'a1',
+    created_at: null,
+    updated_at: null,
+    kind: 'activity',
+    name: 'Footing',
+    description: '',
+    sport: 'running',
+    start_time: '2026-01-11T09:00:00Z',
+    end_time: '2026-01-11T10:00:00Z',
+    distance_m: null,
+    calories_kcal: null,
+  };
+  const linked = { ...symptom, name: 'Genou', activity_ids: ['a0'] } as Entry;
+  mocked.entries.mockImplementation((kind) => {
+    const items = [linked, run].filter((entry) => !kind || entry.kind === kind);
+    return Promise.resolve({ items, total: items.length });
+  });
+  mocked.updateEntry.mockResolvedValue(linked);
+  open('/timeline');
+  await userEvent.click(await screen.findByRole('button', { name: 'Modifier : Genou' }));
+  const form = within(screen.getByRole('dialog'));
+  await userEvent.click(form.getByText(/^Activité · 1/));
+  await userEvent.click(await form.findByRole('checkbox', { name: /Footing/ }));
+  await userEvent.click(form.getByRole('button', { name: 'Enregistrer' }));
+  expect(mocked.updateEntry).toHaveBeenCalledWith(
+    linked.id,
+    expect.objectContaining({ kind: 'symptom', activity_ids: ['a0', 'a1'] }),
+  );
 });
 
 it('links a medication to several conditions', async () => {

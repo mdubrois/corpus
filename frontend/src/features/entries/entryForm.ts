@@ -11,7 +11,7 @@ import type {
   Zone,
 } from '../../shared/api/types';
 import { toLocalInput, todayInput } from '../../shared/i18n/format';
-import { toDisplayed, toStored } from '../metrics/metricDisplay';
+import { hasTwoUnits, toDisplayed, toStored } from '../metrics/metricDisplay';
 
 /** Kinds offered when adding. Medications have their own page, with the reference list. */
 export const formKinds = [
@@ -35,6 +35,16 @@ export const sports: Sport[] = [
   'strength',
   'yoga',
   'pilates',
+  'cardio',
+  'rowing',
+  'climbing',
+  'winter_sports',
+  'racket_sports',
+  'team_sports',
+  'martial_arts',
+  'golf',
+  'breathwork',
+  'multisport',
   'other',
 ];
 
@@ -131,7 +141,7 @@ type Measurement = Extract<Entry, { kind: 'measurement' }>;
 
 /** The saved value as the input shows it, in the user's units. */
 function typedValue({ metric, value }: Measurement, system: UnitSystem): string {
-  if (metric !== 'height') return String(value);
+  if (!metric || !hasTwoUnits(metric)) return String(value);
   return String(Math.round(toDisplayed(metric, value, system) * 10) / 10);
 }
 
@@ -198,7 +208,11 @@ function fromEntry(
   }
   switch (entry.kind) {
     case 'symptom':
-      return { ...form, severity: entry.severity };
+      return {
+        ...form,
+        severity: entry.severity,
+        links: { ...form.links, activity_ids: entry.activity_ids },
+      };
     case 'measurement':
       return {
         ...form,
@@ -282,6 +296,7 @@ export function toRequest(
         ...at,
         ...conditions,
         zone: formZone(form) || DEFAULT_ZONE,
+        activity_ids: form.links.activity_ids,
         severity: form.severity,
         pin,
       };

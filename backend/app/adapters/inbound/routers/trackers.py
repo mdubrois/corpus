@@ -73,7 +73,7 @@ async def disconnect_tracker(
     twin_id: TwinDep,
     container: ContainerDep,
 ) -> None:
-    """Forget the key. The days already imported stay."""
+    """Forget the key. What was already imported stays."""
     await container.trackers.disconnect(twin_id, source)
     log_security(
         request, "tracker_disconnected", actor=actor(container, caller.account.id)
@@ -87,7 +87,7 @@ async def disconnect_tracker(
     dependencies=[Depends(limit_by_account("sync", SYNC_LIMITS))],
 )
 async def sync_tracker(
-    source: SourceDep, twin_id: TwinDep, container: ContainerDep
+    source: SourceDep, caller: CallerDep, twin_id: TwinDep, container: ContainerDep
 ) -> object:
-    """Import the days that are new or still changing; the last year the first time."""
-    return await container.trackers.sync(twin_id, source)
+    """Import what is new or still changing; the last year the first time."""
+    return await container.trackers.sync(twin_id, source, caller.account.name)

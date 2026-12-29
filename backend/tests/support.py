@@ -41,6 +41,7 @@ from app.domain.investigation import (
 )
 from app.domain.medication import Medication, MedicationSource
 from app.domain.records import (
+    Activity,
     AppointmentCategory,
     DailyHeartRate,
     DailySteps,
@@ -55,6 +56,7 @@ from app.domain.search import (
     Written,
     normalize,
 )
+from app.domain.tracker import TrackerData
 from app.main import create_app
 
 ORIGIN = "http://localhost:5173"
@@ -132,18 +134,17 @@ class FakeTracker:
         self.error: DomainError | None = None
         self.asked: list[tuple[str, date, date]] = []
         self.steps = 8000
+        self.activities: list[Activity] = []
 
     async def check_key(self, api_key: str) -> None:
         if self.error:
             raise self.error
 
-    async def daily_summaries(
-        self, api_key: str, start: date, end: date
-    ) -> list[DailySummary]:
+    async def read(self, api_key: str, start: date, end: date) -> TrackerData:
         if self.error:
             raise self.error
         self.asked.append((api_key, start, end))
-        return [
+        days = [
             DailySummary(
                 date=start + timedelta(days=index),
                 source=self.id,
@@ -152,6 +153,7 @@ class FakeTracker:
             )
             for index in range((end - start).days)  # nothing yet for the last day
         ]
+        return TrackerData(days=days, activities=self.activities)
 
 
 class FakeCalendar:

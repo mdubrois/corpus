@@ -133,7 +133,7 @@ The model reads the data through a FastMCP server over stdio, that Dotty starts 
 | ------------------ | ------------------------------------------- |
 | `read_entry`       | One entry                                   |
 | `list_entries`     | Entries by kind, name and dates             |
-| `read_metrics`     | Daily metrics of the last days              |
+| `read_metrics`     | Daily metrics of the last days, sleep and weight included |
 | `search_documents` | Documents that contain one of several terms |
 | `read_document`    | The text of a document, in parts            |
 

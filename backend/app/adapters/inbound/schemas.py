@@ -124,6 +124,9 @@ class ConsentRequest(Request):
 Name = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_NAME)
 ]
+OptionalName = Annotated[
+    str, StringConstraints(strip_whitespace=True, max_length=MAX_NAME)
+]
 Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=MAX_TEXT)]
 Note = Annotated[str, StringConstraints(strip_whitespace=True, max_length=MAX_NOTE)]
 Unit = Annotated[
@@ -161,6 +164,7 @@ class SymptomRequest(_EntryRequest):
     severity: int = Field(ge=0, le=MAX_SEVERITY)
     pin: BodyPinRequest | None = None
     condition_ids: Links = []
+    activity_ids: Links = []
 
 
 class NoteRequest(_EntryRequest):
@@ -214,6 +218,9 @@ class FoodSupplementRequest(_EntryRequest):
 
 class ActivityRequest(_EntryRequest):
     kind: Literal["activity"]
+    name: OptionalName = Field(
+        default="", description="Only an imported one can have none."
+    )
     sport: Sport
     start_time: AwareDatetime
     end_time: AwareDatetime
@@ -273,6 +280,7 @@ class SymptomResponse(_Entry):
     severity: int
     pin: BodyPinResponse | None = None
     condition_ids: list[UUID]
+    activity_ids: list[UUID]
 
 
 class NoteResponse(_Entry):
@@ -340,6 +348,9 @@ class FoodSupplementResponse(_Entry):
     end_date: date | None
 
 
+TrackerSourceId = Literal["garmin"]
+
+
 class ActivityResponse(_Entry):
     kind: Literal["activity"]
     sport: Sport
@@ -347,6 +358,27 @@ class ActivityResponse(_Entry):
     end_time: datetime
     distance_m: float | None
     calories_kcal: float | None
+    source: TrackerSourceId | None = Field(
+        description="Set if imported: only its name and description can be changed."
+    )
+    source_title: str = Field(description="Its title there; empty if none.")
+    source_url: str | None = Field(description="Its page there, if imported.")
+    duration_s: float | None = Field(description="Without the pauses.")
+    average_speed_mps: float | None
+    max_speed_mps: float | None
+    elevation_gain_m: float | None
+    average_heart_rate_bpm: int | None
+    max_heart_rate_bpm: int | None
+    heart_rate_zones_s: list[int] | None = Field(
+        description="Seconds in each of the five zones, from the easiest."
+    )
+    vo2_max: float | None
+    aerobic_effect: float | None
+    anaerobic_effect: float | None
+    training_load: float | None
+    moderate_minutes: int | None
+    vigorous_minutes: int | None
+    body_battery_change: int | None
 
 
 class AppointmentResponse(_Entry):
@@ -398,9 +430,6 @@ class AnalysisResponse(_Entry):
     activity_ids: list[UUID]
 
 
-TrackerSourceId = Literal["garmin"]
-
-
 class DailyStepsResponse(Response):
     count: int | None
     distance_m: float | None
@@ -450,6 +479,23 @@ class DailySpo2Response(Response):
     min_pct: int | None
 
 
+class DailySleepResponse(Response):
+    start_time: datetime | None
+    end_time: datetime | None
+    duration_s: int | None
+    deep_s: int | None
+    light_s: int | None
+    rem_s: int | None
+    awake_s: int | None
+    awake_count: int | None
+    nap_s: int | None
+    score: int | None
+
+
+class DailyWeightResponse(Response):
+    weight_kg: float | None
+
+
 class DailySummaryResponse(Response):
     """One day imported from a tracker. Read-only."""
 
@@ -468,6 +514,10 @@ class DailySummaryResponse(Response):
     body_battery: DailyBodyBatteryResponse | None
     respiration: DailyRespirationResponse | None
     spo2: DailySpo2Response | None
+    sleep: DailySleepResponse | None = Field(
+        description="The night that ended on that day."
+    )
+    weight: DailyWeightResponse | None
 
 
 EntryResponse = Annotated[

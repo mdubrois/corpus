@@ -4,9 +4,24 @@
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 
+# local imports
+from app.domain.records import Activity, DailySummary
+
 FIRST_IMPORT = timedelta(days=365)
 OVERLAP = timedelta(days=7)
 """Days asked again at each sync: a watch can send its data to its own app days late."""
+IMPORT_VERSION = 2
+"""Raise it when a sync imports more kinds of data: the past year is then asked again.
+1: sleep, weight and activities. 2: title and page of the activities."""
+
+
+@dataclass(frozen=True)
+class TrackerData:
+    """What a source gives for a period."""
+
+    days: list[DailySummary] = field(default_factory=list)
+    activities: list[Activity] = field(default_factory=list)
+    """Their ``source_ref`` is still the id that the source uses."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -17,6 +32,8 @@ class TrackerConnection:
     synced_through: date | None = None
     """Last day already imported. None before the first sync."""
     last_synced_at: datetime | None = None
+    import_version: int = 0
+    """``IMPORT_VERSION`` at the last sync."""
 
     @property
     def key_ending(self) -> str:
@@ -26,12 +43,19 @@ class TrackerConnection:
     def days_to_sync(self, now: datetime) -> tuple[date, date]:
         """First and last day to ask for. The user's day can be one ahead of UTC."""
         today = now.date()
-        since = self.synced_through - OVERLAP if self.synced_through else None
+        complete = self.import_version >= IMPORT_VERSION
+        through = self.synced_through if complete else None
+        since = through - OVERLAP if through else None
         oldest = today - FIRST_IMPORT
         return (max(since, oldest) if since else oldest), today + timedelta(days=1)
 
     def synced(self, now: datetime) -> "TrackerConnection":
-        return replace(self, synced_through=now.date(), last_synced_at=now)
+        return replace(
+            self,
+            synced_through=now.date(),
+            last_synced_at=now,
+            import_version=IMPORT_VERSION,
+        )
 
 
 Connections = dict[str, TrackerConnection]

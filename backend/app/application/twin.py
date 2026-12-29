@@ -22,6 +22,7 @@ from app.domain.records import (
     DAY_TOTALS,
     LINK_KINDS,
     MAX_RECORDS_PER_TWIN,
+    Activity,
     Analysis,
     Appointment,
     AppointmentCategory,
@@ -139,9 +140,9 @@ class TwinService:
     async def update_record(
         self, twin_id: str, record_id: str, data: UserEntry
     ) -> HealthRecord:
-        """Correct an entry. Its kind cannot change."""
+        """Correct an entry. Its kind cannot change. Of an imported activity, only the
+        name and the description are taken."""
         now = self._clock.now()
-        check_entry(data, now)
         current = await self._health.get(twin_id, record_id)
         if current is None:
             raise NotFound("not_found")
@@ -151,6 +152,14 @@ class TwinService:
             if current.data.source:
                 raise InvalidState("imported_entry")
             data = replace(data, hidden=current.data.hidden)
+        known = current.data
+        if (
+            isinstance(data, Activity)
+            and isinstance(known, Activity)
+            and known.source is not None
+        ):
+            data = known.with_texts_of(data)
+        check_entry(data, now)
         # Links it already had were checked when they were added.
         await self.check_links(twin_id, links(data) - links(current.data))
         await self._check_branch_note(twin_id, data, record_id)
@@ -360,6 +369,7 @@ class TwinService:
             record
             for record in await self._health.all(twin_id)
             if record.concerns(now - _ANALYSIS_WINDOW)
+            and not record.is_imported  # the consent text says so
             and not isinstance(
                 record.data,
                 Analysis | Appointment | DailySummary | Document | Investigation,

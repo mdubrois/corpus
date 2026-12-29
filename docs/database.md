@@ -187,7 +187,7 @@ At most one row per twin, for all its trackers.
 | `twin_id` | `UUID` | Primary key, references `health.twins (id)`, on delete cascade | The twin it belongs to |
 | `blob` | `BYTEA` | Not null | The connections, encrypted with the twin's data key |
 
-Once decrypted, `blob` is JSON with, for each source, `api_key`, `synced_through` (last day imported) and `last_synced_at`. There is deliberately no readable date: compared with `identity.sessions`, it could tell which account owns the twin.
+Once decrypted, `blob` is JSON with, for each source, `api_key`, `synced_through` (last day imported), `last_synced_at` and `import_version` (which kinds of data were imported). There is deliberately no readable date: compared with `identity.sessions`, it could tell which account owns the twin.
 
 A sync replaces `blob` only if it is still the one it read, in the same transaction as the imported records. This is what prevents two imports at once, without a lock.
 
@@ -286,14 +286,14 @@ The digital twin holds these types of data. They are defined in `backend/app/dom
 | Measurement | `measurement` | Implemented |
 | Medication | `medication` | Implemented |
 | Food supplement | `food_supplement` | Implemented |
-| Activity (sport, yoga) | `activity` | Implemented when typed by the user; Garmin import planned |
+| Activity (sport, yoga) | `activity` | Implemented, except hiding an imported one |
 | Appointment | `appointment` | Implemented |
 | Analysis | `analysis` | Implemented |
 | Document | `document` | Implemented |
 | Daily summary (Garmin) | `daily_summary` | Implemented, except hiding a day |
 
 !!! warning "Not implemented yet"
-    `hidden` on daily summaries, `daily_summary_ids`, and, on activities, `source`, `source_ref`, `hidden` and the metrics other than `distance_m` and `calories_kcal`. The API refuses these fields for now.
+    `hidden` on daily summaries and activities, and `daily_summary_ids`. The API refuses these fields for now.
 
 ### Storage
 
@@ -342,6 +342,7 @@ flowchart LR
     note --> appointment
     note --> activity
     symptom --> condition
+    symptom --> activity
     medication --> condition
     appointment --> condition
     document --> appointment
@@ -372,6 +373,7 @@ flowchart LR
 | `date_time` | Timestamp | Yes | |
 | `severity` | Integer, 0 to 10 | Yes | |
 | `condition_ids` | List of conditions | List | |
+| `activity_ids` | List of activities | List | Typed or imported ones |
 | `zone`, `pin` | As today | As today | Kept: the body view needs them |
 
 #### Note
@@ -426,6 +428,8 @@ Then one optional section per metric. A section or a value that the source does 
 | `body_battery` | `min`, `max`, `charged`, `drained` | `bodyBattery` |
 | `respiration` | `average`, `min`, `max` (breaths per minute) | `respiration` |
 | `spo2` | `average_pct`, `min_pct` | `pulseOx` |
+| `sleep` | `start_time`, `end_time`, `duration_s` (asleep), `deep_s`, `light_s`, `rem_s`, `awake_s`, `awake_count`, `nap_s`, `score` (0 to 100): the night that ended on that day | Sleep summaries: `sleepStartTimestampGMT`, `sleepTimeSeconds`, `deepSleepSeconds`, `sleepScores.overall`… |
+| `weight` | `weight_kg`, last weighing of the day | Weight range: `dailyWeightSummaries[].latestWeight.weight`, in grams |
 
 Example with made-up values:
 
@@ -442,7 +446,7 @@ Example with made-up values:
 ```
 
 - **One record per date and source.** Importing a day again updates its record, because values change until the day ends. The backend finds it after decrypting the records, so an import is saved only if no other one was saved in the meantime (see [`health.trackers`](#healthtrackers)).
-- **Our names and units, not those of the source**, so that another source can fill the same sections. Each section has its own validated schema. Adding one, such as sleep or HRV, needs no SQL migration.
+- **Our names and units, not those of the source**, so that another source can fill the same sections. Each section has its own validated schema. Adding one, such as HRV, needs no SQL migration.
 - **Do not assume that `resting_bpm` is at least `min_bpm`**: Garmin computes them differently.
 - **Never store** the raw Garmin answer, nor its profile id, device ids, feedback codes or algorithm versions.
 - **Summaries only.** Minute-by-minute values would make every read slower. If they are needed later, they go in a separate record, loaded only when a day is opened.
@@ -499,13 +503,15 @@ One sport or wellness session, typed by the user or imported from Garmin. One re
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `name` | Text | Yes | For an import, the translated name of the sport at first |
+| `name` | Text | Yes | For an import, empty until the user writes one: the app shows the sport, in the current language, then `source_title`, as in `Running - Village Morning run` |
 | `description` | Text | No | Empty for an import, until the user writes one |
-| `sport` | Text | Yes | Our own code: `running`, `cycling`, `open_water_swimming`, `yoga`… or `other` |
+| `sport` | Text | Yes | Our own code: `running`, `cycling`, `open_water_swimming`, `yoga`, `racket_sports`… or `other` |
 | `start_time` | Timestamp | Yes | With the local offset, to know the user's day |
 | `end_time` | Timestamp | Yes | |
 | `source` | Text | No | `garmin`; empty if typed by the user |
 | `source_ref` | Text | No | Keyed hash of the Garmin activity id, to recognise the activity at the next import |
+| `source_title` | Text | No | Garmin's `activityName`, without the words of the user's name. It often starts with a place, so the health agent does not get it |
+| `source_url` | Text | No | Page of the activity on Garmin, which can be public. Not given to the health agent, and left out of exports |
 | `hidden` | Boolean | Yes | Same rules as a hidden [daily summary](#daily-summary); for imported activities only |
 
 Then the metrics, all optional. One that the source does not provide is left out, never set to zero.
@@ -525,10 +531,10 @@ Then the metrics, all optional. One that the source does not provide is left out
 | `moderate_minutes`, `vigorous_minutes` | Minutes | `moderateIntensityMinutes`, `vigorousIntensityMinutes` |
 | `body_battery_change` | Points, often negative | `differenceBodyBattery` |
 
-- **Import by day.** Importing a day again adds its new activities and updates the metrics of the known ones, matched by `source` and `source_ref`. It never overwrites the `name` or `description`, which belong to the user.
+- **Import by day.** Importing a day again adds its new activities and updates the metrics of the known ones, matched by `source` and `source_ref`. It never overwrites the `name` or `description`, which belong to the user: they are all that the user can change. An activity deleted in Garmin stays here.
 - **Metrics depend on the sport.** In the Garmin sample, only the run has a VO2 max, and the open water swim has no elevation.
 - **Do not add activities to the daily summary:** its steps, calories and intensity minutes are expected to include them already.
-- **Never store** the owner's name, pictures or ids, GPS positions or place names. Garmin's `activityName` is not imported, because it can contain a place.
+- **Never store** the owner's name, pictures or ids, GPS positions, or the place fields of Garmin.
 - **Left out as too detailed:** laps and splits, power, cadence, stride and stroke details, temperature.
 
 #### Appointment
@@ -594,11 +600,11 @@ A discussion with the health agent about a symptom, a condition or an appointmen
 
 ### Health agent
 
-The agent receives the entries of the last 90 days, plus the conditions, medications and food supplements that were still going on during that time, up to 300 entries. Appointments (medical tests included), documents, daily summaries and earlier analyses are not sent. Ids and links are replaced with short references, dates have no time, and authors are left out.
+The agent receives the entries of the last 90 days, plus the conditions, medications and food supplements that were still going on during that time, up to 300 entries. Appointments (medical tests included), documents, everything imported from Garmin and earlier analyses are not sent. An [investigation](investigations.md) reads more. Ids and links are replaced with short references, dates have no time, and authors are left out.
 
 ### To do with Garmin
 
-- **Consent:** the current text covers what the user types, documents and Garmin daily summaries. Update it, and `CONSENT_TEXT_VERSION`, before storing other Garmin data, or sending documents or Garmin data to the agent.
+- **Consent:** the current text covers what the user types, documents, and Garmin daily summaries, sleep, weight and activities. Update it, and `CONSENT_TEXT_VERSION`, before storing other Garmin data, or sending documents or Garmin data for a one-off analysis.
 - **Limit of 5,000 records per twin:** daily summaries add 365 records a year per source, plus one per activity. Raise the limit if long histories are imported.
 
 ### To decide
