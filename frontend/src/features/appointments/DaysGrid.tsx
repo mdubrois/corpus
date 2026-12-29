@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import type { Entry } from '../../shared/api/types';
 import { formatDate, formatDay, todayInput } from '../../shared/i18n/format';
+import { entryDate, isDayOnly } from '../entries/entryDate';
 import { useEntryText } from '../entries/useEntryText';
 import { hourRange, minutesOf, placeInDay, SLOT } from './dayHours';
-import { isUpcoming, type Appointment } from './month';
+import { isUpcoming } from './month';
 
 /** The current time, updated every minute. */
 function useNow(): Date {
@@ -16,15 +18,15 @@ function useNow(): Date {
   return now;
 }
 
-/** Some days side by side, with their appointments at their time of the day. */
+/** Some days side by side, with their entries at their time of the day. */
 export default function DaysGrid({
   days,
   byDay,
   onOpen,
 }: {
   days: string[];
-  byDay: Map<string, Appointment[]>;
-  onOpen: (appointment: Appointment) => void;
+  byDay: Map<string, Entry[]>;
+  onOpen: (entry: Entry) => void;
 }) {
   const { t } = useTranslation();
   const entryText = useEntryText();
@@ -32,11 +34,11 @@ export default function DaysGrid({
   const today = todayInput();
 
   const columns = days.map((day) => {
-    const appointments = byDay.get(day) ?? [];
+    const entries = byDay.get(day) ?? [];
     return {
       day,
-      allDay: appointments.filter((item) => item.all_day),
-      timed: placeInDay(appointments.filter((item) => !item.all_day)),
+      allDay: entries.filter(isDayOnly),
+      timed: placeInDay(entries.filter((item) => !isDayOnly(item))),
     };
   });
   const { first, last } = hourRange(
@@ -49,15 +51,15 @@ export default function DaysGrid({
   const nowShown = nowMinutes >= first * 60 && nowMinutes < last * 60;
 
   const template = { gridTemplateColumns: `3rem repeat(${days.length}, minmax(0, 1fr))` };
-  const look = (appointment: Appointment) =>
-    `overflow-hidden rounded-md border border-line px-1.5 text-start text-xs leading-[15px] hover:text-violet ${isUpcoming(appointment) ? 'bg-lavender font-bold text-violet' : 'bg-canvas text-muted'}`;
-  const label = (appointment: Appointment, day: string) =>
+  const look = (entry: Entry) =>
+    `overflow-hidden rounded-md border border-line px-1.5 text-start text-xs leading-[15px] hover:text-violet ${isUpcoming(entry) ? 'bg-lavender font-bold text-violet' : 'bg-canvas text-muted'}`;
+  const label = (entry: Entry, day: string) =>
     [
-      entryText(appointment).title,
+      entryText(entry).title,
       formatDay(day, { dateStyle: 'full' }),
-      appointment.all_day
+      isDayOnly(entry)
         ? t('appointments.allDay')
-        : formatDate(appointment.date_time, { timeStyle: 'short' }),
+        : formatDate(entryDate(entry), { timeStyle: 'short' }),
     ].join(' · ');
 
   return (
@@ -88,17 +90,17 @@ export default function DaysGrid({
           </span>
           {columns.map(({ day, allDay }) => (
             <div key={day} className="flex min-w-0 flex-col gap-0.5 px-0.5">
-              {allDay.map((appointment) => (
+              {allDay.map((entry) => (
                 <button
-                  key={appointment.id}
+                  key={entry.id}
                   type="button"
                   aria-haspopup="dialog"
-                  aria-label={label(appointment, day)}
-                  title={entryText(appointment).title}
-                  className={`${look(appointment)} min-h-6 shrink-0 truncate`}
-                  onClick={() => onOpen(appointment)}
+                  aria-label={label(entry, day)}
+                  title={entryText(entry).title}
+                  className={`${look(entry)} min-h-6 shrink-0 truncate`}
+                  onClick={() => onOpen(entry)}
                 >
-                  {entryText(appointment).title}
+                  {entryText(entry).title}
                 </button>
               ))}
             </div>
@@ -126,25 +128,25 @@ export default function DaysGrid({
         {columns.map(({ day, timed }) => (
           <div key={day} className="relative border-s border-line">
             {/* In a low slot, the time wraps out of sight instead of being cut. */}
-            {timed.map(({ appointment, start, lane, lanes }) => (
+            {timed.map(({ entry, start, lane, lanes }) => (
               <button
-                key={appointment.id}
+                key={entry.id}
                 type="button"
                 aria-haspopup="dialog"
-                aria-label={label(appointment, day)}
-                title={label(appointment, day)}
-                className={`${look(appointment)} absolute flex flex-col flex-wrap content-start gap-x-2`}
+                aria-label={label(entry, day)}
+                title={label(entry, day)}
+                className={`${look(entry)} absolute flex flex-col flex-wrap content-start gap-x-2`}
                 style={{
                   top: top(start),
                   height: percent(SLOT),
                   left: `${(lane / lanes) * 100}%`,
                   width: `${100 / lanes}%`,
                 }}
-                onClick={() => onOpen(appointment)}
+                onClick={() => onOpen(entry)}
               >
-                <span className="w-full truncate">{entryText(appointment).title}</span>
+                <span className="w-full truncate">{entryText(entry).title}</span>
                 <span className="w-full truncate font-normal">
-                  {formatDate(appointment.date_time, { timeStyle: 'short' })}
+                  {formatDate(entryDate(entry), { timeStyle: 'short' })}
                 </span>
               </button>
             ))}

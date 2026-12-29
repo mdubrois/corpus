@@ -9,7 +9,7 @@ const at = (time: string) => ({
   date_time: new Date(`2026-01-20T${time}:00`).toISOString(), // local time
 });
 const places = (...times: string[]) =>
-  placeInDay(times.map(at)).map(({ appointment, lane, lanes }) => [appointment.id, lane, lanes]);
+  placeInDay(times.map(at)).map(({ entry, lane, lanes }) => [entry.id, lane, lanes]);
 
 describe('dayHours', () => {
   it('adds hours for early and late appointments', () => {

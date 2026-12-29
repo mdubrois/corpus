@@ -2,14 +2,16 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import type { Entry, EntryKind } from '../../shared/api/types';
 import { firstWeekday, formatDay, formatDayRange, todayInput } from '../../shared/i18n/format';
 import { LoadError, Loading } from '../../shared/ui/States';
 import { panel, sectionTitle, subtle, textAction } from '../../shared/ui/styles';
-import { useAppointments } from '../entries/useEntries';
+import { useCalendarEntries } from '../entries/useEntries';
 import EntryDetails from '../timeline/EntryDetails';
 import EntryRow from '../timeline/EntryRow';
+import { kinds } from '../timeline/kinds';
 import DaysGrid from './DaysGrid';
-import { addDays, addMonths, dayOf, daysFrom, isUpcoming, weekOf, type Appointment } from './month';
+import { addDays, addMonths, dayOf, daysFrom, isUpcoming, weekOf, weeksOf } from './month';
 import MonthGrid from './MonthGrid';
 
 const views = ['month', 'week', 'threeDays'] as const;
@@ -20,7 +22,8 @@ const VIEW_KEY = 'corpus.calendarView';
 const calendarHeight = 'md:h-[calc(100dvh-8rem)] md:min-h-[26rem]';
 const listHeight = 'xl:h-[calc(100dvh-8rem)] xl:min-h-[26rem]';
 
-/** Calendar of the appointments by month, week or 3 days, with the list of those shown. */
+/** Calendar of the entries of the timeline by month, week or 3 days, with the list of
+ * those shown. */
 export default function AppointmentsPage() {
   const { t } = useTranslation();
   const [view, setView] = useState<View>(
@@ -28,18 +31,24 @@ export default function AppointmentsPage() {
   );
   const [anchor, setAnchor] = useState(() => todayInput()); // a day of the period shown
   const [chosenDay, setChosenDay] = useState<string | null>(null); // in the month only
-  const [opened, setOpened] = useState<Appointment | null>(null);
+  const [opened, setOpened] = useState<Entry | null>(null);
   const [showHidden, setShowHidden] = useState(false);
-  const { data, error, isPending, isError, refetch } = useAppointments(showHidden);
-
-  const byDay = new Map<string, Appointment[]>();
-  for (const appointment of data ?? []) {
-    const day = dayOf(appointment);
-    byDay.set(day, [...(byDay.get(day) ?? []), appointment]);
-  }
+  const [kind, setKind] = useState<EntryKind | null>(null);
   const month = anchor.slice(0, 7);
   const days = view === 'week' ? weekOf(anchor, firstWeekday()) : daysFrom(anchor, 3);
-  // A day whose last appointment was moved, hidden or deleted is no longer chosen.
+  // The month also shows the days of the months around it, in its first and last weeks.
+  const grid = view === 'month' ? weeksOf(month, firstWeekday()).flat() : days;
+  const { data, error, isPending, isError, refetch } = useCalendarEntries(kind, showHidden, {
+    from: grid[0]!,
+    to: grid.at(-1)!,
+  });
+
+  const byDay = new Map<string, Entry[]>();
+  for (const entry of data ?? []) {
+    const day = dayOf(entry);
+    byDay.set(day, [...(byDay.get(day) ?? []), entry]);
+  }
+  // A day whose last entry was moved, hidden or deleted is no longer chosen.
   const day = chosenDay && byDay.has(chosenDay) ? chosenDay : null;
   const shown = (data ?? []).filter((item) => {
     if (view !== 'month') return days.includes(dayOf(item));
@@ -82,6 +91,19 @@ export default function AppointmentsPage() {
             {period}
           </h2>
           <div className="flex flex-wrap gap-2">
+            <select
+              aria-label={t('timeline.filter')}
+              className={subtle}
+              value={kind ?? ''}
+              onChange={(event) => setKind((event.target.value || null) as EntryKind | null)}
+            >
+              <option value="">{t('timeline.everything')}</option>
+              {kinds.map((key) => (
+                <option key={key} value={key}>
+                  {t(`kind.${key}`)}
+                </option>
+              ))}
+            </select>
             <div
               role="group"
               aria-label={t('appointments.view')}
@@ -150,15 +172,17 @@ export default function AppointmentsPage() {
             </button>
           )}
         </div>
-        <label className="inline-flex min-h-11 shrink-0 items-center gap-3 text-sm">
-          <input
-            type="checkbox"
-            className="accent-violet"
-            checked={showHidden}
-            onChange={(event) => setShowHidden(event.target.checked)}
-          />
-          {t('calendar.showHidden')}
-        </label>
+        {(kind === null || kind === 'appointment') && (
+          <label className="inline-flex min-h-11 shrink-0 items-center gap-3 text-sm">
+            <input
+              type="checkbox"
+              className="accent-violet"
+              checked={showHidden}
+              onChange={(event) => setShowHidden(event.target.checked)}
+            />
+            {t('calendar.showHidden')}
+          </label>
+        )}
         <div className="min-h-0 flex-1 overflow-y-auto">
           {isPending && <Loading />}
           {isError && <LoadError error={error} onRetry={() => void refetch()} />}

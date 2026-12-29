@@ -579,7 +579,7 @@
     "week": "Week",
     "threeDays": "3 days",
     "allDay": "All day",
-    "emptyPeriod": "No appointments in these days.",
+    "emptyPeriod": "No entries in these days.",
     "previous": {
       "month": "Previous month",
       "week": "Previous week",
@@ -594,9 +594,9 @@
     "wholeMonth": "Show the whole month",
     "upcoming": "Upcoming",
     "past": "Past",
-    "empty": "No appointments this month.",
-    "count_one": "{{count}} appointment",
-    "count_other": "{{count}} appointments"
+    "empty": "No entries this month.",
+    "count_one": "{{count}} entry",
+    "count_other": "{{count}} entries"
   },
   "timeline": {
     "recent": "Recent activity",

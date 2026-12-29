@@ -579,7 +579,7 @@
     "week": "Semaine",
     "threeDays": "3 jours",
     "allDay": "Journée",
-    "emptyPeriod": "Aucun rendez-vous sur ces jours.",
+    "emptyPeriod": "Aucun événement sur ces jours.",
     "previous": {
       "month": "Mois précédent",
       "week": "Semaine précédente",
@@ -594,9 +594,9 @@
     "wholeMonth": "Voir tout le mois",
     "upcoming": "À venir",
     "past": "Passés",
-    "empty": "Aucun rendez-vous ce mois-ci.",
-    "count_one": "{{count}} rendez-vous",
-    "count_other": "{{count}} rendez-vous"
+    "empty": "Aucun événement ce mois-ci.",
+    "count_one": "{{count}} événement",
+    "count_other": "{{count}} événements"
   },
   "timeline": {
     "recent": "Activité récente",

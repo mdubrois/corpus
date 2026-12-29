@@ -9,22 +9,10 @@ import { control, panel, sectionTitle, subtle, textAction } from '../../shared/u
 import { useDebounced } from '../../shared/ui/useDebounced';
 import { MAX_PAGE, useConditions, useEntries } from '../entries/useEntries';
 import EntryRow from './EntryRow';
+import { kinds } from './kinds';
 import { toLimits, type Period, type Range } from './period';
 import PeriodFields from './PeriodFields';
 
-const kinds: EntryKind[] = [
-  'condition',
-  'symptom',
-  'note',
-  'measurement',
-  'medication',
-  'food_supplement',
-  'activity',
-  'appointment',
-  'analysis',
-  'daily_summary',
-  'reading',
-];
 const PAGE = 25;
 
 export default function TimelinePanel({ compact = false }: { compact?: boolean }) {

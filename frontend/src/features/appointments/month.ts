@@ -1,18 +1,18 @@
 import type { Entry } from '../../shared/api/types';
 import { toLocalInput, todayInput } from '../../shared/i18n/format';
+import { entryDate, isDayOnly } from '../entries/entryDate';
 
-export type Appointment = Extract<Entry, { kind: 'appointment' }>;
-
-/** Day of an appointment ("2026-01-15"): the local one, except when it has no time. */
-export function dayOf({ date_time, all_day }: Appointment): string {
-  return (all_day ? new Date(date_time).toISOString() : toLocalInput(date_time)).slice(0, 10);
+/** Day of an entry ("2026-01-15"): the local one, except when it has no time. */
+export function dayOf(entry: Entry): string {
+  const date = entryDate(entry);
+  return (isDayOnly(entry) ? new Date(date).toISOString() : toLocalInput(date)).slice(0, 10);
 }
 
-/** Without a time, an appointment is upcoming until its day is over. */
-export function isUpcoming(appointment: Appointment): boolean {
-  return appointment.all_day
-    ? dayOf(appointment) >= todayInput()
-    : Date.parse(appointment.date_time) >= Date.now();
+/** Without a time, an entry is upcoming until its day is over. */
+export function isUpcoming(entry: Entry): boolean {
+  return isDayOnly(entry)
+    ? dayOf(entry) >= todayInput()
+    : Date.parse(entryDate(entry)) >= Date.now();
 }
 
 /** Month ("2026-01") some months after another, or before it. */

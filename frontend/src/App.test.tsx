@@ -21,6 +21,7 @@ import { renderWithProviders } from '../tests/render';
 import { AppRoutes } from './App';
 import { ApiError } from './shared/api/client';
 import { api } from './shared/api/endpoints';
+import { entryDate } from './features/entries/entryDate';
 import type { BodyPin, Entry, Zone } from './shared/api/types';
 
 interface SceneProps {
@@ -1028,7 +1029,7 @@ describe('google calendar', () => {
   });
 });
 
-describe('appointments', () => {
+describe('calendar', () => {
   const at = (id: string, name: string, days: number): Entry => ({
     ...importedAppointment,
     id,
@@ -1036,10 +1037,20 @@ describe('appointments', () => {
     date_time: new Date(Date.now() + days * 86_400_000).toISOString(),
   });
 
+  /** Answers a search with the entries of its range of dates. */
+  const serve = (entries: Entry[]) =>
+    mocked.searchEntries.mockImplementation(({ start, end }) => {
+      const items = entries.filter((entry) => {
+        const time = Date.parse(entryDate(entry));
+        return time >= Date.parse(start!) && time <= Date.parse(end!);
+      });
+      return Promise.resolve({ items, total: items.length });
+    });
+
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-01-15T12:00:00Z') });
     const items = [at('a1', 'Dentiste', 5), at('a2', 'Bilan sanguin', -5), at('a3', 'IRM', 30)];
-    mocked.entries.mockResolvedValue({ items, total: items.length });
+    serve(items);
   });
   afterEach(() => {
     localStorage.removeItem('corpus.calendarView');
@@ -1056,10 +1067,10 @@ describe('appointments', () => {
       'Passés',
     ]);
     expect(list.queryByRole('button', { name: 'IRM' })).toBeNull();
-    expect(mocked.entries).toHaveBeenCalledWith('appointment', 100, 0, false);
+    expect(mocked.searchEntries.mock.lastCall?.[0]).toMatchObject({ kind: null, name: '' });
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'samedi 10 janvier 2026 · 1 rendez-vous' }),
+      screen.getByRole('button', { name: 'samedi 10 janvier 2026 · 1 événement' }),
     );
     expect(list.getByRole('button', { name: 'Bilan sanguin' })).toBeInTheDocument();
     expect(list.queryByRole('button', { name: 'Dentiste' })).toBeNull();
@@ -1073,7 +1084,7 @@ describe('appointments', () => {
     const february = within(screen.getByRole('region', { name: 'février 2026' }));
     expect(await february.findByRole('button', { name: 'IRM' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Mois suivant' }));
-    expect(screen.getByText('Aucun rendez-vous ce mois-ci.')).toBeInTheDocument();
+    expect(await screen.findByText('Aucun événement ce mois-ci.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Aujourd’hui' }));
     expect(screen.getByRole('region', { name: 'janvier 2026' })).toBeInTheDocument();
   });
@@ -1082,10 +1093,10 @@ describe('appointments', () => {
     open('/appointments');
     await userEvent.click(await screen.findByRole('button', { name: 'Semaine' }));
     expect(screen.getByRole('region', { name: '12–18 janv. 2026' })).toBeInTheDocument();
-    expect(screen.getByText('Aucun rendez-vous sur ces jours.')).toBeInTheDocument();
+    expect(await screen.findByText('Aucun événement sur ces jours.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Semaine suivante' }));
     const event = /^Dentiste · mardi 20 janvier 2026 · /;
-    await userEvent.click(screen.getByRole('button', { name: event }));
+    await userEvent.click(await screen.findByRole('button', { name: event }));
     expect(screen.getByRole('dialog', { name: 'Dentiste' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Fermer' }));
 
@@ -1093,8 +1104,25 @@ describe('appointments', () => {
     await userEvent.click(screen.getByRole('button', { name: '3 jours' }));
     expect(screen.getByRole('region', { name: '15–17 janv. 2026' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: '3 jours suivants' }));
-    expect(screen.getByRole('button', { name: event })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: event })).toBeInTheDocument();
     expect(localStorage.getItem('corpus.calendarView')).toBe('threeDays');
+  });
+
+  it('shows every event of the timeline, and filters them by type', async () => {
+    serve([
+      { ...symptom, name: 'Gêne', date_time: '2026-01-14T09:00:00Z' },
+      at('a1', 'Dentiste', 0),
+    ]);
+    open('/appointments');
+    const list = within(await screen.findByRole('region', { name: 'janvier 2026' }));
+    expect(await list.findByRole('button', { name: 'Gêne' })).toBeInTheDocument();
+    expect(list.getByRole('button', { name: 'Dentiste' })).toBeInTheDocument();
+
+    await userEvent.selectOptions(screen.getByLabelText('Type d’entrée'), 'symptom');
+    await waitFor(() =>
+      expect(mocked.searchEntries.mock.lastCall?.[0]).toMatchObject({ kind: 'symptom' }),
+    );
+    expect(screen.queryByLabelText('Afficher les rendez-vous masqués')).toBeNull();
   });
 });
 

@@ -1,12 +1,13 @@
 import { useTranslation } from 'react-i18next';
 
+import type { Entry } from '../../shared/api/types';
 import { firstWeekday, formatDay, todayInput } from '../../shared/i18n/format';
 import { useEntryText } from '../entries/useEntryText';
-import { isUpcoming, weeksOf, type Appointment } from './month';
+import { isUpcoming, weeksOf } from './month';
 
-const SHOWN = 2; // appointments named in a day; the others are counted
+const SHOWN = 2; // entries named in a day; the others are counted
 
-/** The days of a month. Those with appointments can be chosen. */
+/** The days of a month. Those with entries can be chosen. */
 export default function MonthGrid({
   month,
   byDay,
@@ -14,7 +15,7 @@ export default function MonthGrid({
   onSelect,
 }: {
   month: string;
-  byDay: Map<string, Appointment[]>;
+  byDay: Map<string, Entry[]>;
   selected: string | null;
   onSelect: (day: string) => void;
 }) {
@@ -44,7 +45,7 @@ export default function MonthGrid({
         {weeks.map((week) => (
           <tr key={week[0]} style={{ height: `${100 / weeks.length}%` }}>
             {week.map((day) => {
-              const appointments = byDay.get(day) ?? [];
+              const entries = byDay.get(day) ?? [];
               const number = (
                 <span
                   className={`grid size-6 shrink-0 place-items-center rounded-full text-sm ${day === today ? 'bg-(--action) font-bold text-on-action' : day.startsWith(month) ? '' : 'text-muted'}`}
@@ -60,33 +61,33 @@ export default function MonthGrid({
                   aria-current={day === today ? 'date' : undefined}
                   className="relative h-14 p-0"
                 >
-                  {appointments.length === 0 ? (
+                  {entries.length === 0 ? (
                     <div className={cell}>{number}</div>
                   ) : (
                     <button
                       type="button"
                       className={`glass-layer text-start hover:text-violet ${cell} ${day === selected ? 'ring-2 ring-violet' : ''}`}
                       aria-pressed={day === selected}
-                      aria-label={`${formatDay(day, { dateStyle: 'full' })} · ${t('appointments.count', { count: appointments.length })}`}
+                      aria-label={`${formatDay(day, { dateStyle: 'full' })} · ${t('appointments.count', { count: entries.length })}`}
                       onClick={() => onSelect(day)}
                     >
                       <span className="flex items-center justify-between">
                         {number}
-                        {appointments.length > SHOWN && (
+                        {entries.length > SHOWN && (
                           <span className="hidden px-1.5 text-xs text-muted sm:block">
-                            +{appointments.length - SHOWN}
+                            +{entries.length - SHOWN}
                           </span>
                         )}
                       </span>
                       <span className="text-xs font-bold text-violet sm:hidden">
-                        {appointments.length}
+                        {entries.length}
                       </span>
-                      {appointments.slice(0, SHOWN).map((appointment) => (
+                      {entries.slice(0, SHOWN).map((entry) => (
                         <span
-                          key={appointment.id}
-                          className={`hidden shrink-0 truncate rounded-md px-1.5 text-xs sm:block ${isUpcoming(appointment) ? 'bg-lavender font-bold text-violet' : 'text-muted'}`}
+                          key={entry.id}
+                          className={`hidden shrink-0 truncate rounded-md px-1.5 text-xs sm:block ${isUpcoming(entry) ? 'bg-lavender font-bold text-violet' : 'text-muted'}`}
                         >
-                          {entryText(appointment).title}
+                          {entryText(entry).title}
                         </span>
                       ))}
                     </button>

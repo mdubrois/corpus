@@ -1,10 +1,11 @@
+import type { Entry } from '../../shared/api/types';
 import { toLocalInput } from '../../shared/i18n/format';
-import type { Appointment } from './month';
+import { entryDate } from '../entries/entryDate';
 
-/** Height given to an appointment, in minutes: only its start is known. */
+/** Height given to an entry, in minutes: only its start is known. */
 export const SLOT = 60;
 
-/** Hours always shown; appointments outside of them add theirs. */
+/** Hours always shown; entries outside of them add theirs. */
 const [FIRST, LAST] = [7, 21];
 
 /** Minutes since midnight, in local time. */
@@ -22,25 +23,25 @@ export function hourRange(starts: number[]): { first: number; last: number } {
 }
 
 export interface Placed {
-  appointment: Appointment;
+  entry: Entry;
   start: number;
-  /** Place among the appointments that overlap, and how many share the width. */
+  /** Place among the entries that overlap, and how many share the width. */
   lane: number;
   lanes: number;
 }
 
-/** Appointments of a day, with those that overlap side by side. */
-export function placeInDay(appointments: Appointment[]): Placed[] {
-  const sorted = appointments
+/** Timed entries of a day, with those that overlap side by side. */
+export function placeInDay(entries: Entry[]): Placed[] {
+  const sorted = entries
     // One in the last hour stays whole, just above midnight.
-    .map((appointment) => ({
-      appointment,
-      start: Math.min(minutesOf(appointment.date_time), 24 * 60 - SLOT),
+    .map((entry) => ({
+      entry,
+      start: Math.min(minutesOf(entryDate(entry)), 24 * 60 - SLOT),
     }))
     .sort((a, b) => a.start - b.start);
   const placed: Placed[] = [];
   let group: Placed[] = [];
-  let ends: number[] = []; // of the last appointment of each lane of the group
+  let ends: number[] = []; // of the last entry of each lane of the group
   for (const item of sorted) {
     if (ends.every((end) => end <= item.start)) [group, ends] = [[], []];
     const free = ends.findIndex((end) => end <= item.start);

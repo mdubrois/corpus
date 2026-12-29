@@ -4,7 +4,8 @@
 
 ### Added
 
-- See the calendar by week or by 3 days, with each appointment at its time
+- See every event of the timeline in the calendar, not only appointments, and filter them by type
+- See the calendar by week or by 3 days, with each event at its time
 - Collapse the left menu with a button or Ctrl+B
 - Expand a metric to see its chart in detail, with its lowest, highest, average and latest values
 - Connect Withings to import body composition, blood pressure, cardiovascular health, nerve health and temperature
