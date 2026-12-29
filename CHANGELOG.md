@@ -4,6 +4,8 @@
 
 ### Added
 
+- Collapse the left menu with a button or Ctrl+B
+- Expand a metric to see its chart in detail, with its lowest, highest, average and latest values
 - Connect Withings to import body composition, blood pressure, cardiovascular health, nerve health and temperature
 - Choose, for each metric, which source is shown when Garmin and Withings both have it
 - Link a symptom to activities

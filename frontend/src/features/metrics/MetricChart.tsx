@@ -14,6 +14,7 @@ export default function MetricChart({
   label,
   formatValue,
   sourceName,
+  height,
 }: {
   points: Point[];
   from: Date;
@@ -23,6 +24,7 @@ export default function MetricChart({
   formatValue: (value: number) => string;
   /** Name of the tracker a point comes from. Typed points have none. */
   sourceName?: (source: NonNullable<Point['source']>) => string;
+  height?: string;
 }) {
   const [active, setActive] = useState<number | null>(null);
   const coords = placePoints(points, from, to);
@@ -77,7 +79,7 @@ export default function MetricChart({
       onBlur={() => setActive(null)}
       onKeyDown={move}
     >
-      <Sparkline points={points} from={from} to={to} color={color} detailed />
+      <Sparkline points={points} from={from} to={to} color={color} height={height} detailed />
       {active !== null && (
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
           <span className="absolute inset-y-0 w-px bg-line" style={{ left }} />

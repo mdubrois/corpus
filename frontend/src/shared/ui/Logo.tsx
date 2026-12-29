@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
-export default function Logo() {
+/** `compact` keeps only the mark on wide screens, for the collapsed menu. */
+export default function Logo({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation();
   return (
     <div className="flex items-center gap-2.5">
@@ -21,7 +22,7 @@ export default function Logo() {
           <circle cx="14" cy="14" r="1.4" fill="currentColor" />
         </svg>
       </div>
-      <div>
+      <div className={compact ? 'md:sr-only' : undefined}>
         <div className="font-display text-[26px] leading-7 font-extrabold tracking-[-.065em]">
           {t('brand')}
           <span className="text-violet">.</span>

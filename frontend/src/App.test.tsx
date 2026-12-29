@@ -1386,3 +1386,43 @@ it('edits the type of a medical appointment', async () => {
     { kind: 'appointment', name: 'Bilan', category: 'mri' },
   ]);
 });
+
+describe('menu and metric detail', () => {
+  afterEach(() => localStorage.removeItem('corpus.sidebar'));
+
+  it('collapses the menu with its button or Ctrl+B, and remembers it', async () => {
+    open('/metrics');
+    const button = await screen.findByRole('button', { name: 'Réduire le menu' });
+    await userEvent.click(button);
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(localStorage.getItem('corpus.sidebar')).toBe('collapsed');
+    fireEvent.keyDown(document.body, { key: 'b', ctrlKey: true });
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('expands a metric to show its chart in detail', async () => {
+    const at = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+    mocked.metrics.mockResolvedValue([
+      {
+        metric: 'resting_heart_rate',
+        points: [
+          { occurred_at: at(3), value: 58, source: null },
+          { occurred_at: at(1), value: 64, source: null },
+        ],
+        average: 61,
+        change: 6,
+      },
+    ]);
+    open('/metrics');
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Agrandir : Fréquence au repos' }),
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Fréquence au repos' });
+    expect(within(dialog).getByText('Minimum').nextSibling).toHaveTextContent('58');
+    expect(within(dialog).getByText('Maximum').nextSibling).toHaveTextContent('64');
+    await userEvent.selectOptions(within(dialog).getByLabelText('Période'), 'month');
+    await waitFor(() => expect(mocked.metrics).toHaveBeenCalledWith(30));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Fermer' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});

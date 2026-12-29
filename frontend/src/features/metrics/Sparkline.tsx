@@ -9,12 +9,15 @@ export default function Sparkline({
   to,
   color,
   detailed = false,
+  height = 'h-32',
 }: {
   points: Point[];
   from: Date;
   to: Date;
   color: string;
   detailed?: boolean;
+  /** Height of the detailed chart. */
+  height?: string;
 }) {
   const id = useId();
   const coords = placePoints(points, from, to);
@@ -25,7 +28,7 @@ export default function Sparkline({
   return (
     <svg
       viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
-      className={detailed ? 'h-32 w-full' : 'w-[85px] shrink-0 sm:w-[104px]'}
+      className={detailed ? `${height} w-full` : 'w-[85px] shrink-0 sm:w-[104px]'}
       aria-hidden="true"
       preserveAspectRatio="none"
     >
@@ -37,7 +40,7 @@ export default function Sparkline({
       </defs>
       {detailed && (
         <path
-          d="M4 10H116M4 27H116M4 44H116"
+          d="M4 9H116M4 26H116M4 43H116"
           stroke="var(--line)"
           strokeWidth="1"
           vectorEffect="non-scaling-stroke"
