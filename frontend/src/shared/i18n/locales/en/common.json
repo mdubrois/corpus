@@ -11,7 +11,7 @@
     "body": "Digital twin",
     "metrics": "Metrics",
     "timeline": "Timeline",
-    "appointments": "Appointments",
+    "appointments": "Calendar",
     "documents": "Documents",
     "medications": "Medications",
     "agent": "Health agent"
@@ -574,8 +574,22 @@
     "skin_temperature": "°C"
   },
   "appointments": {
-    "previousMonth": "Previous month",
-    "nextMonth": "Next month",
+    "view": "View",
+    "month": "Month",
+    "week": "Week",
+    "threeDays": "3 days",
+    "allDay": "All day",
+    "emptyPeriod": "No appointments in these days.",
+    "previous": {
+      "month": "Previous month",
+      "week": "Previous week",
+      "threeDays": "Previous 3 days"
+    },
+    "next": {
+      "month": "Next month",
+      "week": "Next week",
+      "threeDays": "Next 3 days"
+    },
     "today": "Today",
     "wholeMonth": "Show the whole month",
     "upcoming": "Upcoming",

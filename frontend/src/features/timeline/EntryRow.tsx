@@ -106,7 +106,7 @@ export default function EntryRow({
 
   return (
     <li className="group relative flex flex-wrap items-center justify-between gap-2 py-3">
-      <div className="flex min-w-0 flex-1 items-start gap-3">
+      <div className="flex min-w-0 flex-1 basis-36 items-start gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-lavender text-violet">
           <Icon size={17} aria-hidden="true" />
         </span>

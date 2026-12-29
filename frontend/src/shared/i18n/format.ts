@@ -10,6 +10,16 @@ export function formatDay(value: string, options: Intl.DateTimeFormatOptions): s
   return formatDate(value, { ...options, timeZone: 'UTC' });
 }
 
+/** From a day to another: "28 Dec 2026 – 3 Jan 2027", without repeating what is the same. */
+export function formatDayRange(first: string, last: string): string {
+  return new Intl.DateTimeFormat(i18next.language, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).formatRange(new Date(first), new Date(last));
+}
+
 /** Day the weeks start on in the user's language: 1 is Monday, 7 Sunday. */
 export function firstWeekday(): number {
   // Not in the TypeScript library yet, nor in every browser.

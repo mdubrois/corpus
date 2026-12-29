@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { importedAppointment } from '../../../tests/fixtures';
 import { todayInput } from '../../shared/i18n/format';
-import { addMonths, dayOf, isUpcoming, weeksOf } from './month';
+import { addDays, addMonths, dayOf, isUpcoming, weekOf, weeksOf } from './month';
 
 describe('month', () => {
   it('covers the month with full weeks, from the first day of the locale', () => {
@@ -13,6 +13,13 @@ describe('month', () => {
     expect(weeksOf('2026-01', 7)[0]?.[0]).toBe('2025-12-28');
     // Exactly four weeks: no empty week around them.
     expect(weeksOf('2027-02', 1)).toHaveLength(4);
+  });
+
+  it('gives the week of a day, from the first day of the locale', () => {
+    expect(weekOf('2026-01-01', 1)[0]).toBe('2025-12-29');
+    expect(weekOf('2026-01-04', 1).at(-1)).toBe('2026-01-04');
+    expect(weekOf('2026-01-04', 7)[0]).toBe('2026-01-04');
+    expect(addDays('2026-01-01', -3)).toBe('2025-12-29');
   });
 
   it('changes year', () => {

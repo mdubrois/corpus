@@ -1042,12 +1042,13 @@ describe('appointments', () => {
     mocked.entries.mockResolvedValue({ items, total: items.length });
   });
   afterEach(() => {
+    localStorage.removeItem('corpus.calendarView');
     vi.useRealTimers();
   });
 
   it('shows the month, then the chosen day, with past and upcoming apart', async () => {
     open('/');
-    await userEvent.click(await screen.findByRole('link', { name: 'Rendez-vous' }));
+    await userEvent.click(await screen.findByRole('link', { name: 'Calendrier' }));
     const list = within(await screen.findByRole('region', { name: 'janvier 2026' }));
     await list.findByRole('button', { name: 'Dentiste' });
     expect(list.getAllByRole('heading', { level: 3 }).map((item) => item.textContent)).toEqual([
@@ -1075,6 +1076,25 @@ describe('appointments', () => {
     expect(screen.getByText('Aucun rendez-vous ce mois-ci.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Aujourd’hui' }));
     expect(screen.getByRole('region', { name: 'janvier 2026' })).toBeInTheDocument();
+  });
+
+  it('shows the week and 3 days, opens an appointment and remembers the view', async () => {
+    open('/appointments');
+    await userEvent.click(await screen.findByRole('button', { name: 'Semaine' }));
+    expect(screen.getByRole('region', { name: '12–18 janv. 2026' })).toBeInTheDocument();
+    expect(screen.getByText('Aucun rendez-vous sur ces jours.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Semaine suivante' }));
+    const event = /^Dentiste · mardi 20 janvier 2026 · /;
+    await userEvent.click(screen.getByRole('button', { name: event }));
+    expect(screen.getByRole('dialog', { name: 'Dentiste' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Fermer' }));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Aujourd’hui' }));
+    await userEvent.click(screen.getByRole('button', { name: '3 jours' }));
+    expect(screen.getByRole('region', { name: '15–17 janv. 2026' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '3 jours suivants' }));
+    expect(screen.getByRole('button', { name: event })).toBeInTheDocument();
+    expect(localStorage.getItem('corpus.calendarView')).toBe('threeDays');
   });
 });
 

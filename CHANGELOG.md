@@ -4,6 +4,7 @@
 
 ### Added
 
+- See the calendar by week or by 3 days, with each appointment at its time
 - Collapse the left menu with a button or Ctrl+B
 - Expand a metric to see its chart in detail, with its lowest, highest, average and latest values
 - Connect Withings to import body composition, blood pressure, cardiovascular health, nerve health and temperature
@@ -13,3 +14,7 @@
 - Import sleep, weight and all sport activities from Garmin, for the charts, the timeline and the health agent
 - Add agent option sections and progress handling
 - Init the app
+
+### Changed
+
+- Rename Appointments to Calendar in the left menu, and fit the whole calendar in the window

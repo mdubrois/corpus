@@ -11,7 +11,7 @@
     "body": "Jumeau numérique",
     "metrics": "Indicateurs",
     "timeline": "Chronologie",
-    "appointments": "Rendez-vous",
+    "appointments": "Calendrier",
     "documents": "Documents",
     "medications": "Médicaments",
     "agent": "Agent santé"
@@ -574,8 +574,22 @@
     "skin_temperature": "°C"
   },
   "appointments": {
-    "previousMonth": "Mois précédent",
-    "nextMonth": "Mois suivant",
+    "view": "Affichage",
+    "month": "Mois",
+    "week": "Semaine",
+    "threeDays": "3 jours",
+    "allDay": "Journée",
+    "emptyPeriod": "Aucun rendez-vous sur ces jours.",
+    "previous": {
+      "month": "Mois précédent",
+      "week": "Semaine précédente",
+      "threeDays": "3 jours précédents"
+    },
+    "next": {
+      "month": "Mois suivant",
+      "week": "Semaine suivante",
+      "threeDays": "3 jours suivants"
+    },
     "today": "Aujourd’hui",
     "wholeMonth": "Voir tout le mois",
     "upcoming": "À venir",

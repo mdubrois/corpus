@@ -2,19 +2,33 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { formatDay, todayInput } from '../../shared/i18n/format';
+import { firstWeekday, formatDay, formatDayRange, todayInput } from '../../shared/i18n/format';
 import { LoadError, Loading } from '../../shared/ui/States';
 import { panel, sectionTitle, subtle, textAction } from '../../shared/ui/styles';
 import { useAppointments } from '../entries/useEntries';
+import EntryDetails from '../timeline/EntryDetails';
 import EntryRow from '../timeline/EntryRow';
-import { addMonths, dayOf, isUpcoming, type Appointment } from './month';
+import DaysGrid from './DaysGrid';
+import { addDays, addMonths, dayOf, daysFrom, isUpcoming, weekOf, type Appointment } from './month';
 import MonthGrid from './MonthGrid';
 
-/** Calendar of the appointments, with those of the month, or of the chosen day, below. */
+const views = ['month', 'week', 'threeDays'] as const;
+type View = (typeof views)[number];
+const VIEW_KEY = 'corpus.calendarView';
+
+/** What is left of the window under the title: the calendar is seen whole. */
+const calendarHeight = 'md:h-[calc(100dvh-8rem)] md:min-h-[26rem]';
+const listHeight = 'xl:h-[calc(100dvh-8rem)] xl:min-h-[26rem]';
+
+/** Calendar of the appointments by month, week or 3 days, with the list of those shown. */
 export default function AppointmentsPage() {
   const { t } = useTranslation();
-  const [month, setMonth] = useState(() => todayInput().slice(0, 7));
-  const [chosenDay, setChosenDay] = useState<string | null>(null);
+  const [view, setView] = useState<View>(
+    () => views.find((item) => item === localStorage.getItem(VIEW_KEY)) ?? 'month',
+  );
+  const [anchor, setAnchor] = useState(() => todayInput()); // a day of the period shown
+  const [chosenDay, setChosenDay] = useState<string | null>(null); // in the month only
+  const [opened, setOpened] = useState<Appointment | null>(null);
   const [showHidden, setShowHidden] = useState(false);
   const { data, error, isPending, isError, refetch } = useAppointments(showHidden);
 
@@ -23,62 +37,120 @@ export default function AppointmentsPage() {
     const day = dayOf(appointment);
     byDay.set(day, [...(byDay.get(day) ?? []), appointment]);
   }
+  const month = anchor.slice(0, 7);
+  const days = view === 'week' ? weekOf(anchor, firstWeekday()) : daysFrom(anchor, 3);
   // A day whose last appointment was moved, hidden or deleted is no longer chosen.
   const day = chosenDay && byDay.has(chosenDay) ? chosenDay : null;
-  const shown = (data ?? []).filter((item) =>
-    day ? dayOf(item) === day : dayOf(item).startsWith(month),
-  );
+  const shown = (data ?? []).filter((item) => {
+    if (view !== 'month') return days.includes(dayOf(item));
+    return day ? dayOf(item) === day : dayOf(item).startsWith(month);
+  });
   const groups = [
     { title: t('appointments.upcoming'), items: shown.filter(isUpcoming) },
     { title: t('appointments.past'), items: shown.filter((item) => !isUpcoming(item)).reverse() },
   ].filter(({ items }) => items.length > 0);
 
-  const showMonth = (value: string) => {
-    setMonth(value);
+  const showDay = (value: string) => {
+    setAnchor(value);
     setChosenDay(null);
   };
-  const monthName = formatDay(month, { month: 'long', year: 'numeric' });
+  const move = (direction: 1 | -1) => {
+    if (view !== 'month') return showDay(addDays(anchor, direction * days.length));
+    const target = addMonths(month, direction);
+    const today = todayInput();
+    // Back in the current month, the other views start from today.
+    showDay(today.startsWith(target) ? today : `${target}-01`);
+  };
+  const changeView = (value: View) => {
+    localStorage.setItem(VIEW_KEY, value);
+    setView(value);
+    showDay(day ?? anchor);
+  };
+  const period =
+    view === 'month'
+      ? formatDay(month, { month: 'long', year: 'numeric' })
+      : formatDayRange(days[0]!, days.at(-1)!);
 
   return (
-    <div className="space-y-5">
-      <section className={`${panel} p-3 sm:p-6`} aria-label={t('nav.appointments')}>
+    <div className="grid gap-5 xl:-mb-9 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <section
+        className={`${panel} flex flex-col p-3 sm:p-4 ${calendarHeight}`}
+        aria-label={t('nav.appointments')}
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 aria-live="polite" className={`${sectionTitle} first-letter:uppercase`}>
-            {monthName}
+            {period}
           </h2>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              className={`${subtle} size-11 px-0`}
-              aria-label={t('appointments.previousMonth')}
-              onClick={() => showMonth(addMonths(month, -1))}
+          <div className="flex flex-wrap gap-2">
+            <div
+              role="group"
+              aria-label={t('appointments.view')}
+              className="glass-layer flex rounded-full"
             >
-              <ChevronLeft size={18} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className={subtle}
-              onClick={() => showMonth(todayInput().slice(0, 7))}
-            >
-              {t('appointments.today')}
-            </button>
-            <button
-              type="button"
-              className={`${subtle} size-11 px-0`}
-              aria-label={t('appointments.nextMonth')}
-              onClick={() => showMonth(addMonths(month, 1))}
-            >
-              <ChevronRight size={18} aria-hidden="true" />
-            </button>
+              {views.map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  aria-pressed={item === view}
+                  className={`min-h-11 rounded-full px-3 text-sm font-bold ${item === view ? 'bg-(--action) text-on-action' : 'text-muted hover:text-violet'}`}
+                  onClick={() => changeView(item)}
+                >
+                  {t(`appointments.${item}`)}
+                </button>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                className={`${subtle} size-11 px-0`}
+                aria-label={t(`appointments.previous.${view}`)}
+                onClick={() => move(-1)}
+              >
+                <ChevronLeft size={18} aria-hidden="true" />
+              </button>
+              <button type="button" className={subtle} onClick={() => showDay(todayInput())}>
+                {t('appointments.today')}
+              </button>
+              <button
+                type="button"
+                className={`${subtle} size-11 px-0`}
+                aria-label={t(`appointments.next.${view}`)}
+                onClick={() => move(1)}
+              >
+                <ChevronRight size={18} aria-hidden="true" />
+              </button>
+            </div>
           </div>
         </div>
-        <MonthGrid
-          month={month}
-          byDay={byDay}
-          selected={day}
-          onSelect={(value) => setChosenDay(value === day ? null : value)}
-        />
-        <label className="mt-2 inline-flex min-h-11 items-center gap-3 text-sm">
+        {view === 'month' ? (
+          <div className="mt-2 min-h-0 flex-1">
+            <MonthGrid
+              month={month}
+              byDay={byDay}
+              selected={day}
+              onSelect={(value) => setChosenDay(value === day ? null : value)}
+            />
+          </div>
+        ) : (
+          <DaysGrid days={days} byDay={byDay} onOpen={setOpened} />
+        )}
+      </section>
+
+      <section
+        className={`${panel} flex flex-col p-4 ${listHeight}`}
+        aria-labelledby="list-heading"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="list-heading" className={`${sectionTitle} first-letter:uppercase`}>
+            {view === 'month' && day ? formatDay(day, { dateStyle: 'full' }) : period}
+          </h2>
+          {view === 'month' && day && (
+            <button type="button" className={textAction} onClick={() => setChosenDay(null)}>
+              {t('appointments.wholeMonth')}
+            </button>
+          )}
+        </div>
+        <label className="inline-flex min-h-11 shrink-0 items-center gap-3 text-sm">
           <input
             type="checkbox"
             className="accent-violet"
@@ -87,35 +159,27 @@ export default function AppointmentsPage() {
           />
           {t('calendar.showHidden')}
         </label>
-      </section>
-
-      <section className={`${panel} p-5 sm:p-6`} aria-labelledby="list-heading">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="list-heading" className={`${sectionTitle} first-letter:uppercase`}>
-            {day ? formatDay(day, { dateStyle: 'full' }) : monthName}
-          </h2>
-          {day && (
-            <button type="button" className={textAction} onClick={() => setChosenDay(null)}>
-              {t('appointments.wholeMonth')}
-            </button>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {isPending && <Loading />}
+          {isError && <LoadError error={error} onRetry={() => void refetch()} />}
+          {data && groups.length === 0 && (
+            <p className="py-4 text-sm text-muted">
+              {t(view === 'month' ? 'appointments.empty' : 'appointments.emptyPeriod')}
+            </p>
           )}
+          {groups.map(({ title, items }) => (
+            <div key={title} className="mt-2">
+              <h3 className="text-sm font-bold text-violet">{title}</h3>
+              <ul className="divide-y divide-line">
+                {items.map((item) => (
+                  <EntryRow key={item.id} entry={item} editable />
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
-        {isPending && <Loading />}
-        {isError && <LoadError error={error} onRetry={() => void refetch()} />}
-        {data && groups.length === 0 && (
-          <p className="py-4 text-sm text-muted">{t('appointments.empty')}</p>
-        )}
-        {groups.map(({ title, items }) => (
-          <div key={title} className="mt-4">
-            <h3 className="text-sm font-bold text-violet">{title}</h3>
-            <ul className="divide-y divide-line">
-              {items.map((item) => (
-                <EntryRow key={item.id} entry={item} editable />
-              ))}
-            </ul>
-          </div>
-        ))}
       </section>
+      {opened && <EntryDetails entry={opened} onClose={() => setOpened(null)} />}
     </div>
   );
 }
