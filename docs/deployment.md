@@ -57,7 +57,7 @@ Needed only for the [Withings connector](trackers.md#withings-connector). In the
 
 ### Oura
 
-Needed only for the [Oura connector](trackers.md#oura-connector). In [My Applications](https://cloud.ouraring.com/oauth/applications) at Oura, create an app with the redirect URIs `https://<your domain>/oura` and `http://localhost:5173/oura`, and the scopes `personal daily heartrate workout tag session spo2 heart_health`. Up to 10 users can connect before Oura has to approve the app.
+Needed only for the [Oura connector](trackers.md#oura-connector). In [My Applications](https://cloud.ouraring.com/oauth/applications) at Oura, create an app with the redirect URIs `https://<your domain>/oura` and `http://localhost:5173/oura` (the whole address, path included: Oura answers `400 invalid_request` to any other), and the scopes `personal daily heartrate workout tag session spo2 stress heart_health`. Up to 10 users can connect before Oura has to approve the app.
 
 ## 3. Environment variables
 

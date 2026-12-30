@@ -110,6 +110,8 @@ _SPORTS = {
 }
 _SPORT_OF = {key: sport for sport, keys in _SPORTS.items() for key in keys.split()}
 _DAY = 86_400
+_REASONS = (*OURA_SCOPE.split(), "scope", "subscription", "membership", "user-agent")
+"""The only words of a refusal that are logged: the rest could be personal."""
 
 _Item = dict[str, Any]
 
@@ -204,6 +206,7 @@ class OuraTracker:
             body = await _call(
                 client, "POST", "/oauth/token", refusals={400, 401}, data=form
             )
+        _log_missing_scopes(body.get("scope"))
         try:
             return TrackerAccess(
                 user_id="",
@@ -324,6 +327,15 @@ class _Reader:
         return await _call(client, "GET", f"{self._data_path}/{name}", params=query)
 
 
+def _log_missing_scopes(granted: object) -> None:
+    """Oura may name the scopes "extapi:daily", or not say which ones it gave."""
+    if not isinstance(granted, str) or not granted:
+        return
+    given = {scope.removeprefix("extapi:") for scope in granted.split()}
+    if missing := [scope for scope in OURA_SCOPE.split() if scope not in given]:
+        logger.warning("oura did not give the scopes: %s", " ".join(missing))
+
+
 async def _call(
     client: httpx.AsyncClient,
     method: str,
@@ -344,6 +356,9 @@ async def _call(
     if response.status_code in refusals:
         raise _Refused
     if response.status_code == httpx.codes.FORBIDDEN:
+        text = response.text.lower()
+        reasons = [word for word in _REASONS if word in text]
+        logger.warning("oura refused %s: %s", path, " ".join(reasons) or "no reason")
         raise _NotShared
     if response.status_code == httpx.codes.TOO_MANY_REQUESTS:
         raise Unavailable("oura_busy")

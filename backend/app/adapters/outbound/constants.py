@@ -104,7 +104,7 @@ OURA_AUTHORIZE_URL = "https://cloud.ouraring.com/oauth/authorize"
 OURA_API_URL = "https://api.ouraring.com"
 OURA_DATA_PATH = "/v2/usercollection"
 # Never the email address.
-OURA_SCOPE = "personal daily heartrate workout tag session spo2 heart_health"
+OURA_SCOPE = "personal daily heartrate workout tag session spo2 stress heart_health"
 # Oura refuses requests without one. Says nothing about the user.
 OURA_USER_AGENT = "Corpus/1.0"
 OURA_TIMEOUT_SECONDS = 15

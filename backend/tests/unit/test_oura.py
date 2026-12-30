@@ -154,6 +154,22 @@ async def test_without_the_profile_the_access_is_incomplete() -> None:
     assert raised.value.code == "oura_access_incomplete"
 
 
+async def test_a_refusal_is_explained_in_the_log_without_personal_data(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/oauth/token":
+            given = "extapi:daily extapi:heartrate"
+            return httpx.Response(200, json={**TOKEN, "scope": given})
+        return httpx.Response(403, json={"detail": "Marie: subscription expired"})
+
+    with pytest.raises(DomainError):
+        await connector(answer).exchange("code", "verifier")
+    assert "scopes: personal workout tag" in caplog.text
+    assert "personal_info: subscription" in caplog.text
+    assert "Marie" not in caplog.text
+
+
 async def test_a_refused_grant_is_not_an_outage() -> None:
     refused = connector(lambda _: httpx.Response(400, json={"error": "invalid"}))
     with pytest.raises(DomainError) as raised:
