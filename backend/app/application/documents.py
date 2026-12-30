@@ -52,6 +52,7 @@ from app.domain.search import (
     similarity,
     split_text,
 )
+from app.domain.storage import StoredDocuments
 
 _ABANDONED_AFTER = timedelta(days=1)
 _MIN_QUERY = 3
@@ -121,14 +122,18 @@ class DocumentService:
             text=None if has_text else "",
         )
         await self._delete_abandoned(twin_id)
-        stored = await self.stored_bytes(twin_id)
-        if stored + document.size > MAX_STORAGE_PER_TWIN:
+        stored = await self.stored(twin_id)
+        if stored.size + document.size > MAX_STORAGE_PER_TWIN:
             raise InvalidState("storage_full")
         return await self._twins.add_record(twin_id, document)
 
-    async def stored_bytes(self, twin_id: str) -> int:
-        """Size of all the documents, with the uploads that are not finished."""
-        return sum(document.size for _, document in await self._all(twin_id))
+    async def stored(self, twin_id: str) -> StoredDocuments:
+        """How many documents there are, and what they take."""
+        documents = [document for _, document in await self._all(twin_id)]
+        return StoredDocuments(
+            count=sum(document.ready for document in documents),
+            size=sum(document.size for document in documents),
+        )
 
     async def put_part(
         self, twin_id: str, record_id: str, number: int, content: bytes

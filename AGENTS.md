@@ -16,6 +16,7 @@ Corpus aims to give users a complete, private, and understandable view of their 
 - Health agent (AI) that analyzes the collected data and documents to detect problems, explain findings in plain language, and suggest follow-up questions for a medical professional.
 - Investigations: from a symptom, a condition or an appointment and a question, the health agent shows its reasoning, answers, proposes options (possible causes, leads), opens one branch per option the user picks, and answers questions in each branch, to prepare an appointment. The whole discussion is shown like a git graph. See [docs/investigations.md](./docs/investigations.md).
 - AI settings: each user gives their own OpenRouter API key, sees the price and the tokens of the month in their currency (EUR by default, or USD), and can set a monthly limit. See [docs/health-agent.md](./docs/health-agent.md#the-key-of-each-user).
+- Admin page, only for the admins of `AUTH_ADMIN_EMAILS`: every account with its storage, number of documents, creation date and last sign-in, and its deletion. Totals only, never health data. See [docs/deployment.md](./docs/deployment.md#admins).
 - Multilingual interface (i18n): the app supports several display languages. English (`en`, the default) and French (`fr`) are delivered; the user picks one in the settings.
 - Interactive 3D human body view (front and back) where the user can pinpoint exactly where a pain or symptom is located, with its intensity (0-10) and description. The health agent identifies the precise anatomical name of the selected zone (muscle, joint, organ, region) and links it to related data (injuries, scans, activities).
 - Medication tracking: the user searches and selects medications from a reference list (name, CIS/CIP code, dosage, generics, leaflet) provided by country-specific medication connectors (France first), instead of typing free text.
@@ -194,7 +195,7 @@ When adding a feature: domain → port → use case → outbound adapter → rou
 
 - Python 3.14 (Dotty needs it), `uv`, `ruff`, `mypy`. Type hints and docstrings on public functions. Imports grouped under `# system imports`, `# third-party imports`, `# local imports`.
 - Queries use SQLAlchemy Core with bound parameters. Migrations are numbered SQL files, additive, never edited once applied.
-- Routes: response model, explicit status code, `extra="forbid"` on inputs. Anything outside `routers/public.py` needs a session and a CSRF token.
+- Routes: response model, explicit status code, `extra="forbid"` on inputs. Anything outside `routers/public.py` needs a session and a CSRF token; anything in `routers/admin.py` also needs an admin.
 - Errors are stable codes. Every code a user can meet has a text in `errors` of every locale file.
 - Frontend: no hard-coded user-facing text, no `fetch` outside `shared/api/`, no health data in URLs or browser storage.
 - When a consent text changes, bump `CONSENT_TEXT_VERSION` in both the backend and `features/consent/version.ts`.

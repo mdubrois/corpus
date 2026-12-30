@@ -33,6 +33,7 @@ import type {
   StorageUsage,
   TrackerStatus,
   UnitSystem,
+  UserPage,
 } from './types';
 
 /** A page navigation, not a fetch: Google has to open in the browser. */
@@ -64,6 +65,11 @@ export const api = {
   storage: () => request<StorageUsage>('GET', '/storage'),
   requestExport: () => request<{ url: string }>('POST', '/exports'),
   deleteAccount: () => request<void>('DELETE', '/account'),
+
+  /** Only for an admin. */
+  users: (limit: number, offset: number) =>
+    request<UserPage>('GET', `/admin/users?limit=${limit}&offset=${offset}`),
+  deleteUser: (id: string) => request<void>('DELETE', `/admin/users/${id}`),
 
   entries: (kind: EntryKind | null, limit: number, offset = 0, includeHidden = false) =>
     request<EntryPage>(

@@ -100,6 +100,7 @@ class SessionResponse(Response):
     investigations_enabled: bool = Field(
         description="Whether discussions with the agent are available."
     )
+    is_admin: bool = Field(description="Whether the /admin routes are open to them.")
 
 
 class PreferencesRequest(Request):
@@ -181,6 +182,30 @@ class StorageResponse(Response):
     records: int = Field(description="Entries, imported data and connections.")
     search_index: int = Field(description="To search the text of documents.")
     investigations: int = Field(description="What the agent keeps of them.")
+
+
+class UserResponse(Response):
+    """An account, for an admin. Totals only: nothing of what the health data says."""
+
+    id: UUID
+    name: str
+    email: str | None
+    is_admin: bool
+    is_self: bool = Field(description="The caller, who cannot be deleted here.")
+    created_at: datetime | None = Field(
+        description="First consent for older accounts. Null if there is none."
+    )
+    last_sign_in_at: datetime | None = Field(
+        description="Null until the next sign-in of older accounts."
+    )
+    document_count: int
+    documents: int = Field(description="Documents and imaging, in bytes.")
+    storage: int = Field(description="All their data, documents included, in bytes.")
+
+
+class UserPageResponse(Response):
+    items: list[UserResponse]
+    total: int
 
 
 # ---------------------------------------------------------------- entries

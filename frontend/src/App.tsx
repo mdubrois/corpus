@@ -1,6 +1,8 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 
+import AdminPage from './features/admin/AdminPage';
+import RequireAdmin from './features/admin/RequireAdmin';
 import AgentPage from './features/agent/AgentPage';
 import DiscussionPage from './features/agent/DiscussionPage';
 import AppointmentsPage from './features/appointments/AppointmentsPage';
@@ -66,6 +68,9 @@ export function AppRoutes() {
         <Route path="/medications" element={<MedicationsPage />} />
         <Route path="/agent" element={<AgentPage />} />
         <Route path="/agent/:id" element={<DiscussionPage />} />
+        <Route element={<RequireAdmin />}>
+          <Route path="/admin" element={<AdminPage />} />
+        </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

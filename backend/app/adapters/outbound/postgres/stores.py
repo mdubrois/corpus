@@ -64,6 +64,10 @@ def _bytes(
     return select(total).where(condition).scalar_subquery()
 
 
+def _iso(moment: datetime | None) -> str | None:
+    return moment.isoformat() if moment else None
+
+
 class PostgresRecordStore:
     def __init__(self, engine: AsyncEngine) -> None:
         self._engine = engine
@@ -254,6 +258,8 @@ class PostgresIdentityRepository:
             "currency": account.currency.value,
             "ai_key": account.ai_key,
             "ai_limit": account.ai_limit and asdict(account.ai_limit),
+            "created_at": _iso(account.created_at),
+            "last_sign_in_at": _iso(account.last_sign_in_at),
         }
         return self._master_keys.seal(
             ACCOUNT_PURPOSE, json.dumps(document).encode(), account.id
@@ -270,6 +276,8 @@ class PostgresIdentityRepository:
         born = document.pop("birth_date", None)
         currency = Currency(document.pop("currency", Currency.EUR))
         limit = document.pop("ai_limit", None)
+        created = document.pop("created_at", None)
+        signed_in = document.pop("last_sign_in_at", None)
         return Account(
             id=account_id,
             language=language,
@@ -278,6 +286,8 @@ class PostgresIdentityRepository:
             birth_date=date.fromisoformat(born) if born else None,
             currency=currency,
             ai_limit=limit and Money(limit["amount"], Currency(limit["currency"])),
+            created_at=datetime.fromisoformat(created) if created else None,
+            last_sign_in_at=datetime.fromisoformat(signed_in) if signed_in else None,
             **document,
         )
 
@@ -292,6 +302,11 @@ class PostgresIdentityRepository:
         async with self._engine.connect() as conn:
             row = (await conn.execute(query)).one_or_none()
         return self._open(row.id, Sealed(row.key_version, row.sealed)) if row else None
+
+    async def all(self) -> list[Account]:
+        async with self._engine.connect() as conn:
+            rows = (await conn.execute(select(accounts))).all()
+        return [self._open(row.id, Sealed(row.key_version, row.sealed)) for row in rows]
 
     async def save(self, account: Account, subject_hash: bytes) -> Account:
         sealed = self._seal(account)

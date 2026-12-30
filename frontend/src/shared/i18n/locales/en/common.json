@@ -14,7 +14,8 @@
     "appointments": "Calendar",
     "documents": "Documents",
     "medications": "Medications",
-    "agent": "Health agent"
+    "agent": "Health agent",
+    "admin": "Admin"
   },
   "common": {
     "close": "Close",
@@ -1243,7 +1244,9 @@
     "ai_payment_refused": "OpenRouter refused the request. Check your credit and the limits of your key on OpenRouter.",
     "ai_limit_reached": "Your monthly AI limit is reached. You can raise it in the AI section of the settings.",
     "openrouter_unavailable": "OpenRouter is not responding, or not as expected. Try again later.",
-    "exchange_rate_unavailable": "The exchange rate is not available. Try again later, or switch the currency to US dollars."
+    "exchange_rate_unavailable": "The exchange rate is not available. Try again later, or switch the currency to US dollars.",
+    "admin_required": "Only an admin can do this.",
+    "own_account": "You cannot delete your own account here. Use the settings."
   },
   "ai": {
     "title": "OpenRouter",
@@ -1267,5 +1270,26 @@
     "deleteHint": "Deleting the key turns the AI off here. The key stays valid at OpenRouter until you delete it there.",
     "missing": "Add your OpenRouter API key to use the AI.",
     "open": "Open the AI settings"
+  },
+  "users": {
+    "title": "Users",
+    "count_one": "{{count}} account",
+    "count_other": "{{count}} accounts",
+    "table": "List of accounts",
+    "user": "User",
+    "storage": "Storage",
+    "documents": "Documents",
+    "created": "Created",
+    "lastSignIn": "Last sign-in",
+    "actions": "Actions",
+    "admin": "Admin",
+    "you": "You",
+    "unknown": "Unknown",
+    "more": "Show more",
+    "hint": "Storage covers all the data of the account, as stored, encrypted. You see totals only, never the content. The last sign-in of an older account is unknown until its next one.",
+    "deleteUser": "Delete the account of {{name}}",
+    "confirm": "Delete the account of {{name}}?",
+    "confirmText": "Permanently erases this account with all its health data and documents. This cannot be undone. To also stop this person from signing in again, remove their address from AUTH_ALLOWED_EMAILS.",
+    "deleted": "The account of {{name}} was deleted."
   }
 }

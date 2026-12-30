@@ -29,6 +29,8 @@ The backend is hexagonal: `domain` and `application` import no framework, and ad
 
 **Documents** are anonymised in the browser, then encrypted like the records and kept in a file storage. See [Documents](documents.md).
 
+**Admins.** The routes under `/api/admin` depend on `require_admin`, set once for the whole router in `main.py`: a new page for admins puts its routes there, and its path in `adminPages` (`AppShell.tsx`) and under `RequireAdmin` (`App.tsx`). They return totals, never health data nor the twin id. A development account is never an admin.
+
 **Export and erasure** need a sign-in less than ten minutes old. The export link works once, for its owner, for five minutes; the archive is sent while it is built, one part of a file in memory at a time.
 
 !!! note "Limit of the recent sign-in"

@@ -146,6 +146,17 @@ async def test_tokens_add_up_by_month_and_go_with_the_account(app: Any) -> None:
 
 
 @pytest.mark.postgres
+async def test_accounts_are_listed_with_their_dates(app: Any) -> None:
+    for name in ("Marie", "Paul"):
+        await asyncio.to_thread(Browser(app).sign_in, name)
+    keys = MasterKeys.parse(os.environ["MASTER_KEYS"])
+    found = await PostgresIdentityRepository(create_engine(DSN), keys).all()
+    assert {account.name for account in found} == {"Marie", "Paul"}
+    dates = {(account.created_at, account.last_sign_in_at) for account in found}
+    assert dates == {(T0, T0)}
+
+
+@pytest.mark.postgres
 def test_deleting_an_entry_removes_the_links_to_it(app: Any) -> None:
     marie, paul = Browser(app).sign_in("Marie"), Browser(app).sign_in("Paul")
     condition = marie.add(kind="condition").json()["id"]

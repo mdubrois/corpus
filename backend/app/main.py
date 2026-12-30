@@ -13,10 +13,12 @@ from app.adapters.inbound.dependencies import (
     build_container,
     check_csrf,
     current_caller,
+    require_admin,
 )
 from app.adapters.inbound.errors import register_error_handlers
 from app.adapters.inbound.routers import (
     account,
+    admin,
     ai,
     calendar,
     documents,
@@ -60,6 +62,7 @@ def create_app(
     api.include_router(investigations.router, dependencies=private)
     api.include_router(trackers.router, dependencies=private)
     api.include_router(calendar.router, dependencies=private)
+    api.include_router(admin.router, dependencies=[*private, Depends(require_admin)])
     app.include_router(api)
     return app
 

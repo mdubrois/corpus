@@ -125,6 +125,9 @@ class InMemoryIdentityRepository:
     async def get(self, account_id: str) -> Account | None:
         return self.accounts.get(account_id)
 
+    async def all(self) -> list[Account]:
+        return list(self.accounts.values())
+
     async def save(self, account: Account, subject_hash: bytes) -> Account:
         owner = self._subjects.setdefault(subject_hash, account.id)
         if owner != account.id:

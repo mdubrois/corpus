@@ -74,6 +74,7 @@ In **Settings → Environment Variables**, with different values for Production 
 | `WITHINGS_CLIENT_ID`, `WITHINGS_CLIENT_SECRET` | Optional. From the Withings app. Unset: Withings cannot be connected |
 | `OURA_CLIENT_ID`, `OURA_CLIENT_SECRET` | Optional. From the Oura app. Unset: Oura cannot be connected |
 | `AUTH_ALLOWED_EMAILS` | `you@example.com`. Empty: nobody can sign in |
+| `AUTH_ADMIN_EMAILS` | Optional. Those of the addresses above that manage the site. Empty: nobody. Turn on 2-Step Verification on these Google accounts: see [Admins](#admins) |
 | `BLOB_READ_WRITE_TOKEN` | Optional. From the private Blob store. Unset: no documents |
 | `AI_MODEL` | Optional, `anthropic/claude-opus-5.6` by default. The health agent |
 | `AI_DOCUMENT_MODEL` | Optional, `anthropic/claude-sonnet-5.6` by default. Reads the text of documents |
@@ -110,6 +111,15 @@ In GitHub, **Settings → Environments → Production**, add the secret `DATABAS
 
 To move the master key to a KMS, replace the `MasterKeys` class in `adapters/outbound/encryption.py`.
 
+## Admins
+
+The addresses of `AUTH_ADMIN_EMAILS`, separated by `;` or `,`, get an **Admin** page: every account with its storage, number of documents, creation date and last sign-in, and a button to delete it. They must also be in `AUTH_ALLOWED_EMAILS`. The list is checked at every request, so a change applies as soon as it is deployed.
+
+An admin sees totals, never the content of health data. Deleting an account needs a sign-in less than ten minutes old, and is in the security log (`account_deleted_by_admin`), as is each list of the users (`admin_users_listed`).
+
+!!! warning "2-Step Verification is not checked by the app"
+    MFA is mandatory for admins, but Google does not tell the app whether it was used. Turn it on in the Google account of each admin, or enforce it in Google Workspace.
+
 ## Removing access
 
-Edit `AUTH_ALLOWED_EMAILS` and redeploy: the sessions of removed accounts stop working at their next request. Their data stays until it is erased.
+Edit `AUTH_ALLOWED_EMAILS` and redeploy: the sessions of removed accounts stop working at their next request. Their data stays until it is erased, which an admin can do in the Admin page.

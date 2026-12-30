@@ -12,6 +12,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 _TLS_MODES = {"require", "verify-ca", "verify-full"}
 
 
+def _addresses(value: str) -> frozenset[str]:
+    parts = re.split(r"[;,]", value)
+    return frozenset(part.strip().casefold() for part in parts if part.strip())
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
@@ -47,6 +52,9 @@ class Settings(BaseSettings):
     auth_allowed_emails: str = ""
     """Google accounts that may sign in, separated by ``;`` or ``,``. Empty: nobody."""
 
+    auth_admin_emails: str = ""
+    """Those of the accounts above that also manage the site. Empty: nobody."""
+
     auth_dev_login: bool = False
     """Sign in with just a name. Refused on Vercel."""
 
@@ -80,8 +88,12 @@ class Settings(BaseSettings):
     @property
     def allowed_emails(self) -> frozenset[str]:
         """``AUTH_ALLOWED_EMAILS`` as a set of lower-case addresses."""
-        parts = re.split(r"[;,]", self.auth_allowed_emails)
-        return frozenset(part.strip().casefold() for part in parts if part.strip())
+        return _addresses(self.auth_allowed_emails)
+
+    @property
+    def admin_emails(self) -> frozenset[str]:
+        """``AUTH_ADMIN_EMAILS``, in the same form."""
+        return _addresses(self.auth_admin_emails)
 
     @property
     def allowed_origins(self) -> frozenset[str]:

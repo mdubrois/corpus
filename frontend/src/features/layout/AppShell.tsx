@@ -13,6 +13,7 @@ import {
   Plus,
   Settings,
   Sparkles,
+  Users,
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -43,8 +44,11 @@ const pages = {
   documents: { path: '/documents', icon: FileText },
   medications: { path: '/medications', icon: Pill },
   agent: { path: '/agent', icon: Sparkles },
+  admin: { path: '/admin', icon: Users },
 } as const;
 type Page = keyof typeof pages;
+/** Only for those who manage the site. They hold no health data of the user. */
+const adminPages: readonly Page[] = ['admin'];
 
 /** Frame of every signed-in page: navigation, title, confirmations and entry form. */
 export default function AppShell() {
@@ -75,6 +79,10 @@ export default function AppShell() {
     (key) => pages[key].path === `/${pathname.split('/')[1]}`,
   );
   const overview = page === 'overview';
+  const managing = page !== undefined && adminPages.includes(page);
+  const visiblePages = (Object.keys(pages) as Page[]).filter(
+    (item) => session?.is_admin || !adminPages.includes(item),
+  );
   const consented = session?.consents.health_storage ?? false;
 
   const { mutate: syncGarmin, error: syncError, reset: dismissSync } = useGarminSync(consented);
@@ -136,7 +144,7 @@ export default function AppShell() {
               aria-label={t('nav.workspace')}
               className={`${menuOpen ? 'glass-enter block' : 'hidden'} px-3 pb-4 md:block ${collapsed ? '' : 'md:px-4'}`}
             >
-              {(Object.keys(pages) as Page[]).map((item) => {
+              {visiblePages.map((item) => {
                 const { path, icon: Icon } = pages[item];
                 return (
                   <NavLink
@@ -223,7 +231,7 @@ export default function AppShell() {
                     : page && t(`nav.${page}`)}
                 </h1>
               </div>
-              {consented && !overview && (
+              {consented && !overview && !managing && (
                 <button type="button" className={primary} onClick={() => setForm({})}>
                   <Plus size={18} aria-hidden="true" />
                   {t('entry.add')}
@@ -238,7 +246,7 @@ export default function AppShell() {
               )}
             </div>
             <div key={pathname} className="glass-enter">
-              {consented ? <Outlet /> : <ConsentGate />}
+              {consented || managing ? <Outlet /> : <ConsentGate />}
             </div>
           </main>
         </div>

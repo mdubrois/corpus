@@ -84,6 +84,10 @@ class Account:
     """OpenRouter key of the user: every request to an AI is made with it."""
     ai_limit: Money | None = None
     """The most to spend on the AI in a month, in the currency it was typed in."""
+    created_at: datetime | None = None
+    last_sign_in_at: datetime | None = None
+    """None for accounts not used since these dates are kept. Never readable in the
+    database: compared with files or records, they could tell whose they are."""
 
 
 @dataclass(frozen=True)

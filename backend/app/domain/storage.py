@@ -16,7 +16,16 @@ class DatabaseSizes:
 
 
 @dataclass(frozen=True)
+class StoredDocuments:
+    count: int
+    """Without the uploads under way."""
+    size: int
+    """In bytes, uploads under way included."""
+
+
+@dataclass(frozen=True)
 class StorageUsage:
+    document_count: int
     documents: int
     """Bytes of their content, uploads under way included."""
     documents_limit: int

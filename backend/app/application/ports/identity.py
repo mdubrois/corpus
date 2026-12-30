@@ -41,6 +41,10 @@ class IdentityRepository(Protocol):
 
     async def get(self, account_id: str) -> Account | None: ...
 
+    async def all(self) -> list[Account]:
+        """Every account, for those who manage the site. In no order."""
+        ...
+
     async def save(self, account: Account, subject_hash: bytes) -> Account:
         """Insert or update. If another request just created the same subject, its
         account is returned, so a user never gets two twins."""

@@ -4,6 +4,7 @@
 
 ### Added
 
+- Manage the accounts in the new Admin page, only for the admins listed in `AUTH_ADMIN_EMAILS`: storage, number of documents, creation, last sign-in, and deletion
 - See in the settings the space that your data takes, by type, and how much is left for documents
 - Choose the currency of prices in the settings: euros or US dollars
 - Use your own OpenRouter API key for the AI, see the price and the tokens of the month, and set a monthly limit, in the new AI section of the settings

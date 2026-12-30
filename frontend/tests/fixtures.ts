@@ -17,6 +17,7 @@ export function makeSession(overrides: Partial<Session> = {}): Session {
     agent: 'sample',
     documents_enabled: true,
     investigations_enabled: true,
+    is_admin: false,
     ...overrides,
   };
 }

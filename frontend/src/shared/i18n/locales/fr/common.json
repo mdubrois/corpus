@@ -14,7 +14,8 @@
     "appointments": "Calendrier",
     "documents": "Documents",
     "medications": "Médicaments",
-    "agent": "Agent santé"
+    "agent": "Agent santé",
+    "admin": "Admin"
   },
   "common": {
     "close": "Fermer",
@@ -1243,7 +1244,9 @@
     "ai_payment_refused": "OpenRouter a refusé la requête. Vérifiez votre crédit et les limites de votre clé sur OpenRouter.",
     "ai_limit_reached": "Votre limite mensuelle pour l’IA est atteinte. Vous pouvez l’augmenter dans la section IA des paramètres.",
     "openrouter_unavailable": "OpenRouter ne répond pas, ou pas comme prévu. Réessayez plus tard.",
-    "exchange_rate_unavailable": "Le taux de change n’est pas disponible. Réessayez plus tard, ou passez la devise en dollars."
+    "exchange_rate_unavailable": "Le taux de change n’est pas disponible. Réessayez plus tard, ou passez la devise en dollars.",
+    "admin_required": "Seul un administrateur peut faire cela.",
+    "own_account": "Vous ne pouvez pas supprimer votre propre compte ici. Passez par les paramètres."
   },
   "ai": {
     "title": "OpenRouter",
@@ -1267,5 +1270,26 @@
     "deleteHint": "Supprimer la clé désactive l’IA ici. Elle reste valide chez OpenRouter jusqu’à ce que vous l’y supprimiez.",
     "missing": "Ajoutez votre clé d’API OpenRouter pour utiliser l’IA.",
     "open": "Ouvrir les paramètres de l’IA"
+  },
+  "users": {
+    "title": "Utilisateurs",
+    "count_one": "{{count}} compte",
+    "count_other": "{{count}} comptes",
+    "table": "Liste des comptes",
+    "user": "Utilisateur",
+    "storage": "Stockage",
+    "documents": "Documents",
+    "created": "Création",
+    "lastSignIn": "Dernière connexion",
+    "actions": "Actions",
+    "admin": "Admin",
+    "you": "Vous",
+    "unknown": "Inconnue",
+    "more": "Afficher plus",
+    "hint": "Le stockage compte toutes les données du compte, telles qu’elles sont stockées, chiffrées. Vous ne voyez que des totaux, jamais le contenu. La dernière connexion d’un ancien compte est inconnue jusqu’à la prochaine.",
+    "deleteUser": "Supprimer le compte de {{name}}",
+    "confirm": "Supprimer le compte de {{name}} ?",
+    "confirmText": "Efface définitivement ce compte, avec toutes ses données de santé et ses documents. Cette action est irréversible. Pour empêcher aussi cette personne de se reconnecter, retirez son adresse de AUTH_ALLOWED_EMAILS.",
+    "deleted": "Le compte de {{name}} a été supprimé."
   }
 }

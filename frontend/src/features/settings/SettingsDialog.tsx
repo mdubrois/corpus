@@ -12,10 +12,8 @@ import {
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLocation } from 'react-router';
 
-import { ApiError } from '../../shared/api/client';
-import { api, googleSignInUrl } from '../../shared/api/endpoints';
+import { api } from '../../shared/api/endpoints';
 import type { BodyModel, Currency, Session, UnitSystem } from '../../shared/api/types';
 import { languageNames, type Language } from '../../shared/i18n';
 import { themes, useTheme, type Theme } from '../../shared/theme/useTheme';
@@ -23,7 +21,6 @@ import Dialog from '../../shared/ui/Dialog';
 import { FormError } from '../../shared/ui/States';
 import { control, danger, primary, sectionTitle, subtle } from '../../shared/ui/styles';
 import {
-  useAuthConfig,
   useDeleteAccount,
   useSaveBirthDate,
   useSaveBodyModel,
@@ -33,6 +30,7 @@ import {
   useSignOut,
 } from '../auth/useSession';
 import AiSection from '../ai/AiSection';
+import SensitiveError from '../auth/SensitiveError';
 import CalendarCard from '../calendar/CalendarCard';
 import ConsentCard from '../consent/ConsentCard';
 import Avatar from '../preferences/Avatar';
@@ -334,28 +332,5 @@ function BirthDate({ saved }: { saved: string | null }) {
       )}
       <FormError error={save.error} />
     </form>
-  );
-}
-
-/** Export and erasure need a recent sign-in: offer it when the API asks for it. */
-function SensitiveError({ error }: { error: unknown }) {
-  const { t } = useTranslation();
-  const config = useAuthConfig();
-  const signOut = useSignOut();
-  const { pathname, search } = useLocation();
-  const again = error instanceof ApiError && error.code === 'recent_sign_in_required';
-  return (
-    <FormError error={error}>
-      {again &&
-        (config.data?.google_enabled ? (
-          <a className={subtle} href={googleSignInUrl(pathname + search)}>
-            {t('settings.signInAgain')}
-          </a>
-        ) : (
-          <button type="button" className={subtle} onClick={() => signOut.mutate()}>
-            {t('settings.signInAgain')}
-          </button>
-        ))}
-    </FormError>
   );
 }

@@ -14,8 +14,10 @@ class StorageService:
 
     async def usage(self, twin_id: str) -> StorageUsage:
         """What is stored now. Only the documents have a limit."""
+        documents = await self._documents.stored(twin_id)
         return StorageUsage(
-            documents=await self._documents.stored_bytes(twin_id),
+            document_count=documents.count,
+            documents=documents.size,
             documents_limit=MAX_STORAGE_PER_TWIN,
             database=await self._health.sizes(twin_id),
         )

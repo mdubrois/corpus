@@ -59,6 +59,7 @@ from app.adapters.outbound.trackers.garmin import GarminTracker
 from app.adapters.outbound.trackers.oura import OuraTracker
 from app.adapters.outbound.trackers.withings import WithingsTracker
 from app.application.accounts import AccountService, SignedIn
+from app.application.admin import AdminService, ErasureService
 from app.application.ai import AiAccess, AiService
 from app.application.calendar import CalendarService
 from app.application.documents import DocumentService
@@ -134,6 +135,8 @@ class Container:
     investigations: InvestigationService
     exports: ExportService
     storage: StorageService
+    erasure: ErasureService
+    admin: AdminService
     cookies: Cookies
     limiter: RateLimiter
     clock: Clock
@@ -186,6 +189,7 @@ def build_container(settings: Settings, overrides: Overrides) -> Container:
         clock=clock,
         secrets=secrets,
         allowed_emails=settings.allowed_emails,
+        admin_emails=settings.admin_emails,
         dev_login_enabled=settings.auth_dev_login,
     )
     twins = TwinService(
@@ -214,32 +218,38 @@ def build_container(settings: Settings, overrides: Overrides) -> Container:
         clock=clock,
         secrets=secrets,
     )
+    trackers = TrackerService(
+        sources=overrides.trackers or [GarminTracker()],
+        oauth_sources=overrides.oauth_trackers
+        or [*_build_withings(settings), *_build_oura(settings)],
+        trackers=health,
+        health=health,
+        clock=clock,
+        secrets=secrets,
+    )
+    calendars = CalendarService(
+        source=overrides.calendar or _build_calendar(settings),
+        categorizer=lambda: (
+            overrides.categorizer
+            or (sorter if has_ai() else SampleAppointmentCategorizer())
+        ),
+        calendars=health,
+        health=health,
+        identities=identities,
+        clock=clock,
+        secrets=secrets,
+    )
+    storage = StorageService(health=health, documents=documents)
+    erasure = ErasureService(
+        accounts=accounts, documents=documents, calendars=calendars, trackers=trackers
+    )
     return Container(
         settings=settings,
         accounts=accounts,
         twins=twins,
         documents=documents,
-        trackers=TrackerService(
-            sources=overrides.trackers or [GarminTracker()],
-            oauth_sources=overrides.oauth_trackers
-            or [*_build_withings(settings), *_build_oura(settings)],
-            trackers=health,
-            health=health,
-            clock=clock,
-            secrets=secrets,
-        ),
-        calendars=CalendarService(
-            source=overrides.calendar or _build_calendar(settings),
-            categorizer=lambda: (
-                overrides.categorizer
-                or (sorter if has_ai() else SampleAppointmentCategorizer())
-            ),
-            calendars=health,
-            health=health,
-            identities=identities,
-            clock=clock,
-            secrets=secrets,
-        ),
+        trackers=trackers,
+        calendars=calendars,
         investigations=InvestigationService(
             health=health,
             investigator=_build_investigator(
@@ -255,7 +265,11 @@ def build_container(settings: Settings, overrides: Overrides) -> Container:
             clock=clock,
             secrets=secrets,
         ),
-        storage=StorageService(health=health, documents=documents),
+        storage=storage,
+        erasure=erasure,
+        admin=AdminService(
+            accounts=accounts, identities=identities, storage=storage, erasure=erasure
+        ),
         cookies=Cookies(settings),
         limiter=limiter,
         clock=clock,
@@ -404,6 +418,20 @@ async def check_csrf(
         raise NotAllowed("bad_csrf_token")
 
 
+async def require_admin(
+    request: Request, container: ContainerDep, caller: CallerDep
+) -> None:
+    """For every route of the admin. Checked on each request, like the allowlist."""
+    if not container.accounts.is_admin(caller.account):
+        log_security(
+            request,
+            "permission_denied",
+            actor=actor(container, caller.account.id),
+            reason="admin",
+        )
+        raise NotAllowed("admin_required")
+
+
 async def consented_twin(container: ContainerDep, caller: CallerDep) -> str:
     """Twin id of the caller, once they agreed to have health data stored."""
     consents = await container.accounts.consents(caller.account)
@@ -449,6 +477,8 @@ INVESTIGATION_LIMITS = (Limit(30, _HOUR), Limit(100, _DAY))
 """Runs of the agent: several requests to the AI each."""
 READ_LIMITS = (Limit(60, _HOUR), Limit(200, _DAY))
 """Documents read by the AI."""
+ADMIN_LIMITS = (Limit(30, _MINUTE), Limit(500, _DAY))
+"""Lists of users: each one measures the data of many."""
 SENSITIVE_LIMITS = (Limit(5, _HOUR), Limit(20, _DAY))
 
 Dependency = Callable[..., Coroutine[Any, Any, None]]

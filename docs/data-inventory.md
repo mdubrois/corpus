@@ -12,6 +12,7 @@ Every personal data field, why it is kept, and how it goes away. Update this pag
 | Currency | Show and type prices | `identity.accounts` | Encrypted with the master key | Until account erasure |
 | OpenRouter API key, monthly limit | Ask the AI with the user's own account, and stop at the price they chose | `identity.accounts` | Encrypted with the master key; only the last 3 characters of the key are shown | Until the user deletes the key or removes the limit, or account erasure. Not in the export |
 | Tokens used by the AI this month: two totals | Show them in the settings | `identity.ai_usage` | Holds no health data | Past months are purged at the next sign-in; account erasure. Not in the export |
+| Date of creation, last sign-in | Show them to the admins | `identity.accounts` | Encrypted with the master key: readable, they could tell whose files or records are whose | Until account erasure; the last sign-in is replaced at each one. Not in the export |
 | Google subject | Find the account again | `identity.accounts` | Keyed hash only | Until account erasure |
 | Link to the twin | Reach one's own health data | `identity.accounts` | Encrypted with the master key | Until account erasure |
 | Sessions | Keep the user signed in | `identity.sessions` | Keyed hash of the token | 12 hours at most, purged at the next sign-in |
@@ -37,6 +38,8 @@ Every personal data field, why it is kept, and how it goes away. Update this pag
 | Security events | Detect abuse | Server logs | Keyed hash of the account, no health data | Set by the hosting plan |
 
 Export: all `health.records` of the user, in JSON and CSV, and the files of the documents. Erasure: the files of the documents, the twin key, records and investigations, then the account and everything attached to it. Database backups follow the retention of the hosting plan.
+
+The [admins](deployment.md#admins) see the name, email, dates, number of documents and storage used of every account. The server decrypts the records in memory to count the documents, and sends only totals.
 
 ## Recipients
 

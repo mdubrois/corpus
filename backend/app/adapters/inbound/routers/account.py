@@ -54,6 +54,7 @@ async def session(caller: CallerDep, container: ContainerDep) -> SessionResponse
         ),
         agent=container.agent_mode(caller.account),
         investigations_enabled=container.investigations.enabled,
+        is_admin=container.accounts.is_admin(caller.account),
         documents_enabled=container.documents.enabled,
     )
 
@@ -184,10 +185,6 @@ async def delete_account(
     request: Request, response: Response, caller: CallerDep, container: ContainerDep
 ) -> None:
     """Erase the health data, then the identity. Needs a recent sign-in."""
-    container.accounts.require_recent_sign_in(caller.session)
-    await container.documents.delete_all(caller.account.twin_id)
-    await container.calendars.disconnect(caller.account)  # also revokes the access
-    await container.trackers.revoke_all(caller.account.twin_id)
-    await container.accounts.delete_account(caller)
+    await container.erasure.erase(caller, caller.account)
     container.cookies.clear_session(response)
     log_security(request, "account_deleted", actor=actor(container, caller.account.id))
