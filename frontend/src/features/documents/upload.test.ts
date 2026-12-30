@@ -36,6 +36,7 @@ describe('uploadDocument', () => {
       ...details,
       mime_type: 'image/png',
       sizes: [PART_BYTES, 3],
+      has_text: true,
     });
     const sent = mocked.putDocumentPart.mock.calls.map(([, number, part]) => [number, part.size]);
     expect(sent).toEqual([
@@ -61,6 +62,11 @@ describe('uploadDocument', () => {
     ).rejects.toThrow();
     expect(mocked.startDocument).not.toHaveBeenCalled();
   });
+});
+
+it('cuts parts of the size that the backend expects', () => {
+  // PART_BYTES in backend/app/domain/records.py: any other size is refused.
+  expect(PART_BYTES).toBe(4_194_304);
 });
 
 it('gives back each file of a document', async () => {

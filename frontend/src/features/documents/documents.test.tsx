@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { dicomFile } from '../../../tests/dicom';
 import { document as scan, importedAppointment, makeSession } from '../../../tests/fixtures';
 import { renderWithProviders } from '../../../tests/render';
 import { ApiError } from '../../shared/api/client';
@@ -11,6 +12,7 @@ import EntryRow from '../timeline/EntryRow';
 import { detect, openReader } from './anonymize/detect';
 import { openSource, type Source } from './anonymize/source';
 import DocumentsPage from './DocumentsPage';
+import { openSeries } from './imaging/source';
 import TextLayer from './TextLayer';
 
 vi.mock('../../shared/api/endpoints', () => ({
@@ -35,6 +37,8 @@ vi.mock('./anonymize/source', async (original) => ({
   ...(await original<typeof import('./anonymize/source')>()),
   openSource: vi.fn(),
 }));
+
+vi.mock('./imaging/source', () => ({ openSeries: vi.fn() }));
 
 const mocked = vi.mocked(api);
 const found = { x: 0.1, y: 0.1, width: 0.2, height: 0.05 };
@@ -63,6 +67,7 @@ beforeEach(() => {
   source.page.mockImplementation(() => Promise.resolve(document.createElement('canvas')));
   source.anonymize.mockResolvedValue([new Blob(['clean'])]);
   vi.mocked(openSource).mockResolvedValue(source);
+  vi.mocked(openSeries).mockReturnValue(source);
   vi.mocked(detect).mockResolvedValue([[found]]);
 });
 
@@ -100,6 +105,7 @@ describe('adding a document', () => {
       description: '',
       mime_type: 'image/png',
       sizes: [5],
+      has_text: true,
       appointment_ids: [importedAppointment.id],
       condition_ids: [],
     });
@@ -147,6 +153,52 @@ describe('adding a document', () => {
     renderWithProviders(<DocumentsPage />);
     expect(await screen.findByText(/n’est pas configurée/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Ajouter des documents' })).toBeNull();
+  });
+});
+
+describe('importing a disc', () => {
+  const insert = async (...files: File[]) => {
+    renderWithProviders(<DocumentsPage />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Importer un CD d’imagerie' }));
+    await userEvent.upload(await screen.findByLabelText('Choisir le disque'), files);
+  };
+
+  it('saves the series that are kept, without sending them to the AI', async () => {
+    mocked.session.mockResolvedValue(
+      makeSession({ agent: 'claude', consents: { health_storage: true, ai_analysis: true } }),
+    );
+    await insert(
+      dicomFile('I1', { '0008103e': 'T1 LEFÈVRE' }),
+      dicomFile('I2', { '0020000e': 'series-2', '0008103e': 'T2' }),
+      new File(['viewer'], 'RUN.EXE'),
+    );
+    await userEvent.click(await screen.findByRole('checkbox', { name: /IRM · Genou · T2/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Anonymiser' }));
+
+    // Named after the disc, without the name of the patient, which is searched for.
+    expect(await screen.findByLabelText('Nom')).toHaveValue('IRM · Genou · T1');
+    expect(vi.mocked(detect).mock.calls[0]![1]).toMatchObject({
+      name: 'Marie LEFÈVRE MARIE',
+      birthDate: '1985-03-07',
+    });
+    await userEvent.click(screen.getByLabelText(/J’ai vérifié chaque page/));
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(mocked.startDocument).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        name: 'IRM · Genou · T1',
+        description: 'Examen du 12 mars 2024',
+        has_text: false,
+      }),
+    );
+    expect(mocked.readDocument).not.toHaveBeenCalled();
+  });
+
+  it('says when there is nothing to read on it', async () => {
+    await insert(new File(['viewer'], 'RUN.EXE'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Aucune image médicale lisible');
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
+    expect(screen.getByLabelText('Choisir le disque')).toBeInTheDocument();
   });
 });
 

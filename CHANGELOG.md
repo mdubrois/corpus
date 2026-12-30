@@ -4,6 +4,7 @@
 
 ### Added
 
+- Import the images of an MRI, CT scan, X-ray or ultrasound from a CD, anonymized in the browser, with nothing to install
 - See every event of the timeline in the calendar, not only appointments, and filter them by type
 - See the calendar by week or by 3 days, with each event at its time
 - Collapse the left menu with a button or Ctrl+B

@@ -460,6 +460,16 @@ def test_words_are_still_found_when_the_ai_is_down() -> None:
     assert search(browser, "knee")[0][0] == document_id
 
 
+def test_the_images_of_a_scan_are_not_sent_to_be_read() -> None:
+    reader = FakeReader()
+    browser = indexed(reader, FakeEmbedder())
+    browser.consent("ai_analysis")
+    document = upload(browser, has_text=False)
+    assert document["text_read"] is True  # nothing is left to read
+    assert read(browser, document["id"]).status_code == 200
+    assert reader.asked == []
+
+
 def test_a_document_read_before_the_search_by_meaning_can_be_indexed() -> None:
     reader, embedder = FakeReader(), FakeEmbedder()
     browser = indexed(reader, embedder)

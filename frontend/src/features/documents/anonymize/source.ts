@@ -48,13 +48,14 @@ export async function toPicture(
   return withoutMetadata(picture);
 }
 
-function openImages(files: File[]): Source {
-  const type = files.every((file) => file.type === 'image/png') ? 'image/png' : 'image/jpeg';
+/** Images that become a document together, each opened when it is needed. */
+export function pictures(
+  count: number,
+  type: 'image/jpeg' | 'image/png',
+  open: (index: number) => Promise<ImageBitmap>,
+): Source {
   const page = async (index: number) => {
-    // Turned as its Exif data says, which is lost afterwards.
-    const image = await createImageBitmap(files[index]!).catch(() => {
-      throw fileError('unreadable_file');
-    });
+    const image = await open(index);
     const scale = Math.min(1, Math.sqrt(MAX_PIXELS / (image.width * image.height)));
     const { canvas, context } = drawingOn(image.width * scale, image.height * scale);
     if (type === 'image/jpeg') {
@@ -66,20 +67,30 @@ function openImages(files: File[]): Source {
     return canvas;
   };
   return {
-    kind: files.length > 1 ? 'sequence' : 'image',
+    kind: count > 1 ? 'sequence' : 'image',
     mimeType: type,
-    pageCount: files.length,
+    pageCount: count,
     page,
     anonymize: async (boxesOf, onProgress) => {
-      const pictures: Blob[] = [];
-      for (const index of files.keys()) {
-        pictures.push(await toPicture(await page(index), boxesOf(index), type));
-        onProgress((index + 1) / files.length);
+      const done: Blob[] = [];
+      for (let index = 0; index < count; index++) {
+        done.push(await toPicture(await page(index), boxesOf(index), type));
+        onProgress((index + 1) / count);
       }
-      return pictures;
+      return done;
     },
     close: () => {},
   };
+}
+
+function openImages(files: File[]): Source {
+  const type = files.every((file) => file.type === 'image/png') ? 'image/png' : 'image/jpeg';
+  // Turned as its Exif data says, which is lost afterwards.
+  return pictures(files.length, type, (index) =>
+    createImageBitmap(files[index]!).catch(() => {
+      throw fileError('unreadable_file');
+    }),
+  );
 }
 
 /** Open one file, or the images of a sequence. The library for PDF is only

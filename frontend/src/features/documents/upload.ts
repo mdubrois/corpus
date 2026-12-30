@@ -3,9 +3,9 @@ import type { DocumentEntry, DocumentRequest, DocumentUpdate } from '../../share
 import { fileError } from './anonymize/source';
 
 /** Same as PART_BYTES in the backend, which refuses any other size. */
-export const PART_BYTES = 4_000_000;
+export const PART_BYTES = 4 * 1024 * 1024;
 /** Same as MAX_DOCUMENT_BYTES in the backend. */
-const MAX_DOCUMENT_BYTES = 200_000_000;
+const MAX_DOCUMENT_BYTES = 200 * 1024 * 1024;
 const AT_ONCE = 3;
 
 /** Run a task for each number below `count`, a few at a time. Stops at the first error. */
@@ -24,13 +24,14 @@ async function each(count: number, task: (number: number) => Promise<void>): Pro
   await Promise.all(Array.from({ length: Math.min(AT_ONCE, count) }, run));
 }
 
-/** Send an anonymised document. It only appears in the lists once it is complete. */
+/** Send an anonymised document. Without text, it is never read by the AI. It only appears in the lists once it is complete. */
 export async function uploadDocument(
   details: DocumentUpdate,
   mimeType: DocumentRequest['mime_type'],
   files: Blob[],
   onProgress: (done: number) => void,
   signal: AbortSignal,
+  hasText = true,
 ): Promise<DocumentEntry> {
   const content = new Blob(files); // one after the other, `sizes` tells them apart
   if (content.size > MAX_DOCUMENT_BYTES) throw fileError('document_too_large');
@@ -39,6 +40,7 @@ export async function uploadDocument(
     ...details,
     mime_type: mimeType,
     sizes: files.map((file) => file.size),
+    has_text: hasText,
   });
   try {
     const parts = Math.ceil(content.size / PART_BYTES);

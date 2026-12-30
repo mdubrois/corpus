@@ -649,6 +649,10 @@ class DocumentRequest(DocumentUpdateRequest):
         max_length=MAX_SEQUENCE,
         description="Bytes of each file; several for an image sequence.",
     )
+    has_text: bool = Field(
+        default=True,
+        description="False for the images of a scan: they are not sent to be read.",
+    )
 
 
 class HiddenRequest(Request):

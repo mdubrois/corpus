@@ -103,8 +103,10 @@ class DocumentService:
         sizes: list[int],
         appointment_ids: list[str],
         condition_ids: list[str],
+        has_text: bool = True,
     ) -> HealthRecord:
-        """Announce a document. It stays out of the lists until ``finish``."""
+        """Announce a document. It stays out of the lists until ``finish``. Without
+        text, like the images of a scan, it is never sent to be read."""
         if not self.enabled:
             raise Unavailable("documents_disabled")
         document = Document(
@@ -115,6 +117,7 @@ class DocumentService:
             file_id=self._secrets.new_id(),
             appointment_ids=appointment_ids,
             condition_ids=condition_ids,
+            text=None if has_text else "",
         )
         await self._delete_abandoned(twin_id)
         stored = sum(data.size for _, data in await self._all(twin_id))
@@ -153,8 +156,8 @@ class DocumentService:
 
     def is_searchable(self, document: Document) -> bool:
         """Whether its content is read, and indexed if that can be done."""
-        if document.text is None:
-            return False
+        if not document.text:
+            return document.text is not None  # nothing to index
         model = self._embedder.model if self._embedder else None
         return model is None or document.indexed_with == model
 

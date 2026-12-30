@@ -74,6 +74,7 @@ async def start_document(
         sizes=body.sizes,
         appointment_ids=unique_ids(body.appointment_ids),
         condition_ids=unique_ids(body.condition_ids),
+        has_text=body.has_text,
     )
     return to_response(record, caller, container)
 

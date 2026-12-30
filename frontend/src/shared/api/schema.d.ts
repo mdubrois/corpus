@@ -2089,6 +2089,12 @@ export interface components {
        * @description Bytes of each file; several for an image sequence.
        */
       sizes: number[];
+      /**
+       * Has Text
+       * @description False for the images of a scan: they are not sent to be read.
+       * @default true
+       */
+      has_text: boolean;
     };
     /** DocumentResponse */
     DocumentResponse: {
