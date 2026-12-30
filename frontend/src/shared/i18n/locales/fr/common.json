@@ -56,6 +56,7 @@
       "appearance": "Apparence",
       "ai": "IA",
       "connectors": "Connecteurs",
+      "storage": "Stockage",
       "export": "Export",
       "consents": "Consentements",
       "delete": "Suppression"
@@ -1150,6 +1151,16 @@
     "hospital": "Hôpital",
     "travel": "Voyage",
     "other": "Autre rendez-vous de santé"
+  },
+  "storage": {
+    "total": "Espace total utilisé",
+    "documents": "Documents et imagerie",
+    "records": "Entrées et données importées",
+    "search_index": "Recherche dans les documents",
+    "investigations": "Discussions avec l’agent de santé",
+    "ofLimit": "Documents : {{used}} utilisés sur {{limit}} ({{percent}})",
+    "full": "Votre espace pour les documents est plein. Supprimez des documents pour en ajouter.",
+    "hint": "Taille de vos données telles qu’elles sont stockées, chiffrées. Seuls les documents et l’imagerie ont une limite."
   },
   "settings": {
     "exportText": "Une archive avec toutes vos entrées (JSON et CSV) et vos documents, sans votre nom ni votre e-mail. Le lien est à usage unique.",

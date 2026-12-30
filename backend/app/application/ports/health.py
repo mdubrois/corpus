@@ -8,6 +8,7 @@ from typing import Protocol
 # local imports
 from app.domain.medication import Medication, MedicationSource
 from app.domain.records import Analysis, HealthRecord
+from app.domain.storage import DatabaseSizes
 
 
 class HealthRepository(Protocol):
@@ -26,6 +27,10 @@ class HealthRepository(Protocol):
         ...
 
     async def count(self, twin_id: str) -> int: ...
+
+    async def sizes(self, twin_id: str) -> DatabaseSizes:
+        """The space taken in the database. Nothing is decrypted."""
+        ...
 
     async def get(self, twin_id: str, record_id: str) -> HealthRecord | None: ...
 

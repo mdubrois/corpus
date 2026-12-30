@@ -73,6 +73,7 @@ from app.application.ports.investigation import Investigator
 from app.application.ports.search import AnswerWriter, Embedder, QueryExpander
 from app.application.ports.system import Clock, Limit, RateLimiter, Secrets
 from app.application.ports.trackers import OAuthTrackerSource, TrackerSource
+from app.application.storage import StorageService
 from app.application.trackers import TrackerService
 from app.application.twin import TwinService
 from app.config import Settings
@@ -132,6 +133,7 @@ class Container:
     documents: DocumentService
     investigations: InvestigationService
     exports: ExportService
+    storage: StorageService
     cookies: Cookies
     limiter: RateLimiter
     clock: Clock
@@ -253,6 +255,7 @@ def build_container(settings: Settings, overrides: Overrides) -> Container:
             clock=clock,
             secrets=secrets,
         ),
+        storage=StorageService(health=health, documents=documents),
         cookies=Cookies(settings),
         limiter=limiter,
         clock=clock,

@@ -1009,6 +1009,111 @@
         }
       }
     },
+    "/api/storage": {
+      "get": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Storage",
+        "description": "The space that the data of the caller takes.",
+        "operationId": "storage_api_storage_get",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "default": "",
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
     "/api/exports": {
       "post": {
         "tags": [
@@ -12429,6 +12534,50 @@
           "sources"
         ],
         "title": "StepResponse"
+      },
+      "StorageResponse": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "documents": {
+            "type": "integer",
+            "title": "Documents",
+            "description": "Documents and imaging."
+          },
+          "documents_limit": {
+            "type": "integer",
+            "title": "Documents Limit",
+            "description": "Most that the documents can take."
+          },
+          "records": {
+            "type": "integer",
+            "title": "Records",
+            "description": "Entries, imported data and connections."
+          },
+          "search_index": {
+            "type": "integer",
+            "title": "Search Index",
+            "description": "To search the text of documents."
+          },
+          "investigations": {
+            "type": "integer",
+            "title": "Investigations",
+            "description": "What the agent keeps of them."
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "documents",
+          "documents_limit",
+          "records",
+          "search_index",
+          "investigations"
+        ],
+        "title": "StorageResponse",
+        "description": "Space taken by the data of the caller, in bytes."
       },
       "SymptomRequest": {
         "properties": {

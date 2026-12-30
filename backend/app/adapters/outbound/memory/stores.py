@@ -10,6 +10,7 @@ from app.adapters.outbound.health_repository import ConnectionSlot
 from app.application.ports.system import Limit
 from app.domain.account import Account, Consent, Session
 from app.domain.ai import Tokens, month_of
+from app.domain.storage import DatabaseSizes
 
 
 class InMemoryRecordStore:
@@ -39,6 +40,17 @@ class InMemoryRecordStore:
 
     async def count(self, twin_id: str) -> int:
         return len(self.records.get(twin_id, {}))
+
+    async def sizes(self, twin_id: str) -> DatabaseSizes:
+        blobs = [*self.records.get(twin_id, {}).values()]
+        blobs += [
+            blob for (_, twin), blob in self.connections.items() if twin == twin_id
+        ]
+        return DatabaseSizes(
+            records=sum(map(len, blobs)),
+            search_index=sum(len(blob) for *_, blob in await self.chunk_rows(twin_id)),
+            investigations=0,  # they need Postgres
+        )
 
     async def row(self, twin_id: str, record_id: str) -> bytes | None:
         return self.records.get(twin_id, {}).get(record_id)

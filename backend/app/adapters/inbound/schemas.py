@@ -172,6 +172,17 @@ class AiUsageResponse(Response):
     output_tokens: int
 
 
+class StorageResponse(Response):
+    """Space taken by the data of the caller, in bytes."""
+
+    total: int
+    documents: int = Field(description="Documents and imaging.")
+    documents_limit: int = Field(description="Most that the documents can take.")
+    records: int = Field(description="Entries, imported data and connections.")
+    search_index: int = Field(description="To search the text of documents.")
+    investigations: int = Field(description="What the agent keeps of them.")
+
+
 # ---------------------------------------------------------------- entries
 
 Name = Annotated[

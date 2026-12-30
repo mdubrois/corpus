@@ -230,7 +230,7 @@ Parts of the text read in a document, with what the [search](documents.md#findin
 
 ## Dotty
 
-The tables of [Dotty](https://github.com/mdubrois/dotty), which holds the graph of each [investigation](investigations.md#storage). The app only reads and writes them through Dotty, except to erase.
+The tables of [Dotty](https://github.com/mdubrois/dotty), which holds the graph of each [investigation](investigations.md#storage). The app only reads and writes them through Dotty, except to erase them and to measure their size.
 
 `dotty.cooks` has one row per investigation:
 

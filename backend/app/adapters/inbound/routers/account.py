@@ -1,5 +1,5 @@
-"""Session, consents, export and erasure. Works without the storage consent, so that
-withdrawing it never blocks access to one's own data."""
+"""Session, consents, storage, export and erasure. Works without the storage consent,
+so that withdrawing it never blocks access to one's own data."""
 
 # system imports
 from typing import Annotated
@@ -24,6 +24,7 @@ from app.adapters.inbound.schemas import (
     ExportResponse,
     PreferencesRequest,
     SessionResponse,
+    StorageResponse,
 )
 from app.adapters.inbound.security import log_security
 from app.domain.account import CONSENT_TEXT_VERSION, ConsentPurpose
@@ -118,6 +119,20 @@ async def record_consent(
         "consent_granted" if body.granted else "consent_withdrawn",
         actor=actor(container, caller.account.id),
         reason=body.purpose.value,
+    )
+
+
+@router.get("/storage", response_model=StorageResponse, status_code=status.HTTP_200_OK)
+async def storage(caller: CallerDep, container: ContainerDep) -> StorageResponse:
+    """The space that the data of the caller takes."""
+    usage = await container.storage.usage(caller.account.twin_id)
+    return StorageResponse(
+        total=usage.total,
+        documents=usage.documents,
+        documents_limit=usage.documents_limit,
+        records=usage.database.records,
+        search_index=usage.database.search_index,
+        investigations=usage.database.investigations,
     )
 
 

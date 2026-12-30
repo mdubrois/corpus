@@ -8,7 +8,14 @@ from dataclasses import asdict
 from datetime import UTC, date, datetime, timedelta
 
 # third-party imports
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import (
+    ColumnElement,
+    ScalarSelect,
+    delete,
+    func,
+    select,
+    update,
+)
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -23,6 +30,7 @@ from app.adapters.outbound.postgres.tables import (
     ai_usage,
     calendars,
     consents,
+    cook_contents,
     cooks,
     document_chunks,
     export_tickets,
@@ -43,8 +51,17 @@ from app.domain.account import (
     UnitSystem,
 )
 from app.domain.ai import Currency, Money, Tokens, month_of
+from app.domain.storage import DatabaseSizes
 
 _CONNECTION_TABLES = {"trackers": trackers, "calendars": calendars}
+
+
+def _bytes(
+    column: ColumnElement[bytes], condition: ColumnElement[bool]
+) -> ScalarSelect[int]:
+    """Total length of a column. Postgres knows it without reading the values."""
+    total = func.coalesce(func.sum(func.octet_length(column)), 0)
+    return select(total).where(condition).scalar_subquery()
 
 
 class PostgresRecordStore:
@@ -82,6 +99,26 @@ class PostgresRecordStore:
         query = select(func.count()).where(records.c.twin_id == twin_id)
         async with self._engine.connect() as conn:
             return (await conn.execute(query)).scalar_one()
+
+    async def sizes(self, twin_id: str) -> DatabaseSizes:
+        stored: ColumnElement[int] = _bytes(
+            records.c.blob, records.c.twin_id == twin_id
+        )
+        for table in _CONNECTION_TABLES.values():
+            stored += _bytes(table.c.blob, table.c.twin_id == twin_id)
+        chunks = document_chunks.c
+        owned = select(cooks.c.id).where(cooks.c.owner == twin_id)
+        graphs: ColumnElement[int] = _bytes(cooks.c.graph, cooks.c.owner == twin_id)
+        for table in cook_contents:
+            graphs += _bytes(table.c.data, table.c.cook.in_(owned))
+        query = select(
+            stored.label("records"),
+            _bytes(chunks.blob, chunks.twin_id == twin_id).label("search_index"),
+            graphs.label("investigations"),
+        )
+        async with self._engine.connect() as conn:
+            row = (await conn.execute(query)).one()
+        return DatabaseSizes(row.records, row.search_index, row.investigations)
 
     async def row(self, twin_id: str, record_id: str) -> bytes | None:
         query = select(records.c.blob).where(

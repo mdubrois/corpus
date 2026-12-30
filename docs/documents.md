@@ -53,6 +53,7 @@ It cannot see what is written in a picture. It refuses any content that shows th
 - Where: a private Vercel Blob store if `BLOB_READ_WRITE_TOKEN` is set. Otherwise the local folder `backend/.documents`, or memory when there is no database. On Vercel without a token, documents are off and the app says so.
 - The parts have a random name, unrelated to the user. It is only in the encrypted record.
 - Limits: 500 images per sequence, 200 MB per document, 1 GB per user.
+- **Settings > Storage** shows the space used (`GET /storage`): the documents against their limit, counted from the sizes in their records, and what the database holds for the user (records and connections, search index, conversations of the investigations). The database only adds up the lengths of encrypted values: nothing more is stored to know this.
 - An upload that was never finished is not listed, and is deleted at the first upload made more than a day later.
 
 ## Selecting text in a PDF

@@ -445,6 +445,24 @@ async def test_what_is_written_is_unreadable(setup: Setup) -> None:
     assert DSN.encode() not in content
 
 
+async def test_the_size_of_what_is_stored_is_told(setup: Setup) -> None:
+    account, investigation_id = await setup.started()
+    other, _ = await setup.account()
+    rows = await dotty_rows()
+    sizes = await setup.health.sizes(account.twin_id)
+    assert sizes.records > 0
+    assert sizes.investigations == sum(
+        len(value)
+        for table in rows.values()
+        for row in table
+        for value in row.values()
+        if isinstance(value, bytes)
+    )
+    assert (await setup.health.sizes(other.twin_id)).investigations == 0
+    assert await setup.health.delete(account.twin_id, investigation_id, [])
+    assert (await setup.health.sizes(account.twin_id)).investigations == 0
+
+
 async def test_an_investigation_belongs_to_its_twin(setup: Setup) -> None:
     owner, investigation_id = await setup.started()
     data = (await setup.service.get(owner.twin_id, investigation_id)).data

@@ -10,6 +10,7 @@ export type UnitSystem = Schemas['UnitSystem'];
 export type Currency = Schemas['Currency'];
 export type AiSettings = Schemas['AiSettingsResponse'];
 export type AiUsage = Schemas['AiUsageResponse'];
+export type StorageUsage = Schemas['StorageResponse'];
 export type ConsentPurpose = Schemas['ConsentPurpose'];
 export type EntryPage = Schemas['EntryPageResponse'];
 export type Entry = EntryPage['items'][number];

@@ -65,6 +65,7 @@ vi.mock('./shared/api/endpoints', () => ({
     saveAiKey: vi.fn(),
     deleteAiKey: vi.fn(),
     saveAiLimit: vi.fn(),
+    storage: vi.fn(),
     requestExport: vi.fn(),
     deleteAccount: vi.fn(),
     entries: vi.fn(),
@@ -618,6 +619,38 @@ describe('signed in', () => {
     expect(await screen.findByText(/^5,00\s€$/)).toBeInTheDocument();
     expect(screen.getByText(/^12\s345$/)).toBeInTheDocument();
     expect(screen.getByText(/^25\s% de la limite de 20,00\s€$/)).toBeInTheDocument();
+  });
+
+  it('shows the space that the data takes', async () => {
+    const usage = {
+      total: 600 * 1024 ** 2,
+      documents: 512 * 1024 ** 2,
+      documents_limit: 1024 ** 3,
+      records: 80 * 1024 ** 2,
+      search_index: 8 * 1024 ** 2,
+      investigations: 0,
+    };
+    mocked.storage.mockResolvedValueOnce(usage);
+    open('/timeline?settings=storage');
+    expect(await screen.findByText(/^600\sMo$/)).toBeInTheDocument();
+    expect(screen.getByText(/^0\sko$/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/^Documents : 512\sMo utilisés sur 1\sGo \(50\s%\)$/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/est plein/)).toBeNull();
+  });
+
+  it('says when the space for documents is full', async () => {
+    mocked.storage.mockResolvedValueOnce({
+      total: 1024 ** 3,
+      documents: 1024 ** 3,
+      documents_limit: 1024 ** 3,
+      records: 0,
+      search_index: 0,
+      investigations: 0,
+    });
+    open('/timeline?settings=storage');
+    expect(await screen.findByText(/est plein/)).toBeInTheDocument();
   });
 
   it('sets and removes the monthly limit of the AI', async () => {

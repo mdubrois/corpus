@@ -45,14 +45,15 @@ export function formatPercent(ratio: number): string {
   return new Intl.NumberFormat(i18next.language, { style: 'percent' }).format(ratio);
 }
 
-/** "1.4 MB", in the user's language. */
+/** "1.4 MB", in the user's language. In steps of 1024, like the limits of the backend. */
 export function formatBytes(bytes: number): string {
-  const unit = bytes < 1_000_000 ? 'kilobyte' : 'megabyte';
+  const units = ['kilobyte', 'megabyte', 'gigabyte'] as const;
+  const step = bytes < 1024 ** 2 ? 0 : bytes < 1024 ** 3 ? 1 : 2;
   return new Intl.NumberFormat(i18next.language, {
     style: 'unit',
-    unit,
-    maximumFractionDigits: unit === 'kilobyte' ? 0 : 1,
-  }).format(Math.max(bytes / (unit === 'kilobyte' ? 1000 : 1_000_000), 1));
+    unit: units[step],
+    maximumFractionDigits: step === 0 ? 0 : 1,
+  }).format(bytes && Math.max(bytes / 1024 ** (step + 1), 1));
 }
 
 /** "A, B and C", in the user's language. */

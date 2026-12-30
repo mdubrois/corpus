@@ -241,7 +241,7 @@ describe('a saved document', () => {
   it('can be renamed and deleted', async () => {
     mocked.updateDocument.mockResolvedValue(scan);
     renderWithProviders(<DocumentsPage />);
-    expect(await screen.findByText('Séquence d’images · 2 images · 2 Mo')).toBeInTheDocument();
+    expect(await screen.findByText('Séquence d’images · 2 images · 1,9 Mo')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /^Modifier/ }));
     const name = await screen.findByLabelText('Nom');
     await userEvent.clear(name);

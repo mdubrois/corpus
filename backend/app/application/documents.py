@@ -121,10 +121,14 @@ class DocumentService:
             text=None if has_text else "",
         )
         await self._delete_abandoned(twin_id)
-        stored = sum(data.size for _, data in await self._all(twin_id))
+        stored = await self.stored_bytes(twin_id)
         if stored + document.size > MAX_STORAGE_PER_TWIN:
             raise InvalidState("storage_full")
         return await self._twins.add_record(twin_id, document)
+
+    async def stored_bytes(self, twin_id: str) -> int:
+        """Size of all the documents, with the uploads that are not finished."""
+        return sum(document.size for _, document in await self._all(twin_id))
 
     async def put_part(
         self, twin_id: str, record_id: str, number: int, content: bytes

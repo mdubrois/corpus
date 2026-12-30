@@ -34,6 +34,7 @@ from app.domain.calendar import CalendarConnection
 from app.domain.errors import InvalidState
 from app.domain.records import HealthRecord
 from app.domain.search import Chunk
+from app.domain.storage import DatabaseSizes
 from app.domain.tracker import Connections
 
 _records = TypeAdapter(HealthRecord)
@@ -53,6 +54,7 @@ class RecordStore(Protocol):
     async def delete_twin(self, twin_id: str) -> None: ...
     async def rows(self, twin_id: str) -> list[tuple[str, bytes]]: ...
     async def count(self, twin_id: str) -> int: ...
+    async def sizes(self, twin_id: str) -> DatabaseSizes: ...
     async def row(self, twin_id: str, record_id: str) -> bytes | None: ...
     async def insert(self, twin_id: str, record_id: str, blob: bytes) -> None: ...
     async def update(self, twin_id: str, record_id: str, blob: bytes) -> bool: ...
@@ -134,6 +136,9 @@ class EncryptedHealthRepository:
 
     async def count(self, twin_id: str) -> int:
         return await self._store.count(twin_id)
+
+    async def sizes(self, twin_id: str) -> DatabaseSizes:
+        return await self._store.sizes(twin_id)
 
     async def get(self, twin_id: str, record_id: str) -> HealthRecord | None:
         key = await self._key(twin_id)

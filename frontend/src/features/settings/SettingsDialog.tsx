@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import {
   Download,
+  HardDrive,
   LogOut,
   Palette,
   ShieldCheck,
@@ -38,12 +39,14 @@ import Avatar from '../preferences/Avatar';
 import GarminCard from '../trackers/GarminCard';
 import OuraCard from '../trackers/OuraCard';
 import WithingsCard from '../trackers/WithingsCard';
+import StorageSection from './StorageSection';
 
 const sections = {
   user: User,
   appearance: Palette,
   ai: Sparkles,
   connectors: Watch,
+  storage: HardDrive,
   export: Download,
   consents: ShieldCheck,
   delete: Trash2,
@@ -110,6 +113,7 @@ export default function SettingsDialog({
               <CalendarCard session={session} />
             </>
           )}
+          {section === 'storage' && <StorageSection />}
           {section === 'export' && <ExportSection />}
           {section === 'consents' && (
             <>

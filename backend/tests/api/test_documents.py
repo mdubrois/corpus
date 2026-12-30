@@ -15,7 +15,7 @@ from app.adapters.outbound.files.local import InMemoryFileStorage
 
 # local imports
 from app.domain.errors import NotFound, Unavailable
-from app.domain.records import MAX_DOCUMENT_BYTES, PART_BYTES
+from app.domain.records import MAX_DOCUMENT_BYTES, MAX_STORAGE_PER_TWIN, PART_BYTES
 from tests.support import (
     Browser,
     FakeClock,
@@ -221,6 +221,25 @@ def test_the_space_of_a_twin_is_limited(
     )
     upload(browser)
     assert code(start(browser)) == (409, "storage_full")
+
+
+def test_the_storage_tells_what_each_kind_of_data_takes() -> None:
+    app = make_app()
+    browser = Browser(app).sign_in()
+    empty = browser.call("GET", "/storage").json()
+    assert empty.pop("documents_limit") == MAX_STORAGE_PER_TWIN
+    assert set(empty.values()) == {0}
+    document_id = upload(browser, IMAGE, IMAGE)["id"]
+    start(browser)  # not finished: it counts too, like for the limit
+    used = browser.call("GET", "/storage").json()
+    assert used["documents"] == len(IMAGE) * 3
+    assert used["records"] > 0
+    parts = ("documents", "records", "search_index", "investigations")
+    assert used["total"] == sum(used[part] for part in parts)
+    assert browser.call("DELETE", f"/documents/{document_id}").status_code == 204
+    assert browser.call("GET", "/storage").json()["documents"] == len(IMAGE)
+    other = Browser(app).sign_in("Paul")
+    assert other.call("GET", "/storage").json()["total"] == 0
 
 
 def test_a_user_cannot_reach_the_documents_of_another(

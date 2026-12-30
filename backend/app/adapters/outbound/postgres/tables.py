@@ -105,13 +105,32 @@ calendars = Table(
     Column("blob", LargeBinary),
     schema="health",
 )
-cooks = Table(  # the only one of Dotty that this code uses; the rest goes with it
+cooks = Table(  # of Dotty: this code only erases and measures them
     "cooks",
     metadata,
     Column("id", _uuid, primary_key=True),
     Column("owner", Text),
+    Column("graph", LargeBinary),
     schema="dotty",
 )
+cook_contents = [  # what goes with a cook, to measure it
+    Table(
+        name,
+        metadata,
+        Column("cook", _uuid),
+        Column("data", LargeBinary),
+        schema="dotty",
+    )
+    for name in (
+        "records",
+        "insertions",
+        "logs",
+        "messages",
+        "large_values",
+        "runs",
+        "events",
+    )
+]
 rate_limits = Table(
     "rate_limits",
     metadata,
