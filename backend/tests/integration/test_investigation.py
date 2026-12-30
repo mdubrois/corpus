@@ -15,6 +15,7 @@ from typing import Any
 import httpx
 import pytest
 from dotty import InferenceReply, InferenceRequest, ModelRef, ToolCall
+from dotty.domain.errors import ProviderError
 from dotty.domain.usage import TokenUsage
 from dotty.postgres import schema_sql
 
@@ -34,7 +35,7 @@ from app.adapters.outbound.postgres.migrate import migrate
 from app.adapters.outbound.postgres.stores import PostgresRecordStore
 from app.application.investigations import InvestigationService
 from app.domain.account import Account
-from app.domain.errors import NotFound, Unavailable
+from app.domain.errors import NotAllowed, NotFound, Unavailable
 from app.domain.investigation import (
     FIRST_TURN,
     AnswerWritten,
@@ -52,7 +53,7 @@ from app.domain.records import (
     Investigation,
     Symptom,
 )
-from tests.support import T0, FakeClock, FakePictures, picture
+from tests.support import T0, FakeClock, FakePictures, made_up_access, picture
 
 DSN = os.environ.get("TEST_DATABASE_URL", "")
 API_KEY = "made-up-key"  # gitleaks:allow
@@ -167,7 +168,7 @@ class Setup:
 
     def new_investigator(self, timeout_seconds: float = 60) -> DottyInvestigator:
         return DottyInvestigator(
-            api_key=API_KEY,
+            access=made_up_access,
             model="made-up/model",
             database_url=DSN,
             store=self.store,
@@ -555,3 +556,18 @@ def test_the_migration_is_the_schema_of_this_version_of_dotty() -> None:
     """If this fails after an upgrade, add a migration: never edit an applied one."""
     path = Path("app/adapters/outbound/postgres/migrations/0005_dotty.sql")
     assert schema_sql("dotty").strip() in path.read_text()
+
+
+async def test_the_user_is_told_when_the_limit_stops_the_agent(setup: Setup) -> None:
+    account, symptom_id = await setup.account()
+    record = await setup.service.create(account, symptom_id, "Why?")
+    access = made_up_access()
+    setup.investigator._access = lambda: access
+
+    class Stopped(FakeModel):
+        async def complete(self, request: Any, on_text: Any) -> InferenceReply:
+            raise ProviderError(access.refuse("ai_limit_reached").code)
+
+    setup.investigator._inference = Stopped()
+    with pytest.raises(NotAllowed, match="ai_limit_reached"):
+        await setup.answers(account, record.id)

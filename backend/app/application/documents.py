@@ -65,11 +65,11 @@ class DocumentService:
         twins: TwinService,
         health: HealthRepository,
         files: DocumentFiles | None,
-        reader: DocumentReader | None,
+        reader: DocumentReader,
         index: DocumentIndex,
-        embedder: Embedder | None,
-        expander: QueryExpander | None,
-        writer: AnswerWriter | None,
+        embedder: Embedder,
+        expander: QueryExpander,
+        writer: AnswerWriter,
         clock: Clock,
         secrets: Secrets,
     ) -> None:
@@ -156,11 +156,10 @@ class DocumentService:
             end = part[-PDF_OVERLAP:]
 
     def is_searchable(self, document: Document) -> bool:
-        """Whether its content is read, and indexed if that can be done."""
+        """Whether its content is read, and indexed."""
         if not document.text:
             return document.text is not None  # nothing to index
-        model = self._embedder.model if self._embedder else None
-        return model is None or document.indexed_with == model
+        return document.indexed_with == self._embedder.model
 
     async def read_text(
         self,
@@ -193,8 +192,6 @@ class DocumentService:
         birth_date: date | None,
     ) -> tuple[HealthRecord, Document]:
         _, document = await self._get(twin_id, record_id)
-        if self._reader is None:
-            raise Unavailable("reading_disabled")
         if not document.ready:
             raise InvalidState("document_incomplete")
         files = await self._first_files(twin_id, document, MAX_READ_PAGES)
@@ -214,8 +211,6 @@ class DocumentService:
     async def _build_index(
         self, twin_id: str, record_id: str, document: Document
     ) -> HealthRecord:
-        if self._embedder is None:
-            raise Unavailable("reading_disabled")
         if document.text is None:
             raise InvalidState("document_incomplete")
         text = document.text
@@ -300,8 +295,6 @@ class DocumentService:
 
         What can be refused is checked here; the returned events are then written
         as the AI answers."""
-        if self._writer is None:
-            raise Unavailable("agent_disabled")
         documents = {
             record.id: document
             for record, document in await self._all(twin_id)
@@ -322,11 +315,10 @@ class DocumentService:
             if len(sources) == MAX_SOURCES:
                 break
         sent = redact_identity(query, name, email, birth_date)
-        return self._write(self._writer, sent, sources, excerpts, language)
+        return self._write(sent, sources, excerpts, language)
 
     async def _write(
         self,
-        writer: AnswerWriter,
         query: str,
         sources: list[str],
         excerpts: list[Excerpt],
@@ -335,7 +327,7 @@ class DocumentService:
         yield AnswerStarted(len(excerpts))
         if not excerpts:
             return
-        async for piece in writer.answer(query, excerpts, language):
+        async for piece in self._writer.answer(query, excerpts, language):
             if isinstance(piece, Written):
                 cited = [sources[n] for n in piece.sources if 0 <= n < len(sources)]
                 yield AnswerDone(list(dict.fromkeys(cited)), piece.urgent)
@@ -343,16 +335,12 @@ class DocumentService:
                 yield piece
 
     async def _expand(self, query: str) -> list[str]:
-        if self._expander is None:
-            return []
         try:
             return await self._expander.expand(query)
         except Unavailable:  # the other ways to search still work
             return []
 
     async def _embed(self, query: str) -> tuple[float, ...] | None:
-        if self._embedder is None:
-            return None
         try:
             [vector] = await self._embedder.embed([query], query=True)
         except Unavailable:
@@ -366,8 +354,6 @@ class DocumentService:
         vector: tuple[float, ...],
     ) -> dict[str, tuple[float, Chunk]]:
         """The closest chunk of each document, and its similarity."""
-        if self._embedder is None:
-            raise Unavailable("reading_disabled")
         current = {
             record.id
             for record, document in documents

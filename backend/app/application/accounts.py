@@ -26,6 +26,7 @@ from app.domain.account import (
     Session,
     UnitSystem,
 )
+from app.domain.ai import Currency
 from app.domain.errors import (
     InvalidCredential,
     InvalidInput,
@@ -178,6 +179,7 @@ class AccountService:
         language: Language | None = None,
         body_model: BodyModel | None = None,
         unit_system: UnitSystem | None = None,
+        currency: Currency | None = None,
         birth_date: date | None = None,
         clear_birth_date: bool = False,
     ) -> None:
@@ -193,6 +195,7 @@ class AccountService:
                 language=language or account.language,
                 body_model=body_model or account.body_model,
                 unit_system=unit_system or account.unit_system,
+                currency=currency or account.currency,
                 birth_date=None
                 if clear_birth_date
                 else birth_date or account.birth_date,

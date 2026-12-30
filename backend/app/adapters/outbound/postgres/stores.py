@@ -4,6 +4,7 @@ every health query is scoped by twin id."""
 # system imports
 import json
 from collections.abc import Sequence
+from dataclasses import asdict
 from datetime import UTC, date, datetime, timedelta
 
 # third-party imports
@@ -19,6 +20,7 @@ from app.adapters.outbound.encryption import MasterKeys, Sealed
 from app.adapters.outbound.health_repository import ConnectionSlot
 from app.adapters.outbound.postgres.tables import (
     accounts,
+    ai_usage,
     calendars,
     consents,
     cooks,
@@ -40,6 +42,7 @@ from app.domain.account import (
     Session,
     UnitSystem,
 )
+from app.domain.ai import Currency, Money, Tokens, month_of
 
 _CONNECTION_TABLES = {"trackers": trackers, "calendars": calendars}
 
@@ -211,6 +214,9 @@ class PostgresIdentityRepository:
             "unit_system": account.unit_system.value,
             "birth_date": account.birth_date and account.birth_date.isoformat(),
             "calendar_address": account.calendar_address,
+            "currency": account.currency.value,
+            "ai_key": account.ai_key,
+            "ai_limit": account.ai_limit and asdict(account.ai_limit),
         }
         return self._master_keys.seal(
             ACCOUNT_PURPOSE, json.dumps(document).encode(), account.id
@@ -225,12 +231,16 @@ class PostgresIdentityRepository:
         body_model = BodyModel(document.pop("body_model", BodyModel.FEMALE))
         unit_system = UnitSystem(document.pop("unit_system", UnitSystem.METRIC))
         born = document.pop("birth_date", None)
+        currency = Currency(document.pop("currency", Currency.EUR))
+        limit = document.pop("ai_limit", None)
         return Account(
             id=account_id,
             language=language,
             body_model=body_model,
             unit_system=unit_system,
             birth_date=date.fromisoformat(born) if born else None,
+            currency=currency,
+            ai_limit=limit and Money(limit["amount"], Currency(limit["currency"])),
             **document,
         )
 
@@ -362,8 +372,38 @@ class PostgresIdentityRepository:
         async with self._engine.begin() as conn:
             return (await conn.execute(statement)).rowcount == 1
 
+    async def add_ai_tokens(self, account_id: str, month: date, tokens: Tokens) -> None:
+        table = ai_usage
+        statement = (
+            insert(table)
+            .values(
+                account_id=account_id,
+                month=month,
+                input_tokens=tokens.input,
+                output_tokens=tokens.output,
+            )
+            .on_conflict_do_update(
+                index_elements=["account_id", "month"],
+                set_={
+                    "input_tokens": table.c.input_tokens + tokens.input,
+                    "output_tokens": table.c.output_tokens + tokens.output,
+                },
+            )
+        )
+        async with self._engine.begin() as conn:
+            await conn.execute(statement)
+
+    async def ai_tokens(self, account_id: str, month: date) -> Tokens:
+        query = select(ai_usage.c.input_tokens, ai_usage.c.output_tokens).where(
+            ai_usage.c.account_id == account_id, ai_usage.c.month == month
+        )
+        async with self._engine.connect() as conn:
+            row = (await conn.execute(query)).one_or_none()
+        return Tokens(row.input_tokens, row.output_tokens) if row else Tokens()
+
     async def purge_expired(self, now: datetime) -> None:
         async with self._engine.begin() as conn:
+            await conn.execute(delete(ai_usage).where(ai_usage.c.month < month_of(now)))
             await conn.execute(delete(sessions).where(sessions.c.expires_at <= now))
             await conn.execute(
                 delete(export_tickets).where(export_tickets.c.expires_at <= now)

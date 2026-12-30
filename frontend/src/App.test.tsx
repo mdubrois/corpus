@@ -60,6 +60,11 @@ vi.mock('./shared/api/endpoints', () => ({
     signOut: vi.fn(),
     savePreferences: vi.fn(),
     recordConsent: vi.fn(),
+    ai: vi.fn(),
+    aiUsage: vi.fn(),
+    saveAiKey: vi.fn(),
+    deleteAiKey: vi.fn(),
+    saveAiLimit: vi.fn(),
     requestExport: vi.fn(),
     deleteAccount: vi.fn(),
     entries: vi.fn(),
@@ -578,6 +583,56 @@ describe('signed in', () => {
     await userEvent.selectOptions(units, 'Impérial (pouces)');
     expect(mocked.savePreferences).toHaveBeenCalledWith({ unit_system: 'imperial' });
     await waitFor(() => expect(units).toHaveValue('imperial'));
+  });
+
+  it('saves the currency chosen in the settings', async () => {
+    mocked.savePreferences.mockResolvedValue();
+    open('/timeline?settings=user');
+    const currency = await screen.findByLabelText('Devise');
+    expect(currency).toHaveValue('EUR');
+    await userEvent.selectOptions(currency, 'USD');
+    expect(mocked.savePreferences).toHaveBeenCalledWith({ currency: 'USD' });
+    await waitFor(() => expect(currency).toHaveValue('USD'));
+  });
+
+  it('saves an OpenRouter key, then shows what the month costs', async () => {
+    mocked.ai.mockResolvedValueOnce({ key_ending: null, limit: null });
+    mocked.ai.mockResolvedValue({ key_ending: 'xyz', limit: { amount: 20, currency: 'EUR' } });
+    mocked.aiUsage.mockResolvedValue({
+      month: '2026-01-01',
+      currency: 'EUR',
+      spent: 5,
+      limit: 20,
+      input_tokens: 12345,
+      output_tokens: 678,
+    });
+    mocked.saveAiKey.mockResolvedValue();
+    open('/timeline?settings=ai');
+    const field = await screen.findByLabelText('Clé d’API OpenRouter');
+    expect(field).toHaveAttribute('type', 'password');
+    expect(mocked.aiUsage).not.toHaveBeenCalled();
+    await userEvent.type(field, 'made-up-openrouter-key');
+    await userEvent.click(screen.getAllByRole('button', { name: 'Enregistrer' })[0]!);
+    expect(await screen.findByText('Clé utilisée : …xyz')).toBeInTheDocument();
+    expect(mocked.saveAiKey.mock.calls[0]?.[0]).toBe('made-up-openrouter-key');
+    expect(await screen.findByText(/^5,00\s€$/)).toBeInTheDocument();
+    expect(screen.getByText(/^12\s345$/)).toBeInTheDocument();
+    expect(screen.getByText(/^25\s% de la limite de 20,00\s€$/)).toBeInTheDocument();
+  });
+
+  it('sets and removes the monthly limit of the AI', async () => {
+    mocked.ai.mockResolvedValue({ key_ending: null, limit: { amount: 20, currency: 'USD' } });
+    mocked.saveAiLimit.mockResolvedValue();
+    open('/timeline?settings=ai');
+    // Typed in dollars: it is not offered as if it were euros.
+    const field = await screen.findByLabelText('Prix maximum par mois (EUR)');
+    expect(field).toHaveValue(null);
+    expect(screen.getByText(/Limite actuelle : 20,00\s\$US/)).toBeInTheDocument();
+    await userEvent.type(field, '12.5');
+    await userEvent.click(screen.getAllByRole('button', { name: 'Enregistrer' })[1]!);
+    expect(mocked.saveAiLimit.mock.calls[0]?.[0]).toBe(12.5);
+    await userEvent.click(await screen.findByRole('button', { name: 'Retirer la limite' }));
+    expect(mocked.saveAiLimit.mock.calls[1]?.[0]).toBeNull();
   });
 
   it.each([

@@ -75,7 +75,6 @@ In **Settings → Environment Variables**, with different values for Production 
 | `OURA_CLIENT_ID`, `OURA_CLIENT_SECRET` | Optional. From the Oura app. Unset: Oura cannot be connected |
 | `AUTH_ALLOWED_EMAILS` | `you@example.com`. Empty: nobody can sign in |
 | `BLOB_READ_WRITE_TOKEN` | Optional. From the private Blob store. Unset: no documents |
-| `OPENROUTER_API_KEY` | Optional. Unset: no AI, and documents are searched by their words only |
 | `AI_MODEL` | Optional, `anthropic/claude-opus-5.6` by default. The health agent |
 | `AI_DOCUMENT_MODEL` | Optional, `anthropic/claude-sonnet-5.6` by default. Reads the text of documents |
 | `AI_CALENDAR_MODEL` | Optional, `anthropic/claude-haiku-5.5` by default. Sorts calendar events |
@@ -84,6 +83,8 @@ In **Settings → Environment Variables**, with different values for Production 
 | `EMBEDDING_MODEL` | Optional, `mongodb/voyage-4-lite` by default. Search of documents |
 
 The build of the frontend sees none of these variables (`env -i` in `vercel.json`), and npm runs no install script (`frontend/.npmrc`): a compromised package must not find the keys. A `VITE_*` variable would have to be added to that command.
+
+There is no variable for the OpenRouter key: each user saves their own in the settings ([details](health-agent.md#the-key-of-each-user)).
 
 `backend/.env.example` has the commands that generate the keys.
 

@@ -4,20 +4,27 @@
 import asyncio
 import base64
 import os
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Any
 
 # third-party imports
 import pytest
 
 from app.adapters.outbound.encryption import MasterKeys
-from app.adapters.outbound.postgres.connection import connect, normalize_dsn
+from app.adapters.outbound.postgres.connection import (
+    connect,
+    create_engine,
+    normalize_dsn,
+)
 from app.adapters.outbound.postgres.migrate import migrate, migration_dsn
 from app.adapters.outbound.postgres.rewrap import rewrap
+from app.adapters.outbound.postgres.stores import PostgresIdentityRepository
 
 # local imports
+from app.domain.ai import Tokens
 from app.domain.calendar import CalendarEvent
 from tests.support import (
+    AI_KEY,
     SYMPTOM,
     T0,
     TRACKER_KEY,
@@ -96,6 +103,13 @@ def test_full_journey(app: Any) -> None:
     assert marie.call("GET", "/session").json()["unit_system"] == "imperial"
     assert paul.call("GET", "/session").json()["unit_system"] == "metric"
 
+    marie.save_key()
+    marie.call("PUT", "/ai/limit", json={"amount": 20})
+    settings = marie.call("GET", "/ai").json()
+    assert settings["key_ending"] == AI_KEY[-3:]
+    assert settings["limit"] == {"amount": 20, "currency": "EUR"}
+    assert paul.call("GET", "/ai").json() == {"key_ending": None, "limit": None}
+
     url = marie.call("POST", "/exports").json()["url"].removeprefix("/api")
     assert paul.call("GET", url).status_code == 404
     assert marie.call("GET", url).status_code == 200
@@ -106,6 +120,29 @@ def test_full_journey(app: Any) -> None:
     assert len(run("SELECT 1 FROM health.twins")) == 1
     assert run("SELECT 1 FROM health.records") == []
     assert len(run("SELECT 1 FROM identity.accounts")) == 1
+
+
+@pytest.mark.postgres
+async def test_tokens_add_up_by_month_and_go_with_the_account(app: Any) -> None:
+    Browser(app).sign_in("Marie")
+    [row] = await asyncio.to_thread(run, "SELECT id FROM identity.accounts")
+    account_id = str(row["id"])
+    keys = MasterKeys.parse(os.environ["MASTER_KEYS"])
+    identities = PostgresIdentityRepository(create_engine(DSN), keys)
+    december, january = date(2025, 12, 1), date(2026, 1, 1)
+    await identities.add_ai_tokens(account_id, december, Tokens(1, 1))
+    await asyncio.gather(
+        *(
+            identities.add_ai_tokens(account_id, january, Tokens(3_000_000_000, 2))
+            for _ in range(3)
+        )
+    )
+    assert await identities.ai_tokens(account_id, january) == Tokens(9_000_000_000, 6)
+    await identities.purge_expired(T0)
+    assert await identities.ai_tokens(account_id, december) == Tokens()
+    assert await identities.ai_tokens(account_id, january) == Tokens(9_000_000_000, 6)
+    await identities.delete(account_id)
+    assert await identities.ai_tokens(account_id, january) == Tokens()
 
 
 @pytest.mark.postgres
@@ -123,6 +160,7 @@ def test_deleting_an_entry_removes_the_links_to_it(app: Any) -> None:
 def test_the_database_holds_no_readable_data_and_no_link(app: Any) -> None:
     marie = Browser(app).sign_in("Marie Curie")
     marie.add(**SYMPTOM)
+    assert marie.save_key().is_success
     assert marie.call(
         "PUT", "/trackers/garmin", json={"api_key": TRACKER_KEY}
     ).is_success
@@ -140,6 +178,7 @@ def test_the_database_holds_no_readable_data_and_no_link(app: Any) -> None:
         "symptom",
         "garmin",
         TRACKER_KEY,
+        AI_KEY,
     ):
         assert secret not in content
     twin_id = str(run("SELECT id FROM health.twins")[0]["id"])

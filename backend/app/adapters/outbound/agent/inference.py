@@ -18,6 +18,7 @@ from dotty.domain.usage import TokenUsage
 
 # local imports
 from app.adapters.outbound.agent.images import DocumentImages
+from app.adapters.outbound.agent.openrouter import REFUSALS
 from app.adapters.outbound.constants import (
     OPENROUTER_CHAT_URL,
     OPENROUTER_CONNECT_TIMEOUT_SECONDS,
@@ -26,6 +27,9 @@ from app.adapters.outbound.constants import (
     OPENROUTER_RETRY_DELAY_SECONDS,
     WEB_PAGE,
 )
+from app.application.ai import AiAccess
+from app.domain.ai import Tokens
+from app.domain.errors import NotAllowed
 
 _TIMEOUT = httpx.Timeout(
     OPENROUTER_CONNECT_TIMEOUT_SECONDS, read=OPENROUTER_READ_TIMEOUT_SECONDS
@@ -47,9 +51,12 @@ class ThinkingModel:
         self,
         transport: httpx.AsyncBaseTransport | None = None,
         images: DocumentImages | None = None,
+        access: AiAccess | None = None,
     ) -> None:
+        """``access`` counts what is used, and stops at the limit of the user."""
         self._transport = transport
         self._images = images
+        self._access = access
 
     async def complete(
         self, request: InferenceRequest, on_text: Callable[[str], None]
@@ -57,8 +64,15 @@ class ThinkingModel:
         for attempt in range(request.max_retries + 1):
             reply = _Reply(on_text)
             try:
-                await self._stream(request, reply)
+                if self._access:
+                    self._access.check()
+                try:
+                    await self._stream(request, reply)
+                finally:
+                    await self._record(reply, request.model)
                 return reply.whole(request.model)
+            except NotAllowed as error:
+                raise ProviderError(error.code) from None
             except (_Busy, httpx.TransportError):
                 # Once something was written, trying again would write it twice.
                 if reply.started or attempt == request.max_retries:
@@ -82,24 +96,31 @@ class ThinkingModel:
             ) as client,
             client.stream("POST", "/chat/completions", json=body) as response,
         ):
-            _check(response.status_code)
+            self._check(response.status_code)
             async for chunk in _chunks(response):
                 if error := chunk.get("error"):
                     code = error.get("code") if isinstance(error, dict) else None
-                    _check(code if isinstance(code, int) else 400)
+                    self._check(code if isinstance(code, int) else 400)
                 reply.add(chunk)
+
+    def _check(self, status: int) -> None:
+        """Status only: the text of the error could quote the conversation."""
+        if status == 429 or status >= 500:
+            raise _Busy
+        if self._access and (code := REFUSALS.get(status)):
+            raise self._access.refuse(code)
+        if status >= 400:
+            raise ProviderError(f"OpenRouter answered {status}")
+
+    async def _record(self, reply: "_Reply", model: str) -> None:
+        usage = parse_usage(reply.usage, model)
+        if self._access and usage:
+            tokens = Tokens(usage.input_tokens, usage.output_tokens)
+            await self._access.record(tokens, usage.cost)
 
 
 class _Busy(Exception):
     """The same request may succeed later."""
-
-
-def _check(status: int) -> None:
-    """Status only: the text of the error could quote the conversation."""
-    if status == 429 or status >= 500:
-        raise _Busy
-    if status >= 400:
-        raise ProviderError(f"OpenRouter answered {status}")
 
 
 async def _chunks(response: httpx.Response) -> AsyncIterator[dict[str, Any]]:
@@ -133,11 +154,11 @@ class _Reply:
         self._pages: dict[str, dict[str, Any]] = {}
         self._calls: dict[int, dict[str, str]] = {}
         self._finish_reason: str | None = None
-        self._usage: dict[str, Any] | None = None
+        self.usage: dict[str, Any] | None = None
         self.started = False
 
     def add(self, chunk: dict[str, Any]) -> None:
-        self._usage = chunk.get("usage") or self._usage
+        self.usage = chunk.get("usage") or self.usage
         for choice in (chunk.get("choices") or [])[:1]:
             delta = choice.get("delta") or choice.get("message") or {}
             self._finish_reason = choice.get("finish_reason") or self._finish_reason
@@ -199,7 +220,7 @@ class _Reply:
             ),
             reasoning_details=[*self._details, *self._pages.values()] or None,
             finish_reason=self._finish_reason,
-            usage=parse_usage(self._usage, model)
+            usage=parse_usage(self.usage, model)
             or TokenUsage(input_tokens=0, output_tokens=0, model=model, estimated=True),
         )
 

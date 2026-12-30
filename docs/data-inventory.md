@@ -9,6 +9,9 @@ Every personal data field, why it is kept, and how it goes away. Update this pag
 | Birth date (optional) | Show it in the settings | `identity.accounts` | Encrypted with the master key | Until the user clears it, or account erasure |
 | Display language | Show the app in the chosen language | `identity.accounts`, and the browser | Encrypted with the master key; readable in the browser | Until account erasure; in the browser, until its storage is cleared |
 | Measurement system | Show and type measurements in metric or imperial units | `identity.accounts` | Encrypted with the master key | Until account erasure |
+| Currency | Show and type prices | `identity.accounts` | Encrypted with the master key | Until account erasure |
+| OpenRouter API key, monthly limit | Ask the AI with the user's own account, and stop at the price they chose | `identity.accounts` | Encrypted with the master key; only the last 3 characters of the key are shown | Until the user deletes the key or removes the limit, or account erasure. Not in the export |
+| Tokens used by the AI this month: two totals | Show them in the settings | `identity.ai_usage` | Holds no health data | Past months are purged at the next sign-in; account erasure. Not in the export |
 | Google subject | Find the account again | `identity.accounts` | Keyed hash only | Until account erasure |
 | Link to the twin | Reach one's own health data | `identity.accounts` | Encrypted with the master key | Until account erasure |
 | Sessions | Keep the user signed in | `identity.sessions` | Keyed hash of the token | 12 hours at most, purged at the next sign-in |
@@ -47,6 +50,8 @@ Export: all `health.records` of the user, in JSON and CSV, and the files of the 
 | Garmin | The user's own API key and the dates asked, from the server | When a key is saved, and at each sync |
 | Oura | The access given by the user and the dates asked, from the server | When Oura is connected, at each sync, and when it is disconnected or the account deleted |
 | Withings | The access given by the user and the dates asked, from the server | When Withings is connected, at each sync, and when it is disconnected or the account deleted |
+| OpenRouter | The user's own API key, from the server | When the key is saved, when its cost is shown, and with each request to the AI |
+| European Central Bank | Nothing about the user: the exchange rates are downloaded | At most twice a day per server, to show prices in euros or check a limit in euros |
 | OpenRouter, then a Claude provider | Entries of the last 90 days, and conditions, medications and food supplements still going on then, without identity. No appointments (medical tests included), no documents, no Garmin, Oura nor Withings data | Only when the user asks for an analysis and has agreed |
 | OpenRouter, then a Claude provider | Anonymised images and PDF of documents, without their name, description, links or any identifier. What the user left visible goes with them | Once per document, to read its text, if the user agreed to the AI |
 | OpenRouter, then a Claude provider | Titles of the calendar events of the last year and the next six months, each one once, without the user's name nor email addresses | At an import, if the user connected a calendar and agreed to the AI |

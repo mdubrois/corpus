@@ -89,7 +89,10 @@ const make = (...turns: Turn[]): Investigation => ({
   turns,
 });
 const open = (route: string) => renderWithProviders(<AppRoutes />, { route });
-const agreed = { consents: { health_storage: true, ai_analysis: true } };
+const agreed = {
+  agent: 'claude' as const,
+  consents: { health_storage: true, ai_analysis: true },
+};
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -119,6 +122,14 @@ describe('list of discussions', () => {
     mocked.session.mockResolvedValue(makeSession({ ...agreed, investigations_enabled: false }));
     open('/agent');
     expect(await screen.findByText(/n’est pas activé sur ce serveur/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Nouvelle discussion' })).toBeNull();
+  });
+
+  it('asks for an API key when there is none', async () => {
+    mocked.session.mockResolvedValue(makeSession({ ...agreed, agent: 'disabled' }));
+    open('/agent');
+    const link = await screen.findByRole('link', { name: 'Ouvrir les paramètres de l’IA' });
+    expect(link).toHaveAttribute('href', '/agent?settings=ai');
     expect(screen.queryByRole('button', { name: 'Nouvelle discussion' })).toBeNull();
   });
 

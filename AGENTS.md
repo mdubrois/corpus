@@ -15,6 +15,7 @@ Corpus aims to give users a complete, private, and understandable view of their 
 - Visualization of health data as interactive charts (trends over time, comparisons, ranges, anomalies).
 - Health agent (AI) that analyzes the collected data and documents to detect problems, explain findings in plain language, and suggest follow-up questions for a medical professional.
 - Investigations: from a symptom, a condition or an appointment and a question, the health agent shows its reasoning, answers, proposes options (possible causes, leads), opens one branch per option the user picks, and answers questions in each branch, to prepare an appointment. The whole discussion is shown like a git graph. See [docs/investigations.md](./docs/investigations.md).
+- AI settings: each user gives their own OpenRouter API key, sees the price and the tokens of the month in their currency (EUR by default, or USD), and can set a monthly limit. See [docs/health-agent.md](./docs/health-agent.md#the-key-of-each-user).
 - Multilingual interface (i18n): the app supports several display languages. English (`en`, the default) and French (`fr`) are delivered; the user picks one in the settings.
 - Interactive 3D human body view (front and back) where the user can pinpoint exactly where a pain or symptom is located, with its intensity (0-10) and description. The health agent identifies the precise anatomical name of the selected zone (muscle, joint, organ, region) and links it to related data (injuries, scans, activities).
 - Medication tracking: the user searches and selects medications from a reference list (name, CIS/CIP code, dosage, generics, leaflet) provided by country-specific medication connectors (France first), instead of typing free text.
@@ -68,6 +69,8 @@ Details: [docs/medications.md](./docs/medications.md)
 ## Health Agent
 
 The agent analyzes structured data (metrics, labs, tracker data) and unstructured data (reports, imaging). It is an assistive tool, **not** a medical device and **not** a diagnosis: always show a disclaimer, explain findings in plain language, cite the data used, state uncertainty, flag urgent findings, and never prescribe or change treatment. Only pseudonymized, minimized data is sent to AI models.
+
+A route that asks an AI depends on `allow_ai`: it checks the consent and the monthly limit, and gives the adapters the key of the caller. There is no key in the environment.
 
 Details: [docs/health-agent.md](./docs/health-agent.md)
 

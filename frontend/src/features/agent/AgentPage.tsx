@@ -7,6 +7,7 @@ import { formatDate } from '../../shared/i18n/format';
 import { LoadError, Loading } from '../../shared/ui/States';
 import { eyebrow, panel, primary, sectionTitle } from '../../shared/ui/styles';
 import { useSession } from '../auth/useSession';
+import AiKeyNotice from '../ai/AiKeyNotice';
 import ConsentCard from '../consent/ConsentCard';
 import NewDiscussion from './NewDiscussion';
 import { useInvestigations } from './useInvestigations';
@@ -18,6 +19,7 @@ export default function AgentPage() {
   const discussions = useInvestigations();
   const [creating, setCreating] = useState(false);
   const consented = session?.consents.ai_analysis;
+  const hasKey = session?.agent === 'claude';
 
   return (
     <section className={`${panel} glass-chrome p-5 sm:p-6`} aria-label={t('nav.agent')}>
@@ -26,7 +28,7 @@ export default function AgentPage() {
           <p className={eyebrow}>{t('agent.eyebrow')}</p>
           <p className="mt-1 max-w-2xl text-sm text-muted">{t('agent.intro')}</p>
         </div>
-        {session?.investigations_enabled && consented && (
+        {session?.investigations_enabled && consented && hasKey && (
           <button type="button" className={primary} onClick={() => setCreating(true)}>
             <Plus size={18} aria-hidden="true" />
             {t('agent.new')}
@@ -41,6 +43,7 @@ export default function AgentPage() {
           <ConsentCard purpose="ai_analysis" granted={false} />
         </div>
       )}
+      {session?.investigations_enabled && !hasKey && <AiKeyNotice />}
       <h2 className={`mt-6 ${sectionTitle}`}>{t('agent.list')}</h2>
       {discussions.isPending && <Loading />}
       {discussions.isError && (

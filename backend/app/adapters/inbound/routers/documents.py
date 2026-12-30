@@ -17,9 +17,9 @@ from app.adapters.inbound.dependencies import (
     CallerDep,
     ContainerDep,
     TwinDep,
+    allow_ai,
     check_limit,
     limit_by_account,
-    require_ai_consent,
 )
 from app.adapters.inbound.ndjson import NdjsonResponse, lines
 from app.adapters.inbound.routers.twin import to_response, unique_ids
@@ -95,7 +95,7 @@ async def search_documents(
     """Search the documents by their words. With ``ai``, also by related words and
     meaning."""
     if body.ai:
-        await require_ai_consent(container, caller)
+        await allow_ai(container, caller)
         await check_limit(request, container, caller, "ai-search", ANSWER_LIMITS)
     account = caller.account
     matches = await container.documents.search(
@@ -118,7 +118,7 @@ async def search_documents(
     responses={200: {"model": AnswerLine}},
     status_code=status.HTTP_200_OK,
     dependencies=[
-        Depends(require_ai_consent),
+        Depends(allow_ai),
         Depends(limit_by_account("answer", ANSWER_LIMITS)),
     ],
 )
@@ -194,7 +194,7 @@ async def finish_document(
     "/{document_id}/text",
     response_model=DocumentResponse,
     status_code=status.HTTP_200_OK,
-    dependencies=[Depends(require_ai_consent), _read],
+    dependencies=[Depends(allow_ai), _read],
 )
 async def read_document(
     document_id: UUID, caller: CallerDep, twin_id: TwinDep, container: ContainerDep

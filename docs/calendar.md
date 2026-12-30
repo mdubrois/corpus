@@ -20,7 +20,7 @@ Claude Haiku (`AI_CALENDAR_MODEL`, through [OpenRouter](health-agent.md#openrout
 
 The Message Batches API is not used: it costs half as much, but an answer can take up to 24 hours while the user waits.
 
-Locations are never sent. Titles are sent without the user's name and without email addresses. Other names, such as the doctor's, are sent. This needs the AI consent; without it, a connected calendar can only be disconnected. Locally without `OPENROUTER_API_KEY`, keywords replace Claude.
+Locations are never sent. Titles are sent without the user's name and without email addresses. Other names, such as the doctor's, are sent. This needs the AI consent; without it, a connected calendar can only be disconnected. Locally without an [API key](health-agent.md#the-key-of-each-user), keywords replace Claude.
 
 ## The link to the event
 

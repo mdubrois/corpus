@@ -3,6 +3,7 @@
 # system imports
 import hmac
 from collections.abc import Callable, Coroutine
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import timedelta
 from functools import cache
@@ -21,11 +22,15 @@ from app.adapters.outbound.agent.appointments import (
 )
 from app.adapters.outbound.agent.claude import ClaudeHealthAgent
 from app.adapters.outbound.agent.documents import ClaudeDocumentReader
-from app.adapters.outbound.agent.openrouter import OpenRouterEmbedder
+from app.adapters.outbound.agent.openrouter import (
+    OpenRouterAccount,
+    OpenRouterEmbedder,
+)
 from app.adapters.outbound.agent.sample import SampleHealthAgent
 from app.adapters.outbound.agent.search import ClaudeQueryExpander
 from app.adapters.outbound.calendars.google import GoogleCalendar
 from app.adapters.outbound.encryption import MasterKeys
+from app.adapters.outbound.exchange import EcbRates
 from app.adapters.outbound.files.encrypted import (
     EncryptedDocumentFiles,
     FileStorage,
@@ -54,10 +59,12 @@ from app.adapters.outbound.trackers.garmin import GarminTracker
 from app.adapters.outbound.trackers.oura import OuraTracker
 from app.adapters.outbound.trackers.withings import WithingsTracker
 from app.application.accounts import AccountService, SignedIn
+from app.application.ai import AiAccess, AiService
 from app.application.calendar import CalendarService
 from app.application.documents import DocumentService
 from app.application.export import ExportService
 from app.application.investigations import InvestigationService
+from app.application.ports.ai import AiProvider, ExchangeRates
 from app.application.ports.calendar import AppointmentCategorizer, CalendarSource
 from app.application.ports.files import DocumentPictures, DocumentReader
 from app.application.ports.health import HealthAgent, MedicationProvider
@@ -69,7 +76,7 @@ from app.application.ports.trackers import OAuthTrackerSource, TrackerSource
 from app.application.trackers import TrackerService
 from app.application.twin import TwinService
 from app.config import Settings
-from app.domain.account import ConsentPurpose
+from app.domain.account import Account, ConsentPurpose
 from app.domain.errors import InvalidCredential, NotAllowed, RateLimited
 
 CALLBACK_PATH = "/api/auth/google/callback"
@@ -80,6 +87,17 @@ WITHINGS_PAGE = "/withings"
 OURA_PAGE = "/oura"
 """Same."""
 AgentMode = Literal["claude", "sample", "disabled"]
+
+_access: ContextVar[AiAccess | None] = ContextVar("ai_access", default=None)
+"""That of the user whose request is running, set by ``allow_ai``. Each request has its
+own context, which its response and its tasks share: a key never goes to another one."""
+
+
+def current_access() -> AiAccess:
+    """The AI of the user whose request is running. See ``CurrentAccess``."""
+    if access := _access.get():
+        return access
+    raise NotAllowed("ai_key_missing")
 
 
 @dataclass
@@ -100,6 +118,8 @@ class Overrides:
     expander: QueryExpander | None = None
     writer: AnswerWriter | None = None
     investigator: Investigator | None = None
+    ai_provider: AiProvider | None = None
+    rates: ExchangeRates | None = None
 
 
 @dataclass(frozen=True)
@@ -116,7 +136,13 @@ class Container:
     limiter: RateLimiter
     clock: Clock
     secrets: Secrets
-    agent_mode: AgentMode
+    ai: AiService
+
+    def agent_mode(self, account: Account) -> AgentMode:
+        """What answers this user."""
+        if account.ai_key:
+            return "claude"
+        return "disabled" if self.settings.vercel else "sample"
 
 
 def build_container(settings: Settings, overrides: Overrides) -> Container:
@@ -141,7 +167,16 @@ def build_container(settings: Settings, overrides: Overrides) -> Container:
         limiter = InMemoryRateLimiter()
     health = EncryptedHealthRepository(store, master_keys)
 
-    agent, agent_mode = _build_agent(settings)
+    claude = ClaudeHealthAgent(access=current_access, model=settings.ai_model)
+    sorter = ClaudeAppointmentCategorizer(
+        access=current_access, model=settings.ai_calendar_model
+    )
+
+    def has_ai() -> bool:
+        """Without a key, local development gets made-up answers. Once deployed, the
+        adapters of Claude then say that it is missing."""
+        return settings.vercel or _access.get() is not None
+
     accounts = AccountService(
         identities=identities,
         health=health,
@@ -154,7 +189,7 @@ def build_container(settings: Settings, overrides: Overrides) -> Container:
     twins = TwinService(
         health=health,
         medications=overrides.medications or [FrenchMedicationProvider()],
-        agent=overrides.agent or agent,
+        agent=lambda: overrides.agent or (claude if has_ai() else SampleHealthAgent()),
         clock=clock,
         secrets=secrets,
     )
@@ -163,11 +198,17 @@ def build_container(settings: Settings, overrides: Overrides) -> Container:
         twins=twins,
         health=health,
         files=EncryptedDocumentFiles(files, store, master_keys) if files else None,
-        reader=overrides.reader or _build_reader(settings),
+        reader=overrides.reader
+        or ClaudeDocumentReader(
+            access=current_access, model=settings.ai_document_model
+        ),
         index=EncryptedDocumentIndex(store, master_keys),
-        embedder=overrides.embedder or _build_embedder(settings),
-        expander=overrides.expander or _build_expander(settings),
-        writer=overrides.writer or _build_writer(settings),
+        embedder=overrides.embedder
+        or OpenRouterEmbedder(access=current_access, model=settings.embedding_model),
+        expander=overrides.expander
+        or ClaudeQueryExpander(access=current_access, model=settings.ai_search_model),
+        writer=overrides.writer
+        or ClaudeAnswerWriter(access=current_access, model=settings.ai_answer_model),
         clock=clock,
         secrets=secrets,
     )
@@ -187,7 +228,10 @@ def build_container(settings: Settings, overrides: Overrides) -> Container:
         ),
         calendars=CalendarService(
             source=overrides.calendar or _build_calendar(settings),
-            categorizer=overrides.categorizer or _build_categorizer(settings),
+            categorizer=lambda: (
+                overrides.categorizer
+                or (sorter if has_ai() else SampleAppointmentCategorizer())
+            ),
             calendars=health,
             health=health,
             identities=identities,
@@ -213,7 +257,12 @@ def build_container(settings: Settings, overrides: Overrides) -> Container:
         limiter=limiter,
         clock=clock,
         secrets=secrets,
-        agent_mode=agent_mode,
+        ai=AiService(
+            identities=identities,
+            provider=overrides.ai_provider or OpenRouterAccount(),
+            rates=overrides.rates or EcbRates(clock),
+            clock=clock,
+        ),
     )
 
 
@@ -276,44 +325,6 @@ def _build_files(settings: Settings) -> FileStorage | None:
     return InMemoryFileStorage()
 
 
-def _build_reader(settings: Settings) -> DocumentReader | None:
-    """Claude if a key is set. There is no sample: made-up text would be searched."""
-    if not settings.openrouter_api_key:
-        return None
-    return ClaudeDocumentReader(
-        api_key=settings.openrouter_api_key.get_secret_value(),
-        model=settings.ai_document_model,
-    )
-
-
-def _build_embedder(settings: Settings) -> Embedder | None:
-    """None without a key: documents are then searched by their words only."""
-    if not settings.openrouter_api_key:
-        return None
-    return OpenRouterEmbedder(
-        api_key=settings.openrouter_api_key.get_secret_value(),
-        model=settings.embedding_model,
-    )
-
-
-def _build_expander(settings: Settings) -> QueryExpander | None:
-    if not settings.openrouter_api_key:
-        return None
-    return ClaudeQueryExpander(
-        api_key=settings.openrouter_api_key.get_secret_value(),
-        model=settings.ai_search_model,
-    )
-
-
-def _build_writer(settings: Settings) -> AnswerWriter | None:
-    if not settings.openrouter_api_key:
-        return None
-    return ClaudeAnswerWriter(
-        api_key=settings.openrouter_api_key.get_secret_value(),
-        model=settings.ai_answer_model,
-    )
-
-
 def _build_investigator(
     settings: Settings,
     store: RecordStore,
@@ -321,12 +332,12 @@ def _build_investigator(
     pictures: DocumentPictures,
     overrides: Overrides,
 ) -> Callable[[], Investigator] | None:
-    """Needs a key, and the database: the agent reads the journal from there. Without,
-    there is no sample: a made-up discussion would teach nothing."""
+    """Needs the database: the agent reads the journal from there. There is no sample:
+    a made-up discussion would teach nothing."""
     if given := overrides.investigator:
         return lambda: given
-    key, url = settings.openrouter_api_key, settings.database_url
-    if not key or not url:
+    url = settings.database_url
+    if not url:
         return None
 
     @cache
@@ -335,7 +346,7 @@ def _build_investigator(
         from app.adapters.outbound.agent.investigation import DottyInvestigator
 
         return DottyInvestigator(
-            api_key=key.get_secret_value(),
+            access=current_access,
             model=settings.ai_model,
             database_url=url.get_secret_value(),
             store=store,
@@ -344,24 +355,6 @@ def _build_investigator(
         )
 
     return build
-
-
-def _build_categorizer(settings: Settings) -> AppointmentCategorizer | None:
-    """Same rule as the agent: Claude, or nothing once deployed, or keywords."""
-    if settings.openrouter_api_key:
-        return ClaudeAppointmentCategorizer(
-            api_key=settings.openrouter_api_key.get_secret_value(),
-            model=settings.ai_calendar_model,
-        )
-    return None if settings.vercel else SampleAppointmentCategorizer()
-
-
-def _build_agent(settings: Settings) -> tuple[HealthAgent | None, AgentMode]:
-    """Claude if a key is set; otherwise nothing once deployed, a sample locally."""
-    if settings.openrouter_api_key:
-        key = settings.openrouter_api_key.get_secret_value()
-        return ClaudeHealthAgent(api_key=key, model=settings.ai_model), "claude"
-    return (None, "disabled") if settings.vercel else (SampleHealthAgent(), "sample")
 
 
 def get_container(request: Request) -> Container:
@@ -420,10 +413,17 @@ TwinDep = Annotated[str, Depends(consented_twin)]
 
 
 async def require_ai_consent(container: ContainerDep, caller: CallerDep) -> None:
-    """For routes that send data to an AI."""
+    """For routes that need it, but do not ask the AI themselves."""
     consents = await container.accounts.consents(caller.account)
     if not consents[ConsentPurpose.AI_ANALYSIS]:
         raise NotAllowed("ai_consent_required")
+
+
+async def allow_ai(container: ContainerDep, caller: CallerDep) -> None:
+    """For routes that ask an AI: checks the consent and the limit of the month, then
+    lets the adapters use the key of the caller until the request ends."""
+    await require_ai_consent(container, caller)
+    _access.set(await container.ai.open(caller.account))
 
 
 # ---------------------------------------------------------------- rate limits

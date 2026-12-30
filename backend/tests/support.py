@@ -15,6 +15,7 @@ from PIL import Image
 
 from app.adapters.inbound.dependencies import Overrides
 from app.adapters.outbound.files.encrypted import FileStorage
+from app.application.ai import AiAccess
 from app.application.ports.calendar import CalendarAttempt
 from app.application.ports.files import DocumentReader
 from app.application.ports.identity import SignInAttempt
@@ -24,11 +25,13 @@ from app.config import Settings
 
 # local imports
 from app.domain.account import CONSENT_TEXT_VERSION, ExternalIdentity, Language, Picture
+from app.domain.ai import KeyStatus, Tokens
 from app.domain.calendar import CalendarEvent, CalendarEvents
 from app.domain.errors import (
     DomainError,
     InvalidCredential,
     InvalidState,
+    NotAllowed,
     NotFound,
     Unavailable,
 )
@@ -66,7 +69,48 @@ from app.domain.tracker import TrackerData, Weighing
 from app.main import create_app
 
 ORIGIN = "http://localhost:5173"
+AI_KEY = "made-up-openrouter-key"  # gitleaks:allow
 T0 = datetime(2026, 1, 15, 12, 0, tzinfo=UTC)
+
+
+def made_up_access() -> AiAccess:
+    """The key of a user, for adapters that ask an AI. Counts nothing."""
+
+    async def count(tokens: Tokens) -> None:
+        pass
+
+    return AiAccess("made-up", count)
+
+
+class FakeOpenRouter:
+    """Accepts any key but those in ``refused``."""
+
+    def __init__(self) -> None:
+        self.spent = 0.0
+        self.refused: set[str] = set()
+        self.managers: set[str] = set()
+        self.asked: list[str] = []
+        self.down = False
+
+    async def status(self, key: str) -> KeyStatus:
+        self.asked.append(key)
+        if self.down:
+            raise Unavailable("openrouter_unavailable")
+        if key in self.refused:
+            raise NotAllowed("ai_key_refused")
+        return KeyStatus(self.spent, key not in self.managers)
+
+
+class FakeRates:
+    """One euro is two dollars."""
+
+    def __init__(self) -> None:
+        self.down = False
+
+    async def usd_per_eur(self) -> float:
+        if self.down:
+            raise Unavailable("exchange_rate_unavailable")
+        return 2.0
 
 
 class FakeClock:
@@ -451,6 +495,8 @@ def make_app(
     investigator: Investigator | None = None,
     withings: FakeWithings | None = None,
     oura: FakeOura | None = None,
+    openrouter: FakeOpenRouter | None = None,
+    rates: FakeRates | None = None,
     **settings: Any,
 ) -> Any:
     overrides = Overrides(
@@ -463,10 +509,12 @@ def make_app(
         categorizer=categorizer or FakeCategorizer(),
         files=files,
         reader=reader,
-        embedder=embedder,
-        expander=expander,
+        embedder=embedder or FakeEmbedder(),
+        expander=expander or FakeExpander(),
         writer=writer,
         investigator=investigator,
+        ai_provider=openrouter or FakeOpenRouter(),
+        rates=rates or FakeRates(),
     )
     return create_app(Settings(_env_file=None, **settings), overrides=overrides)
 
@@ -502,6 +550,9 @@ class Browser:
             "version": CONSENT_TEXT_VERSION,
         }
         return self.call("POST", "/consents", json=body)
+
+    def save_key(self, key: str = AI_KEY) -> Response:
+        return self.call("PUT", "/ai/key", json={"api_key": key})
 
     def connect_calendar(self, code: str = "code") -> Response:
         started = self.call("POST", "/calendar/authorization").json()

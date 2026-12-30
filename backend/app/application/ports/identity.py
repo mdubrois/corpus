@@ -2,11 +2,12 @@
 
 # system imports
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Protocol
 
 # local imports
 from app.domain.account import Account, Consent, ExternalIdentity, Picture, Session
+from app.domain.ai import Tokens
 
 
 @dataclass(frozen=True)
@@ -50,7 +51,8 @@ class IdentityRepository(Protocol):
         ...
 
     async def delete(self, account_id: str) -> None:
-        """Delete the account with its sessions, consents and tickets."""
+        """Delete the account with its sessions, consents, tickets and counts of
+        tokens."""
         ...
 
     async def add_session(self, session: Session, expires_at: datetime) -> None: ...
@@ -77,4 +79,12 @@ class IdentityRepository(Protocol):
         """Consume a ticket. True only once, for its owner, before it expires."""
         ...
 
-    async def purge_expired(self, now: datetime) -> None: ...
+    async def add_ai_tokens(self, account_id: str, month: date, tokens: Tokens) -> None:
+        """Add to those of the month. Several requests may do so at once."""
+        ...
+
+    async def ai_tokens(self, account_id: str, month: date) -> Tokens: ...
+
+    async def purge_expired(self, now: datetime) -> None:
+        """Forget old sessions, tickets and the tokens of past months."""
+        ...

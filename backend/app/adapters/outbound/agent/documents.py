@@ -12,7 +12,11 @@ from pypdf import PdfReader, PdfWriter
 from pypdf.errors import PyPdfError
 
 from app.adapters.outbound.agent.claude import claude_errors
-from app.adapters.outbound.agent.openrouter import claude_client
+from app.adapters.outbound.agent.openrouter import (
+    CurrentAccess,
+    claude_client,
+    record_claude,
+)
 
 # local imports
 from app.adapters.outbound.constants import (
@@ -25,7 +29,7 @@ from app.adapters.outbound.constants import (
     DOCUMENT_READ_TIMEOUT_SECONDS,
     ZERO_RETENTION,
 )
-from app.domain.errors import Unavailable
+from app.domain.errors import NotAllowed, Unavailable
 from app.domain.records import MAX_READ_PAGES, DocumentText, DocumentType
 
 logger = logging.getLogger(__name__)
@@ -45,8 +49,8 @@ is no text, such as on a scan without labels, answer with nothing."""
 
 
 class ClaudeDocumentReader:
-    def __init__(self, *, api_key: str, model: str) -> None:
-        self._api_key = api_key
+    def __init__(self, *, access: CurrentAccess, model: str) -> None:
+        self._access = access
         self._model = model
 
     async def read(self, mime_type: DocumentType, files: list[bytes]) -> DocumentText:
@@ -73,14 +77,14 @@ class ClaudeDocumentReader:
 
     async def _transcribe(self, requests: list[list[dict[str, Any]]]) -> list[Any]:
         """One answer per request, a few at a time. The first failure stops all."""
+        access = self._access()
         at_once = asyncio.Semaphore(DOCUMENT_PARALLEL_REQUESTS)
-        async with claude_client(
-            self._api_key, max_retries=DOCUMENT_MAX_RETRIES
-        ) as client:
+        async with claude_client(access, max_retries=DOCUMENT_MAX_RETRIES) as client:
 
             async def transcribe(blocks: list[dict[str, Any]]) -> Any:
                 message: Any = {"role": "user", "content": blocks}
                 async with at_once:
+                    access.check()
                     with claude_errors():
                         async with client.messages.stream(
                             model=self._model,
@@ -90,12 +94,14 @@ class ClaudeDocumentReader:
                             output_config={"effort": "low"},
                             extra_body=ZERO_RETENTION,
                         ) as stream:
-                            return await stream.get_final_message()
+                            answer = await stream.get_final_message()
+                    await record_claude(access, answer)
+                    return answer
 
             try:
                 async with asyncio.TaskGroup() as group:
                     tasks = [group.create_task(transcribe(r)) for r in requests]
-            except* Unavailable as errors:
+            except* (Unavailable, NotAllowed) as errors:
                 raise errors.exceptions[0] from None
         return [task.result() for task in tasks]
 

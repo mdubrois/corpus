@@ -28,6 +28,7 @@ erDiagram
     "identity.accounts" ||--o{ "identity.sessions" : "account_id"
     "identity.accounts" ||--o{ "identity.consents" : "account_id"
     "identity.accounts" ||--o{ "identity.export_tickets" : "account_id"
+    "identity.accounts" ||--o{ "identity.ai_usage" : "account_id"
     "health.twins" ||--o{ "health.records" : "twin_id"
     "health.twins" ||--o| "health.trackers" : "twin_id"
     "health.twins" ||--o| "health.calendars" : "twin_id"
@@ -59,6 +60,12 @@ erDiagram
         bytea ticket_hash PK
         uuid account_id FK
         timestamptz expires_at
+    }
+    "identity.ai_usage" {
+        uuid account_id PK
+        date month PK
+        bigint input_tokens
+        bigint output_tokens
     }
     "health.twins" {
         uuid id PK
@@ -105,7 +112,7 @@ One row per user.
 | `key_version` | `INTEGER` | Not null | Version of the master key that encrypted `sealed` |
 | `sealed` | `BYTEA` | Not null | Encrypted JSON, see below |
 
-`sealed` contains `name`, `email`, `twin_id`, `is_dev`, `picture_url`, `language`, `body_model` (`female` or `male`, the figure shown on the body map), `unit_system` (`metric` or `imperial`, for display only) and `birth_date` (ISO date or null; a direct identifier, so it is neither exported with health data nor sent to the AI). It also contains `calendar_address`, the address of the connected [calendar](calendar.md) or null, set by an import. The language, body model, units and birth date are chosen in the settings and saved with `PUT /preferences`; a missing value in an older record reads as the default.
+`sealed` contains `name`, `email`, `twin_id`, `is_dev`, `picture_url`, `language`, `body_model` (`female` or `male`, the figure shown on the body map), `unit_system` (`metric` or `imperial`, for display only) and `birth_date` (ISO date or null; a direct identifier, so it is neither exported with health data nor sent to the AI). It also contains `calendar_address`, the address of the connected [calendar](calendar.md) or null, set by an import. The language, body model, units and birth date are chosen in the settings and saved with `PUT /preferences`; a missing value in an older record reads as the default. For the [AI](health-agent.md#the-key-of-each-user), it has `currency` (`EUR` or `USD`), `ai_key` (the OpenRouter key, or null) and `ai_limit` (`amount` and `currency`, or null).
 
 ### `identity.sessions`
 
@@ -149,6 +156,19 @@ One row per export link not used yet.
 | `expires_at` | `TIMESTAMPTZ` | Not null | 5 minutes after the request |
 
 Downloading deletes the row, which makes the link single-use. Expired rows are purged with the expired sessions.
+
+### `identity.ai_usage`
+
+Tokens used by the AI, one row per account and month. The price is not here: OpenRouter tells it.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `account_id` | `UUID` | Primary key with `month`, references `identity.accounts (id)`, on delete cascade | Whose key was used |
+| `month` | `DATE` | Primary key with `account_id` | First day of the month, in UTC |
+| `input_tokens` | `BIGINT` | Not null | Sent to the models |
+| `output_tokens` | `BIGINT` | Not null | Written by the models |
+
+Rows are readable, because totals of a month say nothing of someone's health. Those of past months are purged with the expired sessions.
 
 ## Health
 
@@ -270,7 +290,7 @@ Created by the migration runner (`migrate.py`), not by a migration file. It has 
 Deleting an account takes two steps, health data first:
 
 1. Delete the `health.twins` row. Its records, tracker and calendar connections go with it (cascade), and so does the only copy of their key in the live database. The rows of `dotty.cooks` of this owner are deleted in the same transaction.
-2. Delete the `identity.accounts` row. Its sessions, consents and export tickets go with it (cascade).
+2. Delete the `identity.accounts` row. Its sessions, consents, export tickets and counts of tokens go with it (cascade).
 
 `ops.rate_limits` is not linked to accounts: its rows expire on their own. See the [data inventory](data-inventory.md) for the purpose and retention of each field.
 

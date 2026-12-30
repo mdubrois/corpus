@@ -2,13 +2,14 @@
 
 # system imports
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import date, datetime
 
 # local imports
 from app.adapters.outbound.encryption import Sealed
 from app.adapters.outbound.health_repository import ConnectionSlot
 from app.application.ports.system import Limit
 from app.domain.account import Account, Consent, Session
+from app.domain.ai import Tokens, month_of
 
 
 class InMemoryRecordStore:
@@ -104,6 +105,7 @@ class InMemoryIdentityRepository:
         self._sessions: dict[bytes, tuple[Session, datetime]] = {}
         self._consents: dict[str, list[Consent]] = {}
         self._tickets: dict[bytes, tuple[str, datetime]] = {}
+        self._tokens: dict[tuple[str, date], Tokens] = {}
 
     async def find_by_subject(self, subject_hash: bytes) -> Account | None:
         return self.accounts.get(self._subjects.get(subject_hash, ""))
@@ -130,6 +132,7 @@ class InMemoryIdentityRepository:
             k: v for k, v in self._sessions.items() if v[0].account_id != account_id
         }
         self._tickets = {k: v for k, v in self._tickets.items() if v[0] != account_id}
+        self._tokens = {k: v for k, v in self._tokens.items() if k[0] != account_id}
 
     async def add_session(self, session: Session, expires_at: datetime) -> None:
         self._sessions[session.token_hash] = (session, expires_at)
@@ -173,7 +176,18 @@ class InMemoryIdentityRepository:
         del self._tickets[ticket_hash]
         return ticket[1] > now
 
+    async def add_ai_tokens(self, account_id: str, month: date, tokens: Tokens) -> None:
+        known = await self.ai_tokens(account_id, month)
+        self._tokens[account_id, month] = Tokens(
+            known.input + tokens.input, known.output + tokens.output
+        )
+
+    async def ai_tokens(self, account_id: str, month: date) -> Tokens:
+        return self._tokens.get((account_id, month), Tokens())
+
     async def purge_expired(self, now: datetime) -> None:
+        month = month_of(now)
+        self._tokens = {k: v for k, v in self._tokens.items() if k[1] >= month}
         self._sessions = {k: v for k, v in self._sessions.items() if v[1] > now}
         self._tickets = {k: v for k, v in self._tickets.items() if v[1] > now}
 

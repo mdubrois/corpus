@@ -174,7 +174,7 @@ The agent can look at scans, X-rays, photos and the pages of a PDF, those of an 
 
 ## Try it
 
-In the app, on the page **Health agent**: it needs `DATABASE_URL` and `OPENROUTER_API_KEY`. Or from the terminal:
+In the app, on the page **Health agent**: it needs `DATABASE_URL`, and an OpenRouter key saved in the settings. Or from the terminal, with `OPENROUTER_API_KEY`:
 
 With a local Postgres and an OpenRouter key in `backend/.env`. It uses made-up entries, that it deletes at the end. Requests to the model are billed.
 

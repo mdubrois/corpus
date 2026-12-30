@@ -4,6 +4,8 @@
 
 ### Added
 
+- Choose the currency of prices in the settings: euros or US dollars
+- Use your own OpenRouter API key for the AI, see the price and the tokens of the month, and set a monthly limit, in the new AI section of the settings
 - Let the health agent look at the images of documents in a discussion: scans, X-rays, photos and PDF pages
 - Import the images of an MRI, CT scan, X-ray or ultrasound from a CD, anonymized in the browser, with nothing to install
 - See every event of the timeline in the calendar, not only appointments, and filter them by type
@@ -22,5 +24,6 @@
 
 ### Changed
 
+- The AI no longer uses the OpenRouter key of the server (`OPENROUTER_API_KEY`): each user must save their own in the settings
 - Replace the logo with the new Corpus icon on the sign-in page, in the left menu, in the browser tab and on the iOS home screen
 - Rename Appointments to Calendar in the left menu, and fit the whole calendar in the window

@@ -4,7 +4,11 @@
 from pydantic import BaseModel
 
 from app.adapters.outbound.agent.claude import claude_errors, usable
-from app.adapters.outbound.agent.openrouter import claude_client
+from app.adapters.outbound.agent.openrouter import (
+    CurrentAccess,
+    claude_client,
+    record_claude,
+)
 
 # local imports
 from app.adapters.outbound.constants import (
@@ -35,18 +39,19 @@ class ClaudeQueryExpander:
     def __init__(
         self,
         *,
-        api_key: str,
+        access: CurrentAccess,
         model: str,
         timeout_seconds: float = SEARCH_TIMEOUT_SECONDS,
     ) -> None:
-        self._api_key = api_key
+        self._access = access
         self._model = model
         self._timeout = timeout_seconds
 
     async def expand(self, query: str) -> list[str]:
+        access = self._access()
         with claude_errors():
             async with claude_client(
-                self._api_key, timeout=self._timeout, max_retries=AI_MAX_RETRIES
+                access, timeout=self._timeout, max_retries=AI_MAX_RETRIES
             ) as client:
                 response = await client.messages.parse(
                     model=self._model,
@@ -57,5 +62,6 @@ class ClaudeQueryExpander:
                     output_config={"effort": "low"},
                     extra_body=ZERO_RETENTION,
                 )
+        await record_claude(access, response)
         answer: _Answer = usable(response)
         return answer.terms[:SEARCH_MAX_TERMS]

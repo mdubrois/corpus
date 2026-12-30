@@ -17,8 +17,8 @@ from app.adapters.inbound.dependencies import (
     Container,
     ContainerDep,
     TwinDep,
+    allow_ai,
     limit_by_account,
-    require_ai_consent,
 )
 from app.adapters.inbound.schemas import (
     ActivityRequest,
@@ -363,7 +363,7 @@ async def search_medications(
     response_model=AnalysisResponse,
     status_code=status.HTTP_201_CREATED,
     dependencies=[
-        Depends(require_ai_consent),
+        Depends(allow_ai),
         Depends(limit_by_account("analysis", ANALYSIS_LIMITS)),
     ],
 )

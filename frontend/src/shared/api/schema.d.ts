@@ -155,7 +155,7 @@ export interface paths {
     get?: never;
     /**
      * Save Preferences
-     * @description Remember the language, body model, units and birth date of the caller.
+     * @description Remember what the caller chose, and their birth date.
      */
     put: operations['save_preferences_api_preferences_put'];
     post?: never;
@@ -240,6 +240,87 @@ export interface paths {
      * @description Erase the health data, then the identity. Needs a recent sign-in.
      */
     delete: operations['delete_account_api_account_delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/ai': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Ai Settings */
+    get: operations['ai_settings_api_ai_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/ai/key': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Save Ai Key
+     * @description Check a key with OpenRouter, then keep it encrypted.
+     */
+    put: operations['save_ai_key_api_ai_key_put'];
+    post?: never;
+    /**
+     * Delete Ai Key
+     * @description Forget the key. It still works at OpenRouter, until it is deleted there.
+     */
+    delete: operations['delete_ai_key_api_ai_key_delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/ai/limit': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Save Ai Limit
+     * @description The most to spend in a month, in the currency of the caller.
+     */
+    put: operations['save_ai_limit_api_ai_limit_put'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/ai/usage': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Ai Usage
+     * @description What the AI used this month.
+     */
+    get: operations['ai_usage_api_ai_usage_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
     options?: never;
     head?: never;
     patch?: never;
@@ -1022,6 +1103,61 @@ export interface components {
       /** Mood */
       mood: ('bad' | 'worse' | 'same' | 'good' | 'great') | null;
     };
+    /** AiKeyRequest */
+    AiKeyRequest: {
+      /**
+       * Api Key
+       * @description OpenRouter API key. Never returned.
+       */
+      api_key: string;
+    };
+    /**
+     * AiLimitRequest
+     * @description A null amount removes the limit.
+     */
+    AiLimitRequest: {
+      /** Amount */
+      amount: number | null;
+    };
+    /** AiSettingsResponse */
+    AiSettingsResponse: {
+      /**
+       * Key Ending
+       * @description Last characters. Null without a key.
+       */
+      key_ending: string | null;
+      /** @description Most to spend in a month, in the currency it was typed in. */
+      limit: components['schemas']['MoneyResponse'] | null;
+    };
+    /**
+     * AiUsageResponse
+     * @description Since the start of the month, in UTC.
+     */
+    AiUsageResponse: {
+      /**
+       * Month
+       * Format: date
+       */
+      month: string;
+      currency: components['schemas']['Currency'];
+      /**
+       * Spent
+       * @description By everything that used the key.
+       */
+      spent: number;
+      /**
+       * Limit
+       * @description In the same currency.
+       */
+      limit: number | null;
+      /**
+       * Input Tokens
+       * @description Counted by this app only.
+       */
+      input_tokens: number;
+      /** Output Tokens */
+      output_tokens: number;
+    };
     /** AnalysisRequest */
     AnalysisRequest: {
       /** @default en */
@@ -1774,6 +1910,12 @@ export interface components {
       /** Ai Analysis */
       ai_analysis: boolean;
     };
+    /**
+     * Currency
+     * @description Currency of the prices shown and typed. Euro until the user picks another.
+     * @enum {string}
+     */
+    Currency: 'EUR' | 'USD';
     /** DailyBedtimeResponse */
     DailyBedtimeResponse: {
       /** Advice */
@@ -2771,6 +2913,12 @@ export interface components {
       /** Change */
       change: number | null;
     };
+    /** MoneyResponse */
+    MoneyResponse: {
+      /** Amount */
+      amount: number;
+      currency: components['schemas']['Currency'];
+    };
     /** NoteDraftRequest */
     NoteDraftRequest: {
       /**
@@ -2973,6 +3121,7 @@ export interface components {
       language?: components['schemas']['Language'] | null;
       body_model?: components['schemas']['BodyModel'] | null;
       unit_system?: components['schemas']['UnitSystem'] | null;
+      currency?: components['schemas']['Currency'] | null;
       /** Birth Date */
       birth_date?: string | null;
     };
@@ -3044,6 +3193,7 @@ export interface components {
       language: components['schemas']['Language'];
       body_model: components['schemas']['BodyModel'];
       unit_system: components['schemas']['UnitSystem'];
+      currency: components['schemas']['Currency'];
       /** Birth Date */
       birth_date: string | null;
       /**
@@ -3061,6 +3211,7 @@ export interface components {
       consents: components['schemas']['ConsentsResponse'];
       /**
        * Agent
+       * @description claude once the user has saved an API key. Without one: made-up answers in local development, else nothing.
        * @enum {string}
        */
       agent: 'claude' | 'sample' | 'disabled';
@@ -4382,6 +4533,433 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  ai_settings_api_ai_get: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AiSettingsResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  save_ai_key_api_ai_key_put: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AiKeyRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  delete_ai_key_api_ai_key_delete: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  save_ai_limit_api_ai_limit_put: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AiLimitRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  ai_usage_api_ai_usage_get: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AiUsageResponse'];
+        };
       };
       /** @description Unauthorized */
       401: {

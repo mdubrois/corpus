@@ -41,6 +41,7 @@ from pydantic import BaseModel, ValidationError
 
 from app.adapters.outbound.agent.images import DocumentImages
 from app.adapters.outbound.agent.inference import ThinkingModel, thought
+from app.adapters.outbound.agent.openrouter import CurrentAccess
 
 # local imports
 from app.adapters.outbound.constants import (
@@ -49,6 +50,7 @@ from app.adapters.outbound.constants import (
 )
 from app.adapters.outbound.encryption import MasterKeys
 from app.adapters.outbound.health_repository import RecordStore, open_twin_key
+from app.application.ai import AiAccess
 from app.application.ports.files import DocumentPictures
 from app.domain.account import Language
 from app.domain.errors import NotFound, Unavailable
@@ -118,7 +120,7 @@ class DottyInvestigator:
     def __init__(
         self,
         *,
-        api_key: str,
+        access: CurrentAccess,
         model: str,
         database_url: str,
         store: RecordStore,
@@ -132,7 +134,7 @@ class DottyInvestigator:
 
         ``timeout_seconds`` leaves time to save within the 300 s that the Vercel
         function may run. ``inference`` replaces the model in tests."""
-        self._api_key = api_key
+        self._access = access
         self._model = model
         self._database_url = database_url
         self._store = store
@@ -152,7 +154,7 @@ class DottyInvestigator:
         key = await self._key(twin_id)
         with _dotty_errors():
             cook_graph = await asyncio.to_thread(
-                self._engine(twin_id, key).prepare,
+                self._engine(twin_id, key, self._access()).prepare,
                 _GRAPH,
                 inputs={
                     "entry_id": entry_id,
@@ -174,7 +176,7 @@ class DottyInvestigator:
     async def answer(
         self, twin_id: str, investigation_id: str, turns: list[Turn]
     ) -> AsyncIterator[Progress | Answered]:
-        engine, cook_graph = await self._open(twin_id, investigation_id)
+        engine, cook_graph, access = await self._open(twin_id, investigation_id)
         prompts = _add_missing(cook_graph, turns)
         deadline = asyncio.get_running_loop().time() + self._timeout
         outputs: dict[str, Any] = {}
@@ -190,11 +192,13 @@ class DottyInvestigator:
             ):
                 yield event
         yield Answered([_with_answer(turn, outputs) for turn in turns])
+        if access.refusal:  # Dotty kept it: only the user can solve it
+            raise access.refusal
 
     async def summarize(
         self, twin_id: str, investigation_id: str, turns: list[Turn], turn_id: str
     ) -> Summary:
-        engine, cook_graph = await self._open(twin_id, investigation_id)
+        engine, cook_graph, access = await self._open(twin_id, investigation_id)
         prompts = _add_missing(cook_graph, turns)
         name = _add_note(cook_graph, turn_id)
         deadline = asyncio.get_running_loop().time() + self._timeout
@@ -207,6 +211,8 @@ class DottyInvestigator:
                 pass
             if found := _read_note(outputs.get(name)):
                 return found
+            if access.refusal:
+                raise access.refusal
             if name not in outputs:
                 break
         raise Unavailable("agent_unavailable")
@@ -219,7 +225,7 @@ class DottyInvestigator:
             raise NotFound("not_found")
         return key
 
-    def _engine(self, twin_id: str, key: bytes) -> Engine:
+    def _engine(self, twin_id: str, key: bytes, access: AiAccess) -> Engine:
         """An engine for one twin: its MCP server can only read this one."""
         # Next to this interpreter, so that "python" in the graph is this one: its full
         # path would change the cache keys when the app moves.
@@ -232,13 +238,13 @@ class DottyInvestigator:
         values |= {
             "PATH": os.pathsep.join(path),
             "PYTHONPATH": os.pathsep.join([str(_BACKEND), *filter(None, sys.path)]),
-            "OPENROUTER_API_KEY": self._api_key,
+            "OPENROUTER_API_KEY": access.key,
             "CORPUS_TWIN_ID": twin_id,
             "CORPUS_TWIN_KEY": base64.b64encode(key).decode(),
             "CORPUS_DATABASE_URL": self._database_url,
         }
         images = DocumentImages(self._pictures, twin_id)
-        model = self._inference or ThinkingModel(images=images)
+        model = self._inference or ThinkingModel(images=images, access=access)
         return Engine(
             store=self._cooks,
             environment=_Environment(values),
@@ -247,9 +253,9 @@ class DottyInvestigator:
 
     async def _open(
         self, twin_id: str, investigation_id: str
-    ) -> tuple[Engine, CookGraph]:
-        key = await self._key(twin_id)
-        engine = self._engine(twin_id, key)
+    ) -> tuple[Engine, CookGraph, AiAccess]:
+        access, key = self._access(), await self._key(twin_id)
+        engine = self._engine(twin_id, key, access)
         try:
             cook = UUID(investigation_id)  # a text could also be the path of a file
         except ValueError:
@@ -258,7 +264,7 @@ class DottyInvestigator:
             cook_graph = await asyncio.to_thread(
                 engine.open, cook, cipher=AesGcmCipher(key), owner=twin_id
             )
-        return engine, cook_graph
+        return engine, cook_graph, access
 
     async def _cook(
         self,

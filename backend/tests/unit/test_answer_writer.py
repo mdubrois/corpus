@@ -9,7 +9,6 @@ import anthropic
 import httpx2
 import pytest
 
-# local imports
 from app.adapters.outbound.agent.answer import ClaudeAnswerWriter
 from app.domain.account import Language
 from app.domain.errors import Unavailable
@@ -20,6 +19,9 @@ from app.domain.search import (
     UrgentFound,
     Written,
 )
+
+# local imports
+from tests.support import made_up_access
 
 ANSWER = "## Genou\n\n- **Ménisque** fissuré \U0001f9b5"
 
@@ -80,7 +82,7 @@ def claude(
 
 
 async def write() -> list[AnswerPiece]:
-    writer = ClaudeAnswerWriter(api_key="key", model="model")
+    writer = ClaudeAnswerWriter(access=made_up_access, model="model")
     excerpts = [Excerpt("IRM", "Ménisque fissuré")]
     return [piece async for piece in writer.answer("genou", excerpts, Language("fr"))]
 

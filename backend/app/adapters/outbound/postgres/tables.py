@@ -2,8 +2,10 @@
 
 # third-party imports
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     Column,
+    Date,
     DateTime,
     Integer,
     LargeBinary,
@@ -53,6 +55,15 @@ export_tickets = Table(
     Column("ticket_hash", LargeBinary, primary_key=True),
     Column("account_id", _uuid),
     Column("expires_at", _timestamp),
+    schema="identity",
+)
+ai_usage = Table(
+    "ai_usage",
+    metadata,
+    Column("account_id", _uuid, primary_key=True),
+    Column("month", Date, primary_key=True),
+    Column("input_tokens", BigInteger),
+    Column("output_tokens", BigInteger),
     schema="identity",
 )
 twins = Table(

@@ -10,7 +10,11 @@ import jiter
 from pydantic import BaseModel, Field
 
 from app.adapters.outbound.agent.claude import claude_errors, usable
-from app.adapters.outbound.agent.openrouter import claude_client
+from app.adapters.outbound.agent.openrouter import (
+    CurrentAccess,
+    claude_client,
+    record_claude,
+)
 
 # local imports
 from app.adapters.outbound.constants import (
@@ -66,22 +70,22 @@ class ClaudeAnswerWriter:
     def __init__(
         self,
         *,
-        api_key: str,
+        access: CurrentAccess,
         model: str,
         timeout_seconds: float = ANSWER_TIMEOUT_SECONDS,
     ) -> None:
-        self._api_key = api_key
+        self._access = access
         self._model = model
         self._timeout = timeout_seconds
 
     async def answer(
         self, question: str, excerpts: list[Excerpt], language: Language
     ) -> AsyncIterator[AnswerPiece]:
-        sent, urgent = "", False
+        access, sent, urgent = self._access(), "", False
         with claude_errors():
             async with (
                 claude_client(
-                    self._api_key, timeout=self._timeout, max_retries=AI_MAX_RETRIES
+                    access, timeout=self._timeout, max_retries=AI_MAX_RETRIES
                 ) as client,
                 client.messages.stream(
                     model=self._model,
@@ -110,6 +114,7 @@ class ClaudeAnswerWriter:
                         yield TextWritten(text[len(sent) :])
                         sent = text
                 response = await stream.get_final_message()
+        await record_claude(access, response)
         found: _Answer = usable(response)
         yield Written([n - 1 for n in found.sources], found.urgent)
 

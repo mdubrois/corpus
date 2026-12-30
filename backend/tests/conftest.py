@@ -16,7 +16,6 @@ os.environ.update(
         "GOOGLE_CLIENT_SECRET": "",
         "AUTH_ALLOWED_EMAILS": "",
         "AUTH_DEV_LOGIN": "true",
-        "OPENROUTER_API_KEY": "",
         "VERCEL": "0",
         "VERCEL_URL": "",
         "VERCEL_BRANCH_URL": "",

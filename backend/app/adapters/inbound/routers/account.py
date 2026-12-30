@@ -42,6 +42,7 @@ async def session(caller: CallerDep, container: ContainerDep) -> SessionResponse
         language=caller.account.language,
         body_model=caller.account.body_model,
         unit_system=caller.account.unit_system,
+        currency=caller.account.currency,
         birth_date=caller.account.birth_date,
         csrf_token=container.accounts.csrf_token(caller.session),
         recent_sign_in=caller.session.is_recent(container.clock.now()),
@@ -50,7 +51,7 @@ async def session(caller: CallerDep, container: ContainerDep) -> SessionResponse
             health_storage=consents[ConsentPurpose.HEALTH_STORAGE],
             ai_analysis=consents[ConsentPurpose.AI_ANALYSIS],
         ),
-        agent=container.agent_mode,
+        agent=container.agent_mode(caller.account),
         investigations_enabled=container.investigations.enabled,
         documents_enabled=container.documents.enabled,
     )
@@ -77,12 +78,13 @@ async def picture(caller: CallerDep, container: ContainerDep) -> Response:
 async def save_preferences(
     body: PreferencesRequest, caller: CallerDep, container: ContainerDep
 ) -> None:
-    """Remember the language, body model, units and birth date of the caller."""
+    """Remember what the caller chose, and their birth date."""
     await container.accounts.set_preferences(
         caller.account,
         language=body.language,
         body_model=body.body_model,
         unit_system=body.unit_system,
+        currency=body.currency,
         birth_date=body.birth_date,
         clear_birth_date="birth_date" in body.model_fields_set
         and body.birth_date is None,

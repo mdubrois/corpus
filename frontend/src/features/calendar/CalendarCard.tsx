@@ -22,7 +22,7 @@ export default function CalendarCard({ session }: { session: Session }) {
   const missing = !stored
     ? t('errors.consent_required')
     : session.agent === 'disabled'
-      ? t('errors.agent_disabled')
+      ? t('errors.ai_key_missing')
       : !session.consents.ai_analysis && t('errors.ai_consent_required');
   return (
     <article className="space-y-4 rounded-xl border border-line p-4">

@@ -20,6 +20,7 @@ from pydantic import (
 
 # local imports
 from app.domain.account import BodyModel, ConsentPurpose, Language, UnitSystem
+from app.domain.ai import MAX_AI_LIMIT, Currency
 from app.domain.investigation import MAX_QUESTION, MAX_TURNS
 from app.domain.records import (
     MAX_DOCUMENT_BYTES,
@@ -85,12 +86,16 @@ class SessionResponse(Response):
     language: Language
     body_model: BodyModel
     unit_system: UnitSystem
+    currency: Currency
     birth_date: date | None
     csrf_token: str = Field(description="Send as X-CSRF-Token on every change.")
     recent_sign_in: bool = Field(description="Needed to export or delete the data.")
     consent_version: str
     consents: ConsentsResponse
-    agent: Literal["claude", "sample", "disabled"]
+    agent: Literal["claude", "sample", "disabled"] = Field(
+        description="claude once the user has saved an API key. Without one: made-up "
+        "answers in local development, else nothing."
+    )
     documents_enabled: bool = Field(description="Whether files can be stored.")
     investigations_enabled: bool = Field(
         description="Whether discussions with the agent are available."
@@ -104,6 +109,7 @@ class PreferencesRequest(Request):
     language: Language | None = None
     body_model: BodyModel | None = None
     unit_system: UnitSystem | None = None
+    currency: Currency | None = None
     birth_date: date | None = None
 
     @model_validator(mode="after")
@@ -112,6 +118,7 @@ class PreferencesRequest(Request):
             self.language is None
             and self.body_model is None
             and self.unit_system is None
+            and self.currency is None
             and "birth_date" not in self.model_fields_set
         ):
             raise ValueError("nothing_to_save")
@@ -122,6 +129,47 @@ class ConsentRequest(Request):
     purpose: ConsentPurpose
     granted: bool
     version: str = Field(max_length=20, description="Version of the text shown.")
+
+
+# ---------------------------------------------------------------- ai
+
+AiKey = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, pattern=r"^[A-Za-z0-9_-]{20,200}$"),
+]
+
+
+class AiKeyRequest(Request):
+    api_key: Secret[AiKey] = Field(description="OpenRouter API key. Never returned.")
+
+
+class AiLimitRequest(Request):
+    """A null amount removes the limit."""
+
+    amount: float | None = Field(ge=0.01, le=MAX_AI_LIMIT, allow_inf_nan=False)
+
+
+class MoneyResponse(Response):
+    amount: float
+    currency: Currency
+
+
+class AiSettingsResponse(Response):
+    key_ending: str | None = Field(description="Last characters. Null without a key.")
+    limit: MoneyResponse | None = Field(
+        description="Most to spend in a month, in the currency it was typed in."
+    )
+
+
+class AiUsageResponse(Response):
+    """Since the start of the month, in UTC."""
+
+    month: date
+    currency: Currency
+    spent: float = Field(description="By everything that used the key.")
+    limit: float | None = Field(description="In the same currency.")
+    input_tokens: int = Field(description="Counted by this app only.")
+    output_tokens: int
 
 
 # ---------------------------------------------------------------- entries

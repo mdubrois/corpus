@@ -1,9 +1,12 @@
 """Identity side of the app. Nothing in this module may carry health data."""
 
 # system imports
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from enum import StrEnum
+
+# local imports
+from app.domain.ai import Currency, Money
 
 SESSION_IDLE_TTL = timedelta(hours=1)
 SESSION_ABSOLUTE_TTL = timedelta(hours=12)
@@ -76,6 +79,11 @@ class Account:
     calendar_address: str | None = None
     """Address of the connected calendar, usually an email: needed to link to its
     events, and kept here because it must never be next to health data."""
+    currency: Currency = Currency.EUR
+    ai_key: str | None = field(default=None, repr=False)
+    """OpenRouter key of the user: every request to an AI is made with it."""
+    ai_limit: Money | None = None
+    """The most to spend on the AI in a month, in the currency it was typed in."""
 
 
 @dataclass(frozen=True)

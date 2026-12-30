@@ -12,7 +12,7 @@
 
 ## OpenRouter
 
-Every AI request of the app goes through [OpenRouter](https://openrouter.ai) with `OPENROUTER_API_KEY`. Each request asks for providers that do not collect the data (`data_collection: deny`), and for zero data retention (`zdr`) when the model has such a provider.
+Every AI request of the app goes through [OpenRouter](https://openrouter.ai), with the key of the user. Each request asks for providers that do not collect the data (`data_collection: deny`), and for zero data retention (`zdr`) when the model has such a provider.
 
 | Use | Model (variable) | Zero retention |
 | --- | --- | --- |
@@ -24,3 +24,22 @@ Every AI request of the app goes through [OpenRouter](https://openrouter.ai) wit
 | Search of documents | `mongodb/voyage-4-lite` (`EMBEDDING_MODEL`) | No: no such provider for this model |
 
 OpenRouter chooses which company serves the model, such as Anthropic, Amazon or Google for Claude. Claude's automatic fallback to another model after a refusal is not used.
+
+### The key of each user
+
+Users save their own OpenRouter API key in **Settings → AI**, and pay OpenRouter directly. The server has no key of its own. A key is checked with OpenRouter, then stored encrypted with the account; only its last 3 characters are shown. A management key is refused.
+
+- **During a request:** routes that ask an AI depend on `allow_ai`, which checks the consent and the limit, then gives the key to the adapters for this request only (`current_access` in `dependencies.py`). A new route that asks an AI must use it: without it, the adapters answer `ai_key_missing`.
+- **Without a key:** no AI. In local development, the calendar and the analysis of the last 90 days give made-up answers.
+
+### Cost and limit
+
+| Figure | Where it comes from |
+| --- | --- |
+| Price of the month | OpenRouter (`GET /api/v1/key`): `usage_monthly`, plus `byok_usage_monthly`. It counts everything that used the key, in Corpus or not |
+| Tokens of the month | Counted here, from the answers (`identity.ai_usage`). OpenRouter tells them only to a management key, which can create and delete keys: too much power to store. Requests that fail or are cut may be missing |
+| Euros | The daily rate of the European Central Bank (`adapters/outbound/exchange.py`). OpenRouter counts in dollars |
+
+Months are in UTC, like those of OpenRouter.
+
+The **monthly limit** is kept in the currency it was typed in. The price is read before a task, and what each answer costs is taken off before the next request: a long investigation stops on the way. A request already sent is not stopped, and tasks started at the same time do not know of each other, so the limit can be passed by a little. After a change of key, the price starts again from what the new key has spent. If OpenRouter does not tell the price, nothing is sent; if there is no exchange rate, a euro counts as a dollar. For a strict cap, set a limit on the key at OpenRouter too.

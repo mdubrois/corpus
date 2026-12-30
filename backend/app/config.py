@@ -50,9 +50,7 @@ class Settings(BaseSettings):
     auth_dev_login: bool = False
     """Sign in with just a name. Refused on Vercel."""
 
-    openrouter_api_key: SecretStr | None = None
-    """Every AI request goes through OpenRouter. Unset: no AI on Vercel, a fixed
-    sample answer locally."""
+    # Models of OpenRouter. The key is not here: each user gives their own.
     ai_model: str = "anthropic/claude-opus-5.6"
     """The health agent."""
     ai_calendar_model: str = "anthropic/claude-haiku-5.5"
@@ -118,7 +116,6 @@ class Settings(BaseSettings):
         "withings_client_secret",
         "oura_client_id",
         "oura_client_secret",
-        "openrouter_api_key",
         "blob_read_write_token",
         "vercel_url",
         "vercel_branch_url",

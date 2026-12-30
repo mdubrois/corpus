@@ -6,6 +6,7 @@ import { clearUserData, sessionKey } from '../../shared/api/queryClient';
 import type {
   BodyModel,
   ConsentPurpose,
+  Currency,
   Language,
   Session,
   UnitSystem,
@@ -98,6 +99,20 @@ export function useSaveUnitSystem() {
         sessionKey,
         (old) => old && { ...old, unit_system: unitSystem },
       );
+    },
+  });
+}
+
+/** Save the currency prices are shown and typed in. */
+export function useSaveCurrency() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (currency: Currency) => {
+      await client.cancelQueries({ queryKey: sessionKey });
+      await api.savePreferences({ currency });
+    },
+    onSuccess: (_, currency) => {
+      client.setQueryData<Session | null>(sessionKey, (old) => old && { ...old, currency });
     },
   });
 }

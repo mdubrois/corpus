@@ -9,7 +9,11 @@ from itertools import batched
 from pydantic import BaseModel
 
 from app.adapters.outbound.agent.claude import claude_errors, usable
-from app.adapters.outbound.agent.openrouter import claude_client
+from app.adapters.outbound.agent.openrouter import (
+    CurrentAccess,
+    claude_client,
+    record_claude,
+)
 
 # local imports
 from app.adapters.outbound.constants import (
@@ -60,19 +64,21 @@ class ClaudeAppointmentCategorizer:
     def __init__(
         self,
         *,
-        api_key: str,
+        access: CurrentAccess,
         model: str,
         timeout_seconds: float = APPOINTMENT_TIMEOUT_SECONDS,
     ) -> None:
-        self._api_key = api_key
+        self._access = access
         self._model = model
         self._timeout = timeout_seconds
 
     async def categorize(self, titles: list[str]) -> list[AppointmentCategory | None]:
+        access = self._access()
         slots = asyncio.Semaphore(APPOINTMENT_PARALLEL_REQUESTS)
 
         async def ask(batch: tuple[str, ...]) -> list[AppointmentCategory | None]:
             async with slots:
+                access.check()
                 response = await client.messages.parse(
                     model=self._model,
                     max_tokens=APPOINTMENT_MAX_TOKENS,
@@ -82,12 +88,13 @@ class ClaudeAppointmentCategorizer:
                     output_config={"effort": "low"},
                     extra_body=ZERO_RETENTION,
                 )
+            await record_claude(access, response)
             found = {e.number: e.category for e in usable(response).events}
             return [found.get(number) for number in range(1, len(batch) + 1)]
 
         with claude_errors():
             async with claude_client(
-                self._api_key, timeout=self._timeout, max_retries=AI_MAX_RETRIES
+                access, timeout=self._timeout, max_retries=AI_MAX_RETRIES
             ) as client:
                 answers = await asyncio.gather(
                     *(

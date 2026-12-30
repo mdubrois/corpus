@@ -17,6 +17,7 @@ from app.adapters.inbound.dependencies import (
 from app.adapters.inbound.errors import register_error_handlers
 from app.adapters.inbound.routers import (
     account,
+    ai,
     calendar,
     documents,
     investigations,
@@ -53,6 +54,7 @@ def create_app(
     private = [Depends(current_caller), Depends(check_csrf)]
     api.include_router(public.router)
     api.include_router(account.router, dependencies=private)
+    api.include_router(ai.router, dependencies=private)
     api.include_router(twin.router, dependencies=private)
     api.include_router(documents.router, dependencies=private)
     api.include_router(investigations.router, dependencies=private)

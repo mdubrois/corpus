@@ -55,13 +55,14 @@ class CalendarService:
         self,
         *,
         source: CalendarSource | None,
-        categorizer: AppointmentCategorizer | None,
+        categorizer: Callable[[], AppointmentCategorizer],
         calendars: CalendarRepository,
         health: HealthRepository,
         identities: IdentityRepository,
         clock: Clock,
         secrets: Secrets,
     ) -> None:
+        """``categorizer`` gives the one for the user whose request is running."""
         self._source = source
         self._categorizer = categorizer
         self._calendars = calendars
@@ -78,7 +79,7 @@ class CalendarService:
     def begin(self, account: Account) -> tuple[str, CalendarAttempt]:
         """Return the address to send the browser to, and the secrets to check when
         it comes back."""
-        source, _ = self._ready()
+        source = self._ready()
         attempt = CalendarAttempt(
             state=self._secrets.new_token(),
             code_verifier=self._secrets.new_token() + self._secrets.new_token(),
@@ -90,7 +91,7 @@ class CalendarService:
         self, account: Account, code: str, state: str, attempt: CalendarAttempt | None
     ) -> CalendarStatus:
         """Finish what ``begin`` started, in the same browser and account."""
-        source, _ = self._ready()
+        source = self._ready()
         if (
             attempt is None
             or not hmac.compare_digest(state.encode(), attempt.state.encode())
@@ -137,7 +138,7 @@ class CalendarService:
     async def sync(self, account: Account) -> CalendarStatus:
         """Make the appointments of the window match those of the calendar. Only the
         titles never seen before are sent to the categorizer."""
-        source, categorizer = self._ready()
+        source = self._ready()
         twin_id = account.twin_id
         stored = await self._calendars.calendar(twin_id)
         if stored.connection is None:
@@ -155,7 +156,7 @@ class CalendarService:
             if (title := without_identity(event.title, account.name)[:MAX_NAME])
         ]
         categories = await self._categorize(
-            twin_id, events, stored.connection.ignored, categorizer, source.id, now
+            twin_id, events, stored.connection.ignored, source.id, now
         )
         # Read again: the user may have hidden an appointment in the meantime.
         records = await self._health.all(twin_id)
@@ -190,7 +191,6 @@ class CalendarService:
         twin_id: str,
         events: list[CalendarEvent],
         ignored: list[str],
-        categorizer: AppointmentCategorizer,
         source_id: str,
         now: datetime,
     ) -> dict[str, AppointmentCategory | None]:
@@ -216,7 +216,7 @@ class CalendarService:
         if new:
             try:
                 async with asyncio.timeout(_CATEGORIZE_TIMEOUT_SECONDS):
-                    answers = await categorizer.categorize(new)
+                    answers = await self._categorizer().categorize(new)
             except TimeoutError as error:
                 raise Unavailable("agent_unavailable") from error
             categories.update(zip(new, answers, strict=True))
@@ -295,12 +295,10 @@ class CalendarService:
 
     # ------------------------------------------------------------ helpers
 
-    def _ready(self) -> tuple[CalendarSource, AppointmentCategorizer]:
+    def _ready(self) -> CalendarSource:
         if self._source is None:
             raise NotAllowed("google_disabled")
-        if self._categorizer is None:
-            raise Unavailable("agent_disabled")
-        return self._source, self._categorizer
+        return self._source
 
     def _owner(self, account: Account) -> str:
         return self._secrets.digest("calendar-owner", account.id).hex()

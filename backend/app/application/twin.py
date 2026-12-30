@@ -2,6 +2,7 @@
 
 # system imports
 import asyncio
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
@@ -79,10 +80,11 @@ class TwinService:
         *,
         health: HealthRepository,
         medications: list[MedicationProvider],
-        agent: HealthAgent | None,
+        agent: Callable[[], HealthAgent] | None,
         clock: Clock,
         secrets: Secrets,
     ) -> None:
+        """``agent`` gives the one for the user whose request is running."""
         self._health = health
         self._medications = medications
         self._agent = agent
@@ -408,7 +410,9 @@ class TwinService:
         ]
         try:
             async with asyncio.timeout(_ANALYSIS_TIMEOUT_SECONDS):
-                analysis = await self._agent.analyze(AgentRequest(sent, language, now))
+                analysis = await self._agent().analyze(
+                    AgentRequest(sent, language, now)
+                )
         except TimeoutError as error:
             raise Unavailable("agent_unavailable") from error
         findings = [

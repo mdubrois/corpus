@@ -17,8 +17,8 @@ from app.adapters.inbound.dependencies import (
     CallerDep,
     ContainerDep,
     TwinDep,
+    allow_ai,
     limit_by_account,
-    require_ai_consent,
 )
 from app.adapters.inbound.ndjson import NdjsonResponse, lines
 from app.adapters.inbound.schemas import (
@@ -42,7 +42,7 @@ from app.domain.records import HealthRecord, Investigation
 
 router = APIRouter(prefix="/investigations", tags=["investigations"])
 _asks = [
-    Depends(require_ai_consent),
+    Depends(allow_ai),
     Depends(limit_by_account("write", WRITE_LIMITS)),
 ]
 
@@ -158,7 +158,7 @@ async def ask_question(
     response_model=NoteDraftResponse,
     status_code=status.HTTP_200_OK,
     dependencies=[
-        Depends(require_ai_consent),
+        Depends(allow_ai),
         Depends(limit_by_account("note_draft", INVESTIGATION_LIMITS)),
     ],
 )
@@ -182,7 +182,7 @@ async def draft_note(
     responses={200: {"model": ProgressLine}},
     status_code=status.HTTP_200_OK,
     dependencies=[
-        Depends(require_ai_consent),
+        Depends(allow_ai),
         Depends(limit_by_account("investigation", INVESTIGATION_LIMITS)),
     ],
 )

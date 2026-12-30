@@ -12,6 +12,7 @@ from app.adapters.inbound.dependencies import (
     ContainerDep,
     TwinDep,
     actor,
+    allow_ai,
     limit_by_account,
     require_ai_consent,
 )
@@ -93,7 +94,10 @@ async def disconnect_calendar(
     "/sync",
     response_model=CalendarStatusResponse,
     status_code=status.HTTP_200_OK,
-    dependencies=[_ai, Depends(limit_by_account("calendar-sync", SYNC_LIMITS))],
+    dependencies=[
+        Depends(allow_ai),
+        Depends(limit_by_account("calendar-sync", SYNC_LIMITS)),
+    ],
 )
 async def sync_calendar(
     caller: CallerDep, _: TwinDep, container: ContainerDep

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { FormError, LoadError, Loading } from '../../shared/ui/States';
 import { panel, subtle } from '../../shared/ui/styles';
 import { useSession } from '../auth/useSession';
+import AiKeyNotice from '../ai/AiKeyNotice';
 import ConsentCard from '../consent/ConsentCard';
 import AddDocumentsButton from './AddDocumentsButton';
 import DocumentList from './DocumentList';
@@ -45,6 +46,7 @@ export default function DocumentsPage() {
           <ConsentCard purpose="ai_analysis" granted={false} />
         </div>
       )}
+      {session && session.agent !== 'claude' && unread.length > 0 && <AiKeyNotice />}
       <FormError error={read.error} />
       {documents.isPending && <Loading />}
       {documents.isError && (

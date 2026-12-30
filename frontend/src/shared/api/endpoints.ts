@@ -1,6 +1,9 @@
 /** One function per backend route. Components use these through feature hooks. */
 import { request, requestLines, requestBlob } from './client';
 import type {
+  AiSettings,
+  AiUsage,
+  Currency,
   AnswerLine,
   AppointmentCategory,
   AuthConfig,
@@ -47,10 +50,16 @@ export const api = {
     language?: Language;
     body_model?: BodyModel;
     unit_system?: UnitSystem;
+    currency?: Currency;
     birth_date?: string | null;
   }) => request<void>('PUT', '/preferences', preferences),
   recordConsent: (purpose: ConsentPurpose, granted: boolean, version: string) =>
     request<void>('POST', '/consents', { purpose, granted, version }),
+  ai: () => request<AiSettings>('GET', '/ai'),
+  aiUsage: () => request<AiUsage>('GET', '/ai/usage'),
+  saveAiKey: (key: string) => request<void>('PUT', '/ai/key', { api_key: key }),
+  deleteAiKey: () => request<void>('DELETE', '/ai/key'),
+  saveAiLimit: (amount: number | null) => request<void>('PUT', '/ai/limit', { amount }),
   requestExport: () => request<{ url: string }>('POST', '/exports'),
   deleteAccount: () => request<void>('DELETE', '/account'),
 

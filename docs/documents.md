@@ -68,7 +68,7 @@ All of this stays on the device and needs no consent. Recognition can make mista
 
 ## Reading the text
 
-So that documents can be searched by their content, Claude Sonnet (`AI_DOCUMENT_MODEL`), called through [OpenRouter](health-agent.md#openrouter), transcribes them. This needs `OPENROUTER_API_KEY` and the user's AI consent.
+So that documents can be searched by their content, Claude Sonnet (`AI_DOCUMENT_MODEL`), called through [OpenRouter](health-agent.md#openrouter), transcribes them. This needs the user's [API key](health-agent.md#the-key-of-each-user) and AI consent.
 
 - **Not for discs.** The images of an [imaging CD](#importing-an-imaging-cd) are not sent for this.
 - **When.** The page asks for it (`POST /documents/{id}/text`) once a document is saved, and does not wait. If that fails, or for documents saved earlier, the Documents page offers a button.

@@ -25,8 +25,10 @@ from app.adapters.outbound.health_repository import EncryptedHealthRepository
 from app.adapters.outbound.postgres.connection import create_engine
 from app.adapters.outbound.postgres.stores import PostgresRecordStore
 from app.adapters.outbound.system import SystemClock
+from app.application.ai import AiAccess
 from app.application.investigations import InvestigationService
 from app.domain.account import Account
+from app.domain.ai import Tokens
 from app.domain.errors import NotFound
 from app.domain.investigation import FIRST_TURN, Turn
 from app.domain.records import (
@@ -150,12 +152,17 @@ async def _discuss(
         await _answer(service, account.twin_id, record.id)
 
 
+async def _ignore(tokens: Tokens) -> None:
+    """There is no account to count the tokens for."""
+
+
 async def main() -> None:
     dsn, api_key = os.environ.get("DATABASE_URL"), os.environ.get("OPENROUTER_API_KEY")
     if not dsn or not api_key:
         sys.exit("Set DATABASE_URL and OPENROUTER_API_KEY.")
     if urlsplit(dsn).hostname not in _LOCAL:
         sys.exit("For a local database only.")
+    access = AiAccess(api_key, _ignore)
     store = PostgresRecordStore(create_engine(dsn))
     keys = MasterKeys({1: new_data_key()})  # for this twin only, never kept
     health = EncryptedHealthRepository(store, keys)
@@ -171,7 +178,7 @@ async def main() -> None:
         for record in records:
             await health.add(twin_id, record)
         investigator = DottyInvestigator(
-            api_key=api_key,
+            access=lambda: access,
             model=os.environ.get("AI_MODEL") or "anthropic/claude-opus-5.6",
             database_url=dsn,
             store=store,

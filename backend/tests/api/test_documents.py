@@ -375,10 +375,10 @@ def test_the_export_has_the_text() -> None:
         assert "Ménisque interne" in archive.read("corpus.json").decode()
 
 
-def test_nothing_is_read_without_an_ai(browser: Browser) -> None:
+def test_nothing_is_read_without_a_key(browser: Browser) -> None:
     browser.consent("ai_analysis")
     document_id = upload(browser)["id"]
-    assert code(read(browser, document_id)) == (503, "reading_disabled")
+    assert code(read(browser, document_id)) == (403, "ai_key_missing")
 
 
 def indexed(reader: FakeReader, embedder: FakeEmbedder) -> Browser:

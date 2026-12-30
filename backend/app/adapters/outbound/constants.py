@@ -4,6 +4,9 @@ names that stored data depends on. None of them is a secret.
 Prompts, keyword tables and field ranges stay with the code that uses them.
 """
 
+# system imports
+from datetime import timedelta
+
 # Purposes are bound into the wrapped keys: changing one makes stored keys unreadable.
 TWIN_KEY_PURPOSE = "twin-key"
 ACCOUNT_PURPOSE = "account"
@@ -118,6 +121,7 @@ OURA_SYNC_SECONDS = 200
 OPENROUTER_API_URL = "https://openrouter.ai/api"
 OPENROUTER_CHAT_URL = f"{OPENROUTER_API_URL}/v1"
 OPENROUTER_CONNECT_TIMEOUT_SECONDS = 30
+OPENROUTER_ACCOUNT_TIMEOUT_SECONDS = 10
 OPENROUTER_READ_TIMEOUT_SECONDS = 240
 OPENROUTER_EMBEDDING_TIMEOUT_SECONDS = 60
 OPENROUTER_RETRY_DELAY_SECONDS = 1.0
@@ -130,6 +134,11 @@ NO_COLLECTION = {"provider": {"data_collection": "deny"}}
 ZERO_RETENTION = {"provider": {"data_collection": "deny", "zdr": True}}
 # Our own type of reasoning detail: kept with the message, never sent back.
 WEB_PAGE = "corpus.web_page"
+
+# Exchange rates of the European Central Bank, published once a day
+ECB_RATES_URL = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
+ECB_TIMEOUT_SECONDS = 5
+ECB_TTL = timedelta(hours=12)
 
 # Claude calls (the SDK, through OpenRouter)
 AI_MAX_RETRIES = 1

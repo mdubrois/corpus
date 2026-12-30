@@ -8,6 +8,7 @@ export function makeSession(overrides: Partial<Session> = {}): Session {
     language: 'fr',
     body_model: 'female',
     unit_system: 'metric',
+    currency: 'EUR',
     birth_date: null,
     csrf_token: 'csrf',
     recent_sign_in: true,
