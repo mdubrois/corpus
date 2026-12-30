@@ -19,7 +19,14 @@ from app.application.ports.health import HealthRepository
 from app.application.ports.identity import IdentityRepository
 from app.application.ports.system import Clock, Secrets
 from app.domain.errors import NotFound
-from app.domain.records import Activity, Document, DocumentType, HealthRecord, Reading
+from app.domain.records import (
+    Activity,
+    DailySummary,
+    Document,
+    DocumentType,
+    HealthRecord,
+    Reading,
+)
 
 TICKET_TTL = timedelta(minutes=5)
 _FORMAT_VERSION = 5
@@ -162,7 +169,7 @@ def _row(record: HealthRecord) -> dict[str, Any]:
     if isinstance(record.data, Activity):
         # Its page can be public and name the user.
         del row["source_url"]
-    if isinstance(record.data, Reading):
+    if isinstance(record.data, DailySummary | Reading):
         del row["person_ref"]
     if isinstance(record.data, Document):
         # How the content is stored means nothing outside the app.

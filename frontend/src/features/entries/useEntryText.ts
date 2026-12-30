@@ -113,6 +113,8 @@ export function useEntryText(): (entry: Entry) => { title: string; detail: strin
             value('spo2', entry.spo2?.average_pct),
             value('sleep_hours', asleep && asleep / 3600, 1),
             value('weight', entry.weight?.weight_kg, 1),
+            value('readiness_score', entry.readiness?.score),
+            value('hrv', entry.sleep?.average_hrv_ms),
           ),
         };
       }

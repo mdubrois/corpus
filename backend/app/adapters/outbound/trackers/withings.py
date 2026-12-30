@@ -30,7 +30,7 @@ from app.adapters.outbound.constants import (
     WITHINGS_SYNC_SECONDS,
     WITHINGS_TIMEOUT_SECONDS,
 )
-from app.application.ports.trackers import TrackerAccess
+from app.application.ports.trackers import TrackerAccess, TrackerAttempt
 from app.domain.errors import InvalidState, Unavailable
 from app.domain.records import METRIC_BOUNDS, Metric, Reading
 from app.domain.tracker import TrackerData, Weighing
@@ -81,6 +81,7 @@ class _Refused(Exception):
 
 class WithingsTracker:
     id = WITHINGS_SOURCE_ID
+    is_shared = True
 
     def __init__(
         self,
@@ -104,17 +105,18 @@ class WithingsTracker:
 
     # ------------------------------------------------------------ access
 
-    def authorization_url(self, state: str) -> str:
+    def authorization_url(self, attempt: TrackerAttempt) -> str:
         query = {
             "response_type": "code",
             "client_id": self._client_id,
             "scope": WITHINGS_SCOPE,
             "redirect_uri": self._redirect_uri,
-            "state": state,
+            "state": attempt.state,
         }
         return f"{WITHINGS_AUTHORIZE_URL}?{urlencode(query)}"
 
-    async def exchange(self, code: str) -> TrackerAccess:
+    async def exchange(self, code: str, code_verifier: str) -> TrackerAccess:
+        """Withings has no PKCE: the verifier is not used."""
         try:
             return await self._token(
                 grant_type="authorization_code",
@@ -154,7 +156,7 @@ class WithingsTracker:
         except KeyError:
             raise Unavailable("withings_unavailable") from None
 
-    async def revoke(self, user_id: str) -> None:
+    async def revoke(self, user_id: str, refresh_token: str) -> None:
         """Signed with a single-use number, as Withings requires for this request."""
         try:
             async with self._http() as client:

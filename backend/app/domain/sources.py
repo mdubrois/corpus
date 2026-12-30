@@ -1,24 +1,25 @@
 """Which source to believe when several give the same metric.
 
-Garmin and Withings can copy each other's data. Everything imported is kept, as each
-source gave it, and the choice is made when it is read: changing an order here is
-enough, without importing anything again.
+Garmin, Oura and Withings can measure the same thing, and copy each other. Everything
+imported is kept, as each source gave it, and the choice is made when it is read:
+changing an order here is enough, without importing anything again.
 """
 
 # system imports
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 # local imports
-from app.domain.records import Metric
+from app.domain.records import Activity, HealthRecord, Metric, links
 
 GARMIN = "garmin"
+OURA = "oura"
 WITHINGS = "withings"
 
-_ORDER = (GARMIN, WITHINGS)
+_ORDER = (GARMIN, OURA, WITHINGS)
 """From the most to the least trusted, unless the metric is listed below."""
-_WITHINGS_FIRST = (WITHINGS, GARMIN)
+_WITHINGS_FIRST = (WITHINGS, GARMIN, OURA)
 _BODY_COMPOSITION = {
     Metric.WEIGHT,
     Metric.FAT_RATIO,
@@ -78,6 +79,37 @@ def preferred(values: Iterable[ImportedValue]) -> list[ImportedValue]:
         key, rank = _place(item), _rank(item)
         best[key] = min(rank, best.get(key, rank))
     return [item for item in values if _rank(item) == best[_place(item)]]
+
+
+def without_copies(records: list[HealthRecord]) -> list[HealthRecord]:
+    """Without the activities that a better source also has: the same run, seen by the
+    watch and by the ring. One that the user wrote on or linked is always kept."""
+    activities = [
+        (record, record.data)
+        for record in records
+        if isinstance(record.data, Activity) and record.data.source in _ORDER
+    ]
+    if len({data.source for _, data in activities}) < 2:
+        return records
+    linked = {target for record in records for target, _ in links(record.data)}
+    copies = {
+        record.id
+        for record, data in activities
+        if not (data.name or data.description or record.id in linked)
+        and any(
+            _ORDER.index(other.source or "") < _ORDER.index(data.source or "")
+            and _is_same_session(data, other)
+            for _, other in activities
+        )
+    }
+    return [record for record in records if record.id not in copies]
+
+
+def _is_same_session(one: Activity, other: Activity) -> bool:
+    """Whether they share more than half of the shorter one."""
+    shared = min(one.end_time, other.end_time) - max(one.start_time, other.start_time)
+    shorter = min(one.end_time - one.start_time, other.end_time - other.start_time)
+    return shared > timedelta() and shared > shorter / 2
 
 
 def _place(item: ImportedValue) -> tuple[str, date]:

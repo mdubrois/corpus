@@ -98,6 +98,13 @@ export const api = {
   disconnectGarmin: () => request<void>('DELETE', '/trackers/garmin'),
   syncGarmin: () => request<TrackerStatus>('POST', '/trackers/garmin/sync'),
 
+  oura: () => request<TrackerStatus>('GET', '/trackers/oura'),
+  authorizeOura: () => request<{ url: string }>('POST', '/trackers/oura/authorization'),
+  connectOura: (code: string, state: string) =>
+    request<TrackerStatus>('PUT', '/trackers/oura/authorization', { code, state }),
+  disconnectOura: () => request<void>('DELETE', '/trackers/oura'),
+  deleteOuraData: () => request<void>('DELETE', '/trackers/oura/data'),
+  syncOura: () => request<TrackerStatus>('POST', '/trackers/oura/sync'),
   withings: () => request<TrackerStatus>('GET', '/trackers/withings'),
   authorizeWithings: () => request<{ url: string }>('POST', '/trackers/withings/authorization'),
   connectWithings: (code: string, state: string) =>

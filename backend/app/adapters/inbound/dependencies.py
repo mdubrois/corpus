@@ -51,6 +51,7 @@ from app.adapters.outbound.postgres.stores import (
 )
 from app.adapters.outbound.system import SystemClock, SystemSecrets
 from app.adapters.outbound.trackers.garmin import GarminTracker
+from app.adapters.outbound.trackers.oura import OuraTracker
 from app.adapters.outbound.trackers.withings import WithingsTracker
 from app.application.accounts import AccountService, SignedIn
 from app.application.calendar import CalendarService
@@ -75,6 +76,8 @@ CALLBACK_PATH = "/api/auth/google/callback"
 CALENDAR_PAGE = "/google-calendar"
 """Page of the frontend: only it can send the session and the CSRF token."""
 WITHINGS_PAGE = "/withings"
+"""Same."""
+OURA_PAGE = "/oura"
 """Same."""
 AgentMode = Literal["claude", "sample", "disabled"]
 
@@ -175,7 +178,8 @@ def build_container(settings: Settings, overrides: Overrides) -> Container:
         documents=documents,
         trackers=TrackerService(
             sources=overrides.trackers or [GarminTracker()],
-            oauth_sources=overrides.oauth_trackers or _build_withings(settings),
+            oauth_sources=overrides.oauth_trackers
+            or [*_build_withings(settings), *_build_oura(settings)],
             trackers=health,
             health=health,
             clock=clock,
@@ -239,6 +243,18 @@ def _build_withings(settings: Settings) -> list[OAuthTrackerSource]:
             client_id=settings.withings_client_id,
             client_secret=settings.withings_client_secret.get_secret_value(),
             redirect_uri=f"{settings.app_url}{WITHINGS_PAGE}",
+        )
+    ]
+
+
+def _build_oura(settings: Settings) -> list[OAuthTrackerSource]:
+    if not settings.oura_client_id or not settings.oura_client_secret:
+        return []
+    return [
+        OuraTracker(
+            client_id=settings.oura_client_id,
+            client_secret=settings.oura_client_secret.get_secret_value(),
+            redirect_uri=f"{settings.app_url}{OURA_PAGE}",
         )
     ]
 

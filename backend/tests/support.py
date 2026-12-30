@@ -17,7 +17,7 @@ from app.application.ports.calendar import CalendarAttempt
 from app.application.ports.files import DocumentReader
 from app.application.ports.identity import SignInAttempt
 from app.application.ports.investigation import Investigator
-from app.application.ports.trackers import TrackerAccess
+from app.application.ports.trackers import TrackerAccess, TrackerAttempt
 from app.config import Settings
 
 # local imports
@@ -163,12 +163,15 @@ class FakeWithings:
     """An account with several people: the code names who gives access."""
 
     id = "withings"
+    is_shared = True
 
     def __init__(self) -> None:
         self.error: DomainError | None = None
         self.readings: list[Reading] = []
         self.skipped = 0
         self.renewed: list[str] = []
+        self.token = ""
+        """The last refresh token given: the only one that works."""
         self.asked: list[tuple[str, date, datetime | None]] = []
         self.revoked: list[str] = []
 
@@ -184,17 +187,20 @@ class FakeWithings:
             )
         )
 
-    def authorization_url(self, state: str) -> str:
-        return "https://account.withings.com/fake?" + urlencode({"state": state})
+    def authorization_url(self, attempt: TrackerAttempt) -> str:
+        return f"https://{self.id}.example/fake?" + urlencode({"state": attempt.state})
 
-    async def exchange(self, code: str) -> TrackerAccess:
+    async def exchange(self, code: str, code_verifier: str) -> TrackerAccess:
+        assert len(code_verifier) >= 43  # what PKCE asks for
         if code == "forged":
-            raise InvalidState("withings_connection_failed")
-        return TrackerAccess(f"user-{code}", "access", "refresh-0")
+            raise InvalidState(f"{self.id}_connection_failed")
+        self.token = "refresh-0"
+        return TrackerAccess(f"user-{code}", "access", self.token)
 
     async def renew(self, refresh_token: str) -> TrackerAccess:
         self.renewed.append(refresh_token)
-        return TrackerAccess("ignored", "access", f"refresh-{len(self.renewed)}")
+        self.token = f"refresh-{len(self.renewed)}"
+        return TrackerAccess("ignored", "access", self.token)
 
     async def last_weighing(self, access_token: str, oldest: date) -> Weighing | None:
         return Weighing(T0, 70.5)
@@ -207,8 +213,30 @@ class FakeWithings:
         self.asked.append((access_token, oldest, updated_since))
         return TrackerData(readings=list(self.readings), skipped=self.skipped)
 
-    async def revoke(self, user_id: str) -> None:
+    async def revoke(self, user_id: str, refresh_token: str) -> None:
+        assert refresh_token == self.token
         self.revoked.append(user_id)
+
+
+class FakeOura(FakeWithings):
+    """A ring: one person per account, with days and activities."""
+
+    id = "oura"
+    is_shared = False
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.days: list[DailySummary] = []
+        self.activities: list[Activity] = []
+
+    async def last_weighing(self, access_token: str, oldest: date) -> Weighing | None:
+        raise AssertionError("nobody to confirm")
+
+    async def read(
+        self, access_token: str, oldest: date, updated_since: datetime | None
+    ) -> TrackerData:
+        await super().read(access_token, oldest, updated_since)
+        return TrackerData(days=list(self.days), activities=list(self.activities))
 
 
 class FakeCalendar:
@@ -395,6 +423,7 @@ def make_app(
     writer: FakeWriter | None = None,
     investigator: Investigator | None = None,
     withings: FakeWithings | None = None,
+    oura: FakeOura | None = None,
     **settings: Any,
 ) -> Any:
     overrides = Overrides(
@@ -402,7 +431,7 @@ def make_app(
         medications=[FakeMedications()],
         clock=clock or FakeClock(),
         trackers=[tracker or FakeTracker()],
-        oauth_trackers=[withings] if withings else None,
+        oauth_trackers=[source for source in (withings, oura) if source] or None,
         calendar=calendar or FakeCalendar(),
         categorizer=categorizer or FakeCategorizer(),
         files=files,
@@ -453,7 +482,10 @@ class Browser:
         return self.call("PUT", "/calendar", json={"code": code, "state": state})
 
     def connect_withings(self, code: str = "marie") -> Response:
-        path = "/trackers/withings/authorization"
+        return self.connect_oauth("withings", code)
+
+    def connect_oauth(self, source: str, code: str = "marie") -> Response:
+        path = f"/trackers/{source}/authorization"
         started = self.call("POST", path).json()
         state = parse_qs(urlsplit(started["url"]).query)["state"][0]
         return self.call("PUT", path, json={"code": code, "state": state})

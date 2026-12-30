@@ -218,7 +218,12 @@ class Cookies:
         response.set_cookie(
             self.tracker_name,
             self._sign(
-                {"state": attempt.state, "owner": attempt.owner}, _TRACKER_AUDIENCE
+                {
+                    "state": attempt.state,
+                    "owner": attempt.owner,
+                    "verifier": attempt.code_verifier,
+                },
+                _TRACKER_AUDIENCE,
             ),
             max_age=int(_ATTEMPT_TTL.total_seconds()),
             httponly=True,
@@ -230,7 +235,11 @@ class Cookies:
         claims = self._read(request.cookies.get(self.tracker_name), _TRACKER_AUDIENCE)
         if claims is None:
             return None
-        return TrackerAttempt(state=claims["state"], owner=claims["owner"])
+        return TrackerAttempt(
+            state=claims["state"],
+            owner=claims["owner"],
+            code_verifier=claims.get("verifier", ""),
+        )
 
     def clear_tracker_attempt(self, response: Response) -> None:
         response.delete_cookie(

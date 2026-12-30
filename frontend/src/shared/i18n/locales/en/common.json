@@ -70,9 +70,9 @@
     "heading": "Before you start",
     "intro": "Health data is sensitive. Corpus needs your explicit consent to store it.",
     "storageTitle": "Store my health data",
-    "storageText": "Corpus stores what you enter about your health (conditions, symptoms, notes, measurements, medications, food supplements, activities and appointments), the documents you add, the analyses you ask for, and your discussions with the health agent about a symptom, a condition or an appointment (your questions, its reasoning, what it read and its answers), only to show them to you. Documents are anonymized on your device before they are sent: hidden details are removed, and what identifies you is covered after an automatic detection that you check. A name that you leave visible is stored with the document. If you connect Garmin, it also stores your Garmin key and your daily totals (steps, floors, calories, intensity minutes, heart rate, stress, Body Battery, breathing and blood oxygen), your nights (bedtime and wake-up time, sleep stages, times awake, naps and score), your weight, and your sport activities (title, which can name a place, link to their page on Garmin, sport, times, distance, speed, elevation, calories, heart rate, VO2 max, training effect and load), without their route. If you connect Withings, it also stores the access Withings gives it, a coded reference of the person you choose there, and what your devices measure: weight and body composition, blood pressure and pulse, pulse wave velocity and vascular age, nerve health scores and skin conductance, body and skin temperature, with their dates. If you connect Google Calendar, it also stores the access Google gives it and, for each health appointment or trip, its title, its date, its location, its category and its Google identifier. All of this is encrypted and linked to a random identifier, never to your name. You can export it, delete it or withdraw your consent at any time; you can delete the Withings data at any time in the settings; Garmin days and activities and Google Calendar appointments are deleted with your account.",
+    "storageText": "Corpus stores what you enter about your health (conditions, symptoms, notes, measurements, medications, food supplements, activities and appointments), the documents you add, the analyses you ask for, and your discussions with the health agent about a symptom, a condition or an appointment (your questions, its reasoning, what it read and its answers), only to show them to you. Documents are anonymized on your device before they are sent: hidden details are removed, and what identifies you is covered after an automatic detection that you check. A name that you leave visible is stored with the document. If you connect Garmin, it also stores your Garmin key and your daily totals (steps, floors, calories, intensity minutes, heart rate, stress, Body Battery, breathing and blood oxygen), your nights (bedtime and wake-up time, sleep stages, times awake, naps and score), your weight, and your sport activities (title, which can name a place, link to their page on Garmin, sport, times, distance, speed, elevation, calories, heart rate, VO2 max, training effect and load), without their route. If you connect Oura, it also stores the access Oura gives it, a coded reference of your account there, and, for each day: your nights (times, sleep stages, naps, score, efficiency, heart rate, heart rate variability, breathing) and the advised bedtime, your readiness, temperature deviation, resilience and stress, your activity (score, steps, calories, active and sitting time), your lowest and highest heart rate, VO2 max, vascular age and pulse wave velocity, your blood oxygen and breathing disturbances, the tags and comments you wrote there, rest mode, and the age, height, weight and sex declared there; and your workouts and sessions (type, title, times, distance, calories, heart rate, mood). If you connect Withings, it also stores the access Withings gives it, a coded reference of the person you choose there, and what your devices measure: weight and body composition, blood pressure and pulse, pulse wave velocity and vascular age, nerve health scores and skin conductance, body and skin temperature, with their dates. If you connect Google Calendar, it also stores the access Google gives it and, for each health appointment or trip, its title, its date, its location, its category and its Google identifier. All of this is encrypted and linked to a random identifier, never to your name. You can export it, delete it or withdraw your consent at any time; you can delete the Oura and Withings data at any time in the settings; Garmin days and activities and Google Calendar appointments are deleted with your account.",
     "aiTitle": "Analyze my data with an AI",
-    "aiText": "Each time you ask for an analysis, your entries from the last 90 days, and older conditions, medications and food supplements that have no end date or ended within those 90 days, are sent to a Claude model, through OpenRouter, without your name, email or identifier. Appointments, medical tests, documents, Garmin data and Withings data are not sent for these analyses. When you discuss a symptom, a condition or an appointment with the health agent, at each question or option you choose, a Claude model, through OpenRouter, reads by itself what it finds useful in all your data, whatever its date: entries, appointments, medical tests, the text of your documents, and Garmin and Withings data. What it reads and your questions are sent to it, without your name, email or identifier. It can also search the web: it writes searches that go to a search engine, which may keep them. It is told to use general medical terms only and nothing about you, but a search can show which symptom or disease it is about. So that you can search your documents by their content, each image or PDF you add is also sent once to a Claude model, through OpenRouter, as anonymized on your device, to read its text. Anything identifying you that you left visible is sent with it. The text is stored encrypted with the document. To search by meaning, this text is also sent through OpenRouter to Voyage AI (MongoDB), which may keep it. When you search your documents with the AI button, your search is sent through OpenRouter to Voyage AI, which may keep it, and to a Claude model, and parts of the text of the documents found are sent to a Claude model to write an answer. All this is sent without your name or email. If you connect Google Calendar, the titles of all your events from the last year and the next six months, including those unrelated to your health, are also sent to it once, to find and sort your health appointments and trips. Your own name and email addresses are removed from these titles, but other names, such as your doctor’s, are not. Your other texts are sent as they are: do not write any names in them. If you ask for a note from a discussion, the branch it sums up, with its questions, its answers and what the agent read, is sent once more to a Claude model, to write a draft that you check before it is saved. This consent is optional.",
+    "aiText": "Each time you ask for an analysis, your entries from the last 90 days, and older conditions, medications and food supplements that have no end date or ended within those 90 days, are sent to a Claude model, through OpenRouter, without your name, email or identifier. Appointments, medical tests, documents, Garmin, Oura and Withings data are not sent for these analyses. When you discuss a symptom, a condition or an appointment with the health agent, at each question or option you choose, a Claude model, through OpenRouter, reads by itself what it finds useful in all your data, whatever its date: entries, appointments, medical tests, the text of your documents, and Garmin, Oura and Withings data. What it reads and your questions are sent to it, without your name, email or identifier. It can also search the web: it writes searches that go to a search engine, which may keep them. It is told to use general medical terms only and nothing about you, but a search can show which symptom or disease it is about. So that you can search your documents by their content, each image or PDF you add is also sent once to a Claude model, through OpenRouter, as anonymized on your device, to read its text. Anything identifying you that you left visible is sent with it. The text is stored encrypted with the document. To search by meaning, this text is also sent through OpenRouter to Voyage AI (MongoDB), which may keep it. When you search your documents with the AI button, your search is sent through OpenRouter to Voyage AI, which may keep it, and to a Claude model, and parts of the text of the documents found are sent to a Claude model to write an answer. All this is sent without your name or email. If you connect Google Calendar, the titles of all your events from the last year and the next six months, including those unrelated to your health, are also sent to it once, to find and sort your health appointments and trips. Your own name and email addresses are removed from these titles, but other names, such as your doctor’s, are not. Your other texts are sent as they are: do not write any names in them. If you ask for a note from a discussion, the branch it sums up, with its questions, its answers and what the agent read, is sent once more to a Claude model, to write a draft that you check before it is saved. This consent is optional.",
     "accept": "I agree",
     "withdraw": "Withdraw my consent",
     "granted": "Consent given",
@@ -531,7 +531,18 @@
     "nerve_response_score": "Nerve Response Score",
     "skin_conductance": "Skin conductance",
     "body_temperature": "Body temperature",
-    "skin_temperature": "Skin temperature"
+    "skin_temperature": "Skin temperature",
+    "readiness_score": "Readiness score",
+    "activity_score": "Activity score",
+    "hrv": "Heart rate variability",
+    "sleeping_heart_rate": "Heart rate asleep",
+    "sleep_efficiency": "Sleep efficiency",
+    "sleep_latency": "Time to fall asleep",
+    "temperature_deviation": "Temperature deviation",
+    "stress_minutes": "High stress",
+    "recovery_minutes": "High recovery",
+    "vo2_max": "VO2 max",
+    "breathing_disturbance": "Breathing disturbances"
   },
   "unit": {
     "resting_heart_rate": "bpm",
@@ -571,7 +582,18 @@
     "nerve_response_score": "points",
     "skin_conductance": "µS",
     "body_temperature": "°C",
-    "skin_temperature": "°C"
+    "skin_temperature": "°C",
+    "readiness_score": "/100",
+    "activity_score": "/100",
+    "hrv": "ms",
+    "sleeping_heart_rate": "bpm",
+    "sleep_efficiency": "%",
+    "sleep_latency": "min",
+    "temperature_deviation": "°C",
+    "stress_minutes": "min",
+    "recovery_minutes": "min",
+    "vo2_max": "ml/kg/min",
+    "breathing_disturbance": "points"
   },
   "appointments": {
     "view": "View",
@@ -739,7 +761,50 @@
     "light": "light",
     "rem": "REM",
     "awakeCount": "Times awake",
-    "nap": "Nap"
+    "nap": "Nap",
+    "mood": "Mood",
+    "restlessPeriods": "Restless periods",
+    "bedtimeAdvice": "Bedtime advice",
+    "bestBedtime": "Best bedtime",
+    "temperatureTrend": "Temperature trend",
+    "resilience": "Resilience",
+    "stressLevel": "Day",
+    "sedentary": "Sitting time",
+    "restMode": "Rest mode",
+    "restModeOn": "On",
+    "tags": "Tags",
+    "profile": "Profile declared at the source"
+  },
+  "mood": {
+    "bad": "Bad",
+    "worse": "Worse than before",
+    "same": "Same as before",
+    "good": "Good",
+    "great": "Great"
+  },
+  "stressLevel": {
+    "restored": "Restored",
+    "normal": "Normal",
+    "stressful": "Stressful"
+  },
+  "resilience": {
+    "limited": "Limited",
+    "adequate": "Adequate",
+    "solid": "Solid",
+    "strong": "Strong",
+    "exceptional": "Exceptional"
+  },
+  "bedtimeAdvice": {
+    "improve_efficiency": "Improve sleep efficiency",
+    "earlier_bedtime": "Go to bed earlier",
+    "later_bedtime": "Go to bed later",
+    "earlier_wake_up_time": "Wake up earlier",
+    "later_wake_up_time": "Wake up later",
+    "follow_optimal_bedtime": "Keep to the best bedtime"
+  },
+  "biologicalSex": {
+    "male": "Male",
+    "female": "Female"
   },
   "sport": {
     "running": "Running",
@@ -973,7 +1038,26 @@
     "openSettings": "Garmin settings",
     "showKey": "Show the key",
     "hideKey": "Hide the key",
-    "withings": "Withings"
+    "withings": "Withings",
+    "oura": "Oura"
+  },
+  "oura": {
+    "title": "Oura",
+    "detail": "Sleep, readiness, stress, activity, heart rate, fitness, blood oxygen, sessions, tags and profile.",
+    "connect": "Connect Oura",
+    "reconnect": "Give access again",
+    "connecting": "Connecting to Oura…",
+    "connected": "Connected, read-only",
+    "syncing": "Syncing with Oura…",
+    "priority": "When several sources have the same metric for a day, Corpus shows Garmin first, then Oura, then Withings. For weight, blood pressure, vascular age and temperature: Withings, then Garmin, then Oura.",
+    "disconnectHint": "Disconnecting removes the access. The days and activities already imported stay in Corpus, unless you delete them.",
+    "deleteData": "Delete the Oura data",
+    "deleteConfirm": "Delete the Oura data?",
+    "deleteText": "All the days and activities imported from Oura will be deleted from Corpus, and Oura will be disconnected. Nothing changes in your Oura account.",
+    "syncFailed": "Oura sync failed",
+    "syncFailedHint": "The rest of Corpus works as usual. The days missed will be imported at the next successful sync.",
+    "openSettings": "Oura settings",
+    "backToSettings": "Back to the settings"
   },
   "withings": {
     "title": "Withings",
@@ -984,7 +1068,7 @@
     "connected": "Connected, read-only",
     "syncing": "Syncing with Withings…",
     "people": "If several people use your Withings account, choose yourself when Withings asks whose data to share.",
-    "priority": "When Garmin and Withings both have one of these measurements for a day, Corpus shows the one from Withings.",
+    "priority": "When several sources have one of these measurements for a day, Corpus shows the one from Withings.",
     "isItYou": "Is this you?",
     "lastWeighing": "Last weighing of the person who gave access: {{weight}}, on {{date}}.",
     "noWeighing": "No weighing was found for the person who gave access. Go on only if you chose yourself at Withings.",
@@ -1112,12 +1196,19 @@
     "branch_set_aside": "This branch was set aside: go on in another one.",
     "note_exists": "This branch already has a note. Reload the page.",
     "tracker_not_confirmed": "First confirm in the settings that the Withings data is yours.",
-    "tracker_other_person": "This is not the person whose Withings data is already in Corpus. Start again and choose the same person, or first delete the Withings data in the settings.",
+    "tracker_other_person": "This is not the person whose data from this source is already in Corpus. Start again with the same person, or first delete that data in the settings.",
     "withings_disabled": "Withings is not set up on this server.",
     "withings_connection_failed": "The connection to Withings did not complete. Start again.",
     "withings_access_refused": "Withings did not give access to your data. Start again and accept the request.",
     "withings_access_expired": "Withings no longer gives access to your data. Give access again in the settings.",
     "withings_busy": "Withings is receiving too many requests. Try again in a few minutes.",
-    "withings_unavailable": "Withings is not responding, or not as expected. Try again later."
+    "withings_unavailable": "Withings is not responding, or not as expected. Try again later.",
+    "oura_disabled": "Oura is not set up on this server.",
+    "oura_connection_failed": "The connection to Oura did not complete. Start again.",
+    "oura_access_refused": "Oura did not give access to your data. Start again and accept the request.",
+    "oura_access_incomplete": "Oura does not share your data. Give access again with your personal information included, and check that your Oura membership is active.",
+    "oura_access_expired": "Oura no longer gives access to your data. Give access again in the settings.",
+    "oura_busy": "Oura is receiving too many requests. Try again in a few minutes.",
+    "oura_unavailable": "Oura is not responding, or not as expected. Try again later."
   }
 }

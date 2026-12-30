@@ -101,9 +101,11 @@ class TrackerService:
         it comes back."""
         source = self._oauth_source(source_id)
         attempt = TrackerAttempt(
-            state=self._secrets.new_token(), owner=self._owner(account_id, source_id)
+            state=self._secrets.new_token(),
+            owner=self._owner(account_id, source_id),
+            code_verifier=self._secrets.new_token() + self._secrets.new_token(),
         )
-        return source.authorization_url(attempt.state), attempt
+        return source.authorization_url(attempt), attempt
 
     async def finish(
         self,
@@ -115,7 +117,8 @@ class TrackerService:
         attempt: TrackerAttempt | None,
     ) -> TrackerStatus:
         """Finish what ``begin`` started, in the same browser and account. A person seen
-        for the first time must be confirmed before anything is imported."""
+        for the first time must be confirmed before anything is imported, if an account
+        of the source can hold several."""
         source = self._oauth_source(source_id)
         if (
             attempt is None
@@ -125,18 +128,22 @@ class TrackerService:
             )
         ):
             raise InvalidState(f"{source_id}_connection_failed")
-        access = await source.exchange(code)
+        access = await source.exchange(code, attempt.code_verifier)
         person = self._person(twin_id, source_id, access.user_id)
         people = {
             record.data.person_ref
             for record in await self._health.all(twin_id)
-            if isinstance(record.data, Reading) and record.data.source == source_id
+            if isinstance(record.data, DailySummary | Reading)
+            and record.data.source == source_id
         }
         if people - {person}:
             raise InvalidState("tracker_other_person")
+        confirmed = bool(people) or not source.is_shared
         oldest = self._clock.now().date() - FIRST_IMPORT
         weighing = (
-            None if people else await source.last_weighing(access.access_token, oldest)
+            None
+            if confirmed
+            else await source.last_weighing(access.access_token, oldest)
         )
 
         def change(connections: Connections) -> Connections:
@@ -147,7 +154,7 @@ class TrackerService:
                 connection = TrackerConnection(
                     api_key=access.refresh_token,
                     user_id=access.user_id,
-                    confirmed=bool(people),
+                    confirmed=confirmed,
                     last_weighing=weighing,
                 )
             return {**connections, source_id: connection}
@@ -207,7 +214,7 @@ class TrackerService:
             ):
                 source = self._oauth_sources.get(source_id)
                 if source and known and known.user_id:
-                    await source.revoke(known.user_id)
+                    await source.revoke(known.user_id, known.api_key)
                 return
         raise Unavailable("tracker_busy")
 
@@ -222,7 +229,7 @@ class TrackerService:
         self, twin_id: str, source_id: str, owner_name: str
     ) -> TrackerStatus:
         """Import what is new since the last sync, or the last year the first time.
-        ``owner_name`` is only used to remove it from the titles of the activities."""
+        ``owner_name`` is only used to remove it from the texts of the source."""
         stored = await self._trackers.connections(twin_id)
         connection = stored.connections.get(source_id)
         if connection is None:
@@ -241,6 +248,21 @@ class TrackerService:
         person = self._person(twin_id, source_id, connection.user_id or "")
         data = replace(
             data,
+            days=[
+                replace(
+                    day,
+                    person_ref=person if connection.user_id else None,
+                    tags=[
+                        replace(
+                            tag,
+                            name=without_identity(tag.name, owner_name),
+                            comment=without_identity(tag.comment, owner_name),
+                        )
+                        for tag in day.tags
+                    ],
+                )
+                for day in data.days
+            ],
             activities=[
                 replace(
                     activity,

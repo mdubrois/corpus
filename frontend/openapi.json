@@ -4873,6 +4873,7 @@
             "schema": {
               "enum": [
                 "garmin",
+                "oura",
                 "withings"
               ],
               "type": "string",
@@ -5112,6 +5113,7 @@
             "schema": {
               "enum": [
                 "garmin",
+                "oura",
                 "withings"
               ],
               "type": "string",
@@ -5221,7 +5223,10 @@
             "in": "path",
             "required": true,
             "schema": {
-              "const": "withings",
+              "enum": [
+                "oura",
+                "withings"
+              ],
               "type": "string",
               "title": "Source"
             }
@@ -5334,7 +5339,10 @@
             "in": "path",
             "required": true,
             "schema": {
-              "const": "withings",
+              "enum": [
+                "oura",
+                "withings"
+              ],
               "type": "string",
               "title": "Source"
             }
@@ -5459,7 +5467,10 @@
             "in": "path",
             "required": true,
             "schema": {
-              "const": "withings",
+              "enum": [
+                "oura",
+                "withings"
+              ],
               "type": "string",
               "title": "Source"
             }
@@ -5574,7 +5585,10 @@
             "in": "path",
             "required": true,
             "schema": {
-              "const": "withings",
+              "enum": [
+                "oura",
+                "withings"
+              ],
               "type": "string",
               "title": "Source"
             }
@@ -5684,6 +5698,7 @@
             "schema": {
               "enum": [
                 "garmin",
+                "oura",
                 "withings"
               ],
               "type": "string",
@@ -6469,6 +6484,7 @@
                 "type": "string",
                 "enum": [
                   "garmin",
+                  "oura",
                   "withings"
                 ]
               },
@@ -6654,6 +6670,35 @@
               }
             ],
             "title": "Body Battery Change"
+          },
+          "average_hrv_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Hrv Ms"
+          },
+          "mood": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "bad",
+                  "worse",
+                  "same",
+                  "good",
+                  "great"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mood"
           }
         },
         "type": "object",
@@ -6685,7 +6730,9 @@
           "training_load",
           "moderate_minutes",
           "vigorous_minutes",
-          "body_battery_change"
+          "body_battery_change",
+          "average_hrv_ms",
+          "mood"
         ],
         "title": "ActivityResponse"
       },
@@ -8001,6 +8048,59 @@
         ],
         "title": "ConsentsResponse"
       },
+      "DailyBedtimeResponse": {
+        "properties": {
+          "advice": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "improve_efficiency",
+                  "earlier_bedtime",
+                  "later_bedtime",
+                  "earlier_wake_up_time",
+                  "later_wake_up_time",
+                  "follow_optimal_bedtime"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Advice"
+          },
+          "earliest_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earliest S",
+            "description": "From midnight; negative if before."
+          },
+          "latest_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest S"
+          }
+        },
+        "type": "object",
+        "required": [
+          "advice",
+          "earliest_s",
+          "latest_s"
+        ],
+        "title": "DailyBedtimeResponse"
+      },
       "DailyBodyBatteryResponse": {
         "properties": {
           "min": {
@@ -8088,6 +8188,50 @@
           "active_kcal"
         ],
         "title": "DailyCaloriesResponse"
+      },
+      "DailyCardioResponse": {
+        "properties": {
+          "vo2_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vo2 Max"
+          },
+          "vascular_age": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vascular Age"
+          },
+          "pulse_wave_velocity_mps": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pulse Wave Velocity Mps"
+          }
+        },
+        "type": "object",
+        "required": [
+          "vo2_max",
+          "vascular_age",
+          "pulse_wave_velocity_mps"
+        ],
+        "title": "DailyCardioResponse"
       },
       "DailyFloorsResponse": {
         "properties": {
@@ -8196,6 +8340,169 @@
           "vigorous"
         ],
         "title": "DailyIntensityMinutesResponse"
+      },
+      "DailyMovementResponse": {
+        "properties": {
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "sedentary_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sedentary S"
+          }
+        },
+        "type": "object",
+        "required": [
+          "score",
+          "sedentary_s"
+        ],
+        "title": "DailyMovementResponse"
+      },
+      "DailyProfileResponse": {
+        "properties": {
+          "age": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age"
+          },
+          "height_cm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height Cm"
+          },
+          "weight_kg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Kg"
+          },
+          "biological_sex": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "male",
+                  "female"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Biological Sex"
+          }
+        },
+        "type": "object",
+        "required": [
+          "age",
+          "height_cm",
+          "weight_kg",
+          "biological_sex"
+        ],
+        "title": "DailyProfileResponse"
+      },
+      "DailyReadinessResponse": {
+        "properties": {
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "temperature_deviation_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature Deviation C"
+          },
+          "temperature_trend_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature Trend C"
+          }
+        },
+        "type": "object",
+        "required": [
+          "score",
+          "temperature_deviation_c",
+          "temperature_trend_c"
+        ],
+        "title": "DailyReadinessResponse"
+      },
+      "DailyResilienceResponse": {
+        "properties": {
+          "level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "limited",
+                  "adequate",
+                  "solid",
+                  "strong",
+                  "exceptional"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          }
+        },
+        "type": "object",
+        "required": [
+          "level"
+        ],
+        "title": "DailyResilienceResponse"
       },
       "DailyRespirationResponse": {
         "properties": {
@@ -8354,6 +8661,61 @@
               }
             ],
             "title": "Score"
+          },
+          "efficiency_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Efficiency Pct"
+          },
+          "latency_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency S"
+          },
+          "average_heart_rate_bpm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Heart Rate Bpm"
+          },
+          "average_hrv_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Hrv Ms"
+          },
+          "restless_periods": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restless Periods"
           }
         },
         "type": "object",
@@ -8367,7 +8729,12 @@
           "awake_s",
           "awake_count",
           "nap_s",
-          "score"
+          "score",
+          "efficiency_pct",
+          "latency_s",
+          "average_heart_rate_bpm",
+          "average_hrv_ms",
+          "restless_periods"
         ],
         "title": "DailySleepResponse"
       },
@@ -8394,12 +8761,24 @@
               }
             ],
             "title": "Min Pct"
+          },
+          "breathing_disturbance_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Breathing Disturbance Index"
           }
         },
         "type": "object",
         "required": [
           "average_pct",
-          "min_pct"
+          "min_pct",
+          "breathing_disturbance_index"
         ],
         "title": "DailySpo2Response"
       },
@@ -8458,12 +8837,55 @@
               }
             ],
             "title": "Max"
+          },
+          "high_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High S",
+            "description": "Time in high stress."
+          },
+          "recovery_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recovery S",
+            "description": "Time in high recovery."
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "restored",
+                  "normal",
+                  "stressful"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
           }
         },
         "type": "object",
         "required": [
           "average",
-          "max"
+          "max",
+          "high_s",
+          "recovery_s",
+          "level"
         ],
         "title": "DailyStressResponse"
       },
@@ -8512,6 +8934,7 @@
             "type": "string",
             "enum": [
               "garmin",
+              "oura",
               "withings"
             ],
             "title": "Source"
@@ -8626,6 +9049,78 @@
                 "type": "null"
               }
             ]
+          },
+          "bedtime": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DailyBedtimeResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "readiness": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DailyReadinessResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "resilience": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DailyResilienceResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "movement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DailyMovementResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cardio": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DailyCardioResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DailyProfileResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the user declared to the source."
+          },
+          "tags": {
+            "items": {
+              "$ref": "#/components/schemas/DailyTagResponse"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "rest_mode": {
+            "type": "boolean",
+            "title": "Rest Mode"
           }
         },
         "type": "object",
@@ -8646,10 +9141,68 @@
           "respiration",
           "spo2",
           "sleep",
-          "weight"
+          "weight",
+          "bedtime",
+          "readiness",
+          "resilience",
+          "movement",
+          "cardio",
+          "profile",
+          "tags",
+          "rest_mode"
         ],
         "title": "DailySummaryResponse",
         "description": "One day imported from a tracker. Read-only."
+      },
+      "DailyTagResponse": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Empty for a tag of the source, which has a code."
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "comment": {
+            "type": "string",
+            "title": "Comment"
+          },
+          "start_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Time"
+          },
+          "end_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Time"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "code",
+          "comment",
+          "start_time",
+          "end_time"
+        ],
+        "title": "DailyTagResponse"
       },
       "DailyWeightResponse": {
         "properties": {
@@ -10173,7 +10726,18 @@
           "nerve_response_score",
           "skin_conductance",
           "body_temperature",
-          "skin_temperature"
+          "skin_temperature",
+          "readiness_score",
+          "activity_score",
+          "hrv",
+          "sleeping_heart_rate",
+          "sleep_efficiency",
+          "sleep_latency",
+          "temperature_deviation",
+          "stress_minutes",
+          "recovery_minutes",
+          "vo2_max",
+          "breathing_disturbance"
         ],
         "title": "Metric"
       },
@@ -10194,6 +10758,7 @@
                 "type": "string",
                 "enum": [
                   "garmin",
+                  "oura",
                   "withings"
                 ]
               },
@@ -10919,6 +11484,7 @@
             "type": "string",
             "enum": [
               "garmin",
+              "oura",
               "withings"
             ],
             "title": "Source"

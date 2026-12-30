@@ -6,6 +6,7 @@ import { primary, subtle } from '../../shared/ui/styles';
 
 const texts = {
   garmin: ['sources.syncFailed', 'sources.syncFailedHint', 'sources.openSettings'],
+  oura: ['oura.syncFailed', 'oura.syncFailedHint', 'oura.openSettings'],
   withings: ['withings.syncFailed', 'withings.syncFailedHint', 'withings.openSettings'],
   calendar: ['calendar.syncFailed', 'calendar.syncFailedHint', 'calendar.openSettings'],
 } as const;

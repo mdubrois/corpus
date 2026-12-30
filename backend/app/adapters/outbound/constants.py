@@ -98,6 +98,22 @@ WITHINGS_MAX_PAGES = 100
 # For a whole sync: well before the 300 s of the Vercel function.
 WITHINGS_SYNC_SECONDS = 200
 
+# Oura
+OURA_SOURCE_ID = "oura"
+OURA_AUTHORIZE_URL = "https://cloud.ouraring.com/oauth/authorize"
+OURA_API_URL = "https://api.ouraring.com"
+OURA_DATA_PATH = "/v2/usercollection"
+# Never the email address.
+OURA_SCOPE = "personal daily heartrate workout tag session spo2 heart_health"
+# Oura refuses requests without one. Says nothing about the user.
+OURA_USER_AGENT = "Corpus/1.0"
+OURA_TIMEOUT_SECONDS = 15
+OURA_MAX_PAGES = 200
+# The most that Oura accepts for the heart rate.
+OURA_HEART_RATE_DAYS = 30
+# For a whole sync: well before the 300 s of the Vercel function.
+OURA_SYNC_SECONDS = 200
+
 # OpenRouter: every request to a model goes through it
 OPENROUTER_API_URL = "https://openrouter.ai/api"
 OPENROUTER_CHAT_URL = f"{OPENROUTER_API_URL}/v1"

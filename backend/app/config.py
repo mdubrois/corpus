@@ -40,6 +40,10 @@ class Settings(BaseSettings):
     withings_client_secret: SecretStr | None = None
     """Withings app. Unset: Withings cannot be connected."""
 
+    oura_client_id: str | None = None
+    oura_client_secret: SecretStr | None = None
+    """Oura app. Unset: Oura cannot be connected."""
+
     auth_allowed_emails: str = ""
     """Google accounts that may sign in, separated by ``;`` or ``,``. Empty: nobody."""
 
@@ -112,6 +116,8 @@ class Settings(BaseSettings):
         "google_client_secret",
         "withings_client_id",
         "withings_client_secret",
+        "oura_client_id",
+        "oura_client_secret",
         "openrouter_api_key",
         "blob_read_write_token",
         "vercel_url",
@@ -128,6 +134,8 @@ class Settings(BaseSettings):
             raise ValueError("Set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.")
         if bool(self.withings_client_id) != bool(self.withings_client_secret):
             raise ValueError("Set both WITHINGS_CLIENT_ID and WITHINGS_CLIENT_SECRET.")
+        if bool(self.oura_client_id) != bool(self.oura_client_secret):
+            raise ValueError("Set both OURA_CLIENT_ID and OURA_CLIENT_SECRET.")
         if not self.google_client_id and not self.auth_dev_login:
             raise ValueError(
                 "Configure Google (GOOGLE_CLIENT_ID) or enable AUTH_DEV_LOGIN."

@@ -12,6 +12,7 @@ import pytest
 
 # local imports
 from app.adapters.outbound.trackers.withings import WithingsTracker
+from app.application.ports.trackers import TrackerAttempt
 from app.domain.errors import DomainError
 from app.domain.records import Metric
 
@@ -61,7 +62,7 @@ def page(*groups: dict[str, Any], **more: Any) -> dict[str, Any]:
 
 
 def test_asks_for_the_measurements_only() -> None:
-    url = connector(withings()).authorization_url("abc")
+    url = connector(withings()).authorization_url(TrackerAttempt("abc", "owner"))
     query = {k: v[0] for k, v in parse_qs(urlsplit(url).query).items()}
     assert url.startswith("https://account.withings.com/")
     assert (query["scope"], query["state"]) == ("user.metrics", "abc")
@@ -70,7 +71,7 @@ def test_asks_for_the_measurements_only() -> None:
 
 async def test_the_access_says_who_gave_it() -> None:
     seen: list[dict[str, str]] = []
-    access = await connector(withings(TOKEN, seen=seen)).exchange("code")
+    access = await connector(withings(TOKEN, seen=seen)).exchange("code", "")
     assert (access.user_id, access.refresh_token) == ("363", "next")
     assert "next" not in repr(access)
     assert seen[0]["grant_type"] == "authorization_code"
@@ -151,7 +152,7 @@ async def test_failures_have_a_stable_code(answer: httpx.Response, code: str) ->
 async def test_a_refused_grant_is_not_an_outage() -> None:
     refused = connector(lambda _: httpx.Response(200, json={"status": 503}))
     with pytest.raises(DomainError) as raised:
-        await refused.exchange("code")
+        await refused.exchange("code", "")
     assert raised.value.code == "withings_connection_failed"
     with pytest.raises(DomainError) as raised:
         await refused.renew("old")
@@ -167,9 +168,9 @@ async def test_an_unexpected_measurement_is_an_outage() -> None:
 
 async def test_revoking_is_signed_and_never_fails() -> None:
     seen: list[dict[str, str]] = []
-    await connector(withings({"nonce": "n1"}, {}, seen=seen)).revoke("363")
+    await connector(withings({"nonce": "n1"}, {}, seen=seen)).revoke("363", "refresh")
     assert [form["action"] for form in seen] == ["getnonce", "revoke"]
     assert (seen[1]["nonce"], seen[1]["userid"]) == ("n1", "363")
     assert len(seen[1]["signature"]) == 64
     assert "client_secret" not in seen[1]
-    await connector(lambda _: httpx.Response(500)).revoke("363")
+    await connector(lambda _: httpx.Response(500)).revoke("363", "refresh")

@@ -42,7 +42,7 @@ from app.domain.records import (
     map_links,
     without_links_to,
 )
-from app.domain.sources import ImportedValue, preferred
+from app.domain.sources import ImportedValue, preferred, without_copies
 
 _ANALYSIS_WINDOW = timedelta(days=90)
 _ANALYSIS_MAX_RECORDS = 300
@@ -109,10 +109,11 @@ class TwinService:
         and investigations, which have their own page. A document whose
         content is not complete is never listed.
         ``name``, ``start``, ``end`` and ``condition_id`` narrow the list; the last one
-        keeps the records linked to that condition."""
+        keeps the records linked to that condition. An activity that two trackers have
+        is listed once."""
         records = [
             record
-            for record in await self._health.all(twin_id)
+            for record in without_copies(await self._health.all(twin_id))
             if (
                 record.data.kind == kind
                 or (

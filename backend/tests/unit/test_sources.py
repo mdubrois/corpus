@@ -31,12 +31,30 @@ def value(
         (Metric.STEPS, "garmin"),
         (Metric.SLEEP_HOURS, "garmin"),
         (Metric.RESTING_HEART_RATE, "garmin"),
+        (Metric.HRV, "garmin"),
     ],
 )
 def test_the_best_source_wins_whatever_the_order(metric: Metric, winner: str) -> None:
-    both = [value(metric, "garmin"), value(metric, "withings")]
-    assert [item.source for item in preferred(both)] == [winner]
-    assert [item.source for item in preferred(both[::-1])] == [winner]
+    found = [value(metric, source) for source in ("garmin", "oura", "withings")]
+    assert [item.source for item in preferred(found)] == [winner]
+    assert [item.source for item in preferred(found[::-1])] == [winner]
+
+
+@pytest.mark.parametrize(
+    ("metric", "order"),
+    [
+        (Metric.SLEEP_HOURS, ["garmin", "oura", "withings"]),
+        (Metric.VASCULAR_AGE, ["withings", "garmin", "oura"]),
+        (Metric.PULSE_WAVE_VELOCITY, ["withings", "garmin", "oura"]),
+    ],
+)
+def test_the_next_source_wins_when_the_best_one_is_missing(
+    metric: Metric, order: list[str]
+) -> None:
+    found = [value(metric, source) for source in sorted(order)]
+    for source in order:
+        assert [item.source for item in preferred(found)] == [source]
+        found = [item for item in found if item.source != source]
 
 
 def test_another_source_fills_the_days_that_the_best_one_misses() -> None:

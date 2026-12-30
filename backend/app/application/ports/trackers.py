@@ -34,6 +34,8 @@ class TrackerAttempt:
     state: str
     owner: str
     """Keyed hash of the account that started it: no other one can finish it."""
+    code_verifier: str = field(default="", repr=False)
+    """For PKCE, if the source knows it."""
 
 
 @dataclass(frozen=True)
@@ -54,25 +56,31 @@ class OAuthTrackerSource(Protocol):
     @property
     def id(self) -> str: ...
 
-    def authorization_url(self, state: str) -> str:
+    @property
+    def is_shared(self) -> bool:
+        """Whether an account there can hold several people: the user must then confirm
+        that the one who gave access is them."""
+        ...
+
+    def authorization_url(self, attempt: TrackerAttempt) -> str:
         """Where to send the browser to give access."""
         ...
 
-    async def exchange(self, code: str) -> TrackerAccess: ...
+    async def exchange(self, code: str, code_verifier: str) -> TrackerAccess: ...
 
     async def renew(self, refresh_token: str) -> TrackerAccess: ...
 
     async def last_weighing(self, access_token: str, oldest: date) -> Weighing | None:
-        """The last one that is surely of this person."""
+        """The last one that is surely of this person. Only for a shared account."""
         ...
 
     async def read(
         self, access_token: str, oldest: date, updated_since: datetime | None
     ) -> TrackerData:
-        """What was measured from ``oldest`` on, or only what changed."""
+        """What was measured from ``oldest`` on, or only what may have changed."""
         ...
 
-    async def revoke(self, user_id: str) -> None:
+    async def revoke(self, user_id: str, refresh_token: str) -> None:
         """Give the access back. Best effort: never raises."""
         ...
 

@@ -70,9 +70,9 @@
     "heading": "Avant de commencer",
     "intro": "Les données de santé sont sensibles. Corpus a besoin de votre accord explicite pour les conserver.",
     "storageTitle": "Conserver mes données de santé",
-    "storageText": "Corpus conserve ce que vous saisissez sur votre santé (maladies, symptômes, notes, mesures, médicaments, compléments alimentaires, activités et rendez-vous), les documents que vous ajoutez, les analyses que vous demandez, et vos discussions avec l’agent santé sur un symptôme, une maladie ou un rendez-vous (vos questions, son raisonnement, ce qu’il a lu et ses réponses), uniquement pour vous les présenter. Les documents sont anonymisés sur votre appareil avant d’être envoyés : les informations cachées sont supprimées, et ce qui vous identifie est masqué après une détection automatique que vous vérifiez. Un nom que vous laissez visible est conservé avec le document. Si vous connectez Garmin, Corpus conserve aussi votre clé Garmin et vos totaux quotidiens (pas, étages, calories, minutes intensives, fréquence cardiaque, stress, Body Battery, respiration et oxygène sanguin), vos nuits (heures de coucher et de lever, phases de sommeil, réveils, siestes et score), votre poids, et vos activités sportives (titre, qui peut citer un lieu, lien vers leur page chez Garmin, sport, horaires, distance, vitesse, dénivelé, calories, fréquence cardiaque, VO2 max, effet et charge d’entraînement), sans leur parcours. Si vous connectez Withings, Corpus conserve aussi l’accès donné par Withings, une référence codée de la personne que vous y choisissez, et ce que vos appareils mesurent : poids et composition corporelle, tension et pouls, vitesse de l’onde de pouls et âge vasculaire, scores de santé nerveuse et conductance de la peau, température du corps et de la peau, avec leurs dates. Si vous connectez Google Agenda, Corpus conserve aussi l’accès donné par Google et, pour chaque rendez-vous de santé ou voyage, son titre, sa date, son lieu, sa catégorie et son identifiant Google. Toutes ces données sont chiffrées et rattachées à un identifiant aléatoire, jamais à votre nom. Vous pouvez les exporter, les supprimer ou retirer votre accord à tout moment ; vous pouvez supprimer les données Withings à tout moment dans les paramètres ; les journées et activités Garmin et les rendez-vous Google Agenda sont supprimés avec votre compte.",
+    "storageText": "Corpus conserve ce que vous saisissez sur votre santé (maladies, symptômes, notes, mesures, médicaments, compléments alimentaires, activités et rendez-vous), les documents que vous ajoutez, les analyses que vous demandez, et vos discussions avec l’agent santé sur un symptôme, une maladie ou un rendez-vous (vos questions, son raisonnement, ce qu’il a lu et ses réponses), uniquement pour vous les présenter. Les documents sont anonymisés sur votre appareil avant d’être envoyés : les informations cachées sont supprimées, et ce qui vous identifie est masqué après une détection automatique que vous vérifiez. Un nom que vous laissez visible est conservé avec le document. Si vous connectez Garmin, Corpus conserve aussi votre clé Garmin et vos totaux quotidiens (pas, étages, calories, minutes intensives, fréquence cardiaque, stress, Body Battery, respiration et oxygène sanguin), vos nuits (heures de coucher et de lever, phases de sommeil, réveils, siestes et score), votre poids, et vos activités sportives (titre, qui peut citer un lieu, lien vers leur page chez Garmin, sport, horaires, distance, vitesse, dénivelé, calories, fréquence cardiaque, VO2 max, effet et charge d’entraînement), sans leur parcours. Si vous connectez Oura, Corpus conserve aussi l’accès donné par Oura, une référence codée de votre compte et, pour chaque jour : vos nuits (horaires, phases, siestes, score, efficacité, fréquence cardiaque, variabilité cardiaque, respiration) et l’heure de coucher conseillée, votre récupération, votre écart de température, votre résilience et votre stress, votre activité (score, pas, calories, temps actif et assis), vos fréquences cardiaques minimale et maximale, votre VO2 max, votre âge vasculaire et la vitesse de l’onde de pouls, votre oxygène sanguin et vos perturbations respiratoires, les étiquettes et commentaires que vous y avez écrits, le mode repos, et l’âge, la taille, le poids et le sexe que vous y avez déclarés ; ainsi que vos entraînements et séances (type, titre, horaires, distance, calories, fréquence cardiaque, humeur). Si vous connectez Withings, Corpus conserve aussi l’accès donné par Withings, une référence codée de la personne que vous y choisissez, et ce que vos appareils mesurent : poids et composition corporelle, tension et pouls, vitesse de l’onde de pouls et âge vasculaire, scores de santé nerveuse et conductance de la peau, température du corps et de la peau, avec leurs dates. Si vous connectez Google Agenda, Corpus conserve aussi l’accès donné par Google et, pour chaque rendez-vous de santé ou voyage, son titre, sa date, son lieu, sa catégorie et son identifiant Google. Toutes ces données sont chiffrées et rattachées à un identifiant aléatoire, jamais à votre nom. Vous pouvez les exporter, les supprimer ou retirer votre accord à tout moment ; vous pouvez supprimer les données Oura et Withings à tout moment dans les paramètres ; les journées et activités Garmin et les rendez-vous Google Agenda sont supprimés avec votre compte.",
     "aiTitle": "Analyser mes données avec une IA",
-    "aiText": "À chaque analyse que vous demandez, vos entrées des 90 derniers jours, ainsi que les maladies, médicaments et compléments alimentaires plus anciens sans date de fin ou terminés pendant ces 90 jours, sont envoyés à un modèle Claude, via OpenRouter, sans votre nom, votre e-mail ni votre identifiant. Les rendez-vous, les examens médicaux, les documents et les données Garmin et Withings ne sont pas envoyés pour ces analyses. Quand vous discutez d’un symptôme, d’une maladie ou d’un rendez-vous avec l’agent santé, à chaque question ou option choisie, un modèle Claude, via OpenRouter, lit de lui-même ce qu’il juge utile dans toutes vos données, quelle que soit leur date : entrées, rendez-vous, examens médicaux, texte de vos documents et données Garmin et Withings. Ce qu’il lit et vos questions lui sont envoyés, sans votre nom, votre e-mail ni votre identifiant. Il peut aussi chercher sur le web : il rédige des recherches qui sont envoyées à un moteur de recherche, qui peut les conserver. Il a pour consigne de n’utiliser que des termes médicaux généraux et rien sur vous, mais une recherche peut révéler le symptôme ou la maladie dont il s’agit. Pour que vous puissiez rechercher vos documents par leur contenu, chaque image ou PDF ajouté est aussi envoyé une fois à un modèle Claude, via OpenRouter, tel qu’anonymisé sur votre appareil, pour en lire le texte. Ce qui vous identifie et que vous avez laissé visible est envoyé avec. Le texte est conservé chiffré avec le document. Pour chercher par le sens, ce texte est aussi envoyé via OpenRouter à Voyage AI (MongoDB), qui peut le conserver. Quand vous cherchez dans vos documents avec le bouton IA, votre recherche est envoyée via OpenRouter à Voyage AI, qui peut la conserver, et à un modèle Claude, et des parties du texte des documents trouvés sont envoyées à un modèle Claude pour rédiger une réponse. Ces envois se font sans votre nom ni votre e-mail. Si vous connectez Google Agenda, les titres de tous vos événements de l’année passée et des six prochains mois, y compris ceux sans rapport avec votre santé, lui sont aussi envoyés une fois, pour trouver et classer vos rendez-vous de santé et vos voyages. Votre nom et les adresses e-mail sont retirés de ces titres, mais pas les autres noms, comme celui de votre médecin. Vos autres textes sont transmis tels quels : n’y écrivez pas de nom. Si vous demandez une note à partir d’une discussion, la branche qu’elle résume, avec ses questions, ses réponses et ce que l’agent a lu, est envoyée une fois de plus à un modèle Claude, pour rédiger un brouillon que vous vérifiez avant son enregistrement. Cet accord est facultatif.",
+    "aiText": "À chaque analyse que vous demandez, vos entrées des 90 derniers jours, ainsi que les maladies, médicaments et compléments alimentaires plus anciens sans date de fin ou terminés pendant ces 90 jours, sont envoyés à un modèle Claude, via OpenRouter, sans votre nom, votre e-mail ni votre identifiant. Les rendez-vous, les examens médicaux, les documents et les données Garmin, Oura et Withings ne sont pas envoyés pour ces analyses. Quand vous discutez d’un symptôme, d’une maladie ou d’un rendez-vous avec l’agent santé, à chaque question ou option choisie, un modèle Claude, via OpenRouter, lit de lui-même ce qu’il juge utile dans toutes vos données, quelle que soit leur date : entrées, rendez-vous, examens médicaux, texte de vos documents et données Garmin, Oura et Withings. Ce qu’il lit et vos questions lui sont envoyés, sans votre nom, votre e-mail ni votre identifiant. Il peut aussi chercher sur le web : il rédige des recherches qui sont envoyées à un moteur de recherche, qui peut les conserver. Il a pour consigne de n’utiliser que des termes médicaux généraux et rien sur vous, mais une recherche peut révéler le symptôme ou la maladie dont il s’agit. Pour que vous puissiez rechercher vos documents par leur contenu, chaque image ou PDF ajouté est aussi envoyé une fois à un modèle Claude, via OpenRouter, tel qu’anonymisé sur votre appareil, pour en lire le texte. Ce qui vous identifie et que vous avez laissé visible est envoyé avec. Le texte est conservé chiffré avec le document. Pour chercher par le sens, ce texte est aussi envoyé via OpenRouter à Voyage AI (MongoDB), qui peut le conserver. Quand vous cherchez dans vos documents avec le bouton IA, votre recherche est envoyée via OpenRouter à Voyage AI, qui peut la conserver, et à un modèle Claude, et des parties du texte des documents trouvés sont envoyées à un modèle Claude pour rédiger une réponse. Ces envois se font sans votre nom ni votre e-mail. Si vous connectez Google Agenda, les titres de tous vos événements de l’année passée et des six prochains mois, y compris ceux sans rapport avec votre santé, lui sont aussi envoyés une fois, pour trouver et classer vos rendez-vous de santé et vos voyages. Votre nom et les adresses e-mail sont retirés de ces titres, mais pas les autres noms, comme celui de votre médecin. Vos autres textes sont transmis tels quels : n’y écrivez pas de nom. Si vous demandez une note à partir d’une discussion, la branche qu’elle résume, avec ses questions, ses réponses et ce que l’agent a lu, est envoyée une fois de plus à un modèle Claude, pour rédiger un brouillon que vous vérifiez avant son enregistrement. Cet accord est facultatif.",
     "accept": "J’accepte",
     "withdraw": "Retirer mon accord",
     "granted": "Accord donné",
@@ -531,7 +531,18 @@
     "nerve_response_score": "Score de réponse nerveuse",
     "skin_conductance": "Conductance de la peau",
     "body_temperature": "Température corporelle",
-    "skin_temperature": "Température de la peau"
+    "skin_temperature": "Température de la peau",
+    "readiness_score": "Score de récupération",
+    "activity_score": "Score d’activité",
+    "hrv": "Variabilité cardiaque",
+    "sleeping_heart_rate": "Fréquence cardiaque la nuit",
+    "sleep_efficiency": "Efficacité du sommeil",
+    "sleep_latency": "Temps d’endormissement",
+    "temperature_deviation": "Écart de température",
+    "stress_minutes": "Stress élevé",
+    "recovery_minutes": "Récupération élevée",
+    "vo2_max": "VO2 max",
+    "breathing_disturbance": "Perturbations respiratoires"
   },
   "unit": {
     "resting_heart_rate": "bpm",
@@ -571,7 +582,18 @@
     "nerve_response_score": "points",
     "skin_conductance": "µS",
     "body_temperature": "°C",
-    "skin_temperature": "°C"
+    "skin_temperature": "°C",
+    "readiness_score": "/100",
+    "activity_score": "/100",
+    "hrv": "ms",
+    "sleeping_heart_rate": "bpm",
+    "sleep_efficiency": "%",
+    "sleep_latency": "min",
+    "temperature_deviation": "°C",
+    "stress_minutes": "min",
+    "recovery_minutes": "min",
+    "vo2_max": "ml/kg/min",
+    "breathing_disturbance": "points"
   },
   "appointments": {
     "view": "Affichage",
@@ -739,7 +761,50 @@
     "light": "léger",
     "rem": "paradoxal",
     "awakeCount": "Nombre de réveils",
-    "nap": "Sieste"
+    "nap": "Sieste",
+    "mood": "Humeur",
+    "restlessPeriods": "Périodes agitées",
+    "bedtimeAdvice": "Conseil pour le coucher",
+    "bestBedtime": "Meilleure heure de coucher",
+    "temperatureTrend": "Tendance de la température",
+    "resilience": "Résilience",
+    "stressLevel": "Journée",
+    "sedentary": "Temps assis",
+    "restMode": "Mode repos",
+    "restModeOn": "Activé",
+    "tags": "Étiquettes",
+    "profile": "Profil déclaré dans la source"
+  },
+  "mood": {
+    "bad": "Mauvaise",
+    "worse": "Moins bonne qu’avant",
+    "same": "Comme avant",
+    "good": "Bonne",
+    "great": "Excellente"
+  },
+  "stressLevel": {
+    "restored": "Reposante",
+    "normal": "Normale",
+    "stressful": "Stressante"
+  },
+  "resilience": {
+    "limited": "Limitée",
+    "adequate": "Correcte",
+    "solid": "Solide",
+    "strong": "Forte",
+    "exceptional": "Exceptionnelle"
+  },
+  "bedtimeAdvice": {
+    "improve_efficiency": "Améliorer l’efficacité du sommeil",
+    "earlier_bedtime": "Se coucher plus tôt",
+    "later_bedtime": "Se coucher plus tard",
+    "earlier_wake_up_time": "Se lever plus tôt",
+    "later_wake_up_time": "Se lever plus tard",
+    "follow_optimal_bedtime": "Garder la meilleure heure de coucher"
+  },
+  "biologicalSex": {
+    "male": "Homme",
+    "female": "Femme"
   },
   "sport": {
     "running": "Course à pied",
@@ -973,7 +1038,26 @@
     "openSettings": "Réglages Garmin",
     "showKey": "Afficher la clé",
     "hideKey": "Masquer la clé",
-    "withings": "Withings"
+    "withings": "Withings",
+    "oura": "Oura"
+  },
+  "oura": {
+    "title": "Oura",
+    "detail": "Sommeil, récupération, stress, activité, fréquence cardiaque, forme, oxygène sanguin, séances, étiquettes et profil.",
+    "connect": "Connecter Oura",
+    "reconnect": "Redonner l’accès",
+    "connecting": "Connexion à Oura…",
+    "connected": "Connecté, en lecture seule",
+    "syncing": "Synchronisation avec Oura…",
+    "priority": "Quand plusieurs sources ont le même indicateur pour un jour, Corpus affiche d’abord Garmin, puis Oura, puis Withings. Pour le poids, la tension, l’âge vasculaire et la température : Withings, puis Garmin, puis Oura.",
+    "disconnectHint": "La déconnexion supprime l’accès. Les journées et les activités déjà importées restent dans Corpus, sauf si vous les supprimez.",
+    "deleteData": "Supprimer les données Oura",
+    "deleteConfirm": "Supprimer les données Oura ?",
+    "deleteText": "Toutes les journées et activités importées d’Oura seront supprimées de Corpus, et Oura sera déconnecté. Rien ne change dans votre compte Oura.",
+    "syncFailed": "La synchronisation avec Oura a échoué",
+    "syncFailedHint": "Le reste de Corpus fonctionne normalement. Les journées manquantes seront importées à la prochaine synchronisation réussie.",
+    "openSettings": "Réglages Oura",
+    "backToSettings": "Retour aux paramètres"
   },
   "withings": {
     "title": "Withings",
@@ -984,7 +1068,7 @@
     "connected": "Connecté, en lecture seule",
     "syncing": "Synchronisation avec Withings…",
     "people": "Si plusieurs personnes utilisent votre compte Withings, choisissez-vous quand Withings demande de qui partager les données.",
-    "priority": "Quand Garmin et Withings ont tous deux l’une de ces mesures pour un même jour, Corpus affiche celle de Withings.",
+    "priority": "Quand plusieurs sources ont l’une de ces mesures pour un même jour, Corpus affiche celle de Withings.",
     "isItYou": "Est-ce bien vous ?",
     "lastWeighing": "Dernière pesée de la personne qui a donné l’accès : {{weight}}, le {{date}}.",
     "noWeighing": "Aucune pesée trouvée pour la personne qui a donné l’accès. Continuez seulement si vous vous êtes choisi chez Withings.",
@@ -1112,12 +1196,19 @@
     "branch_set_aside": "Cette branche a été écartée : continuez dans une autre.",
     "note_exists": "Cette branche a déjà une note. Rechargez la page.",
     "tracker_not_confirmed": "Confirmez d’abord dans les paramètres que les données Withings sont les vôtres.",
-    "tracker_other_person": "Ce n’est pas la personne dont les données Withings sont déjà dans Corpus. Recommencez en choisissant la même personne, ou supprimez d’abord les données Withings dans les paramètres.",
+    "tracker_other_person": "Ce n’est pas la personne dont les données de cette source sont déjà dans Corpus. Recommencez avec la même personne, ou supprimez d’abord ces données dans les paramètres.",
     "withings_disabled": "Withings n’est pas configuré sur ce serveur.",
     "withings_connection_failed": "La connexion à Withings n’a pas abouti. Recommencez.",
     "withings_access_refused": "Withings n’a pas donné accès à vos données. Recommencez et acceptez la demande.",
     "withings_access_expired": "Withings ne donne plus accès à vos données. Redonnez l’accès dans les paramètres.",
     "withings_busy": "Withings reçoit trop de demandes. Réessayez dans quelques minutes.",
-    "withings_unavailable": "Withings ne répond pas, ou pas comme prévu. Réessayez plus tard."
+    "withings_unavailable": "Withings ne répond pas, ou pas comme prévu. Réessayez plus tard.",
+    "oura_disabled": "Oura n’est pas configuré sur ce serveur.",
+    "oura_connection_failed": "La connexion à Oura n’a pas abouti. Recommencez.",
+    "oura_access_refused": "Oura n’a pas donné accès à vos données. Recommencez et acceptez la demande.",
+    "oura_access_incomplete": "Oura ne partage pas vos données. Redonnez l’accès en incluant vos informations personnelles, et vérifiez que votre abonnement Oura est actif.",
+    "oura_access_expired": "Oura ne donne plus accès à vos données. Redonnez l’accès dans les paramètres.",
+    "oura_busy": "Oura reçoit trop de demandes. Réessayez dans quelques minutes.",
+    "oura_unavailable": "Oura ne répond pas, ou pas comme prévu. Réessayez plus tard."
   }
 }

@@ -187,7 +187,7 @@ At most one row per twin, for all its trackers.
 | `twin_id` | `UUID` | Primary key, references `health.twins (id)`, on delete cascade | The twin it belongs to |
 | `blob` | `BYTEA` | Not null | The connections, encrypted with the twin's data key |
 
-Once decrypted, `blob` is JSON with, for each source, `api_key`, `synced_through` (last day imported), `last_synced_at` and `import_version` (which kinds of data were imported). For Withings, `api_key` holds the refresh token, and there are also `user_id` (the person at Withings), `confirmed`, `last_weighing` (until the user confirms) and `skipped`. There is deliberately no readable date: compared with `identity.sessions`, it could tell which account owns the twin.
+Once decrypted, `blob` is JSON with, for each source, `api_key`, `synced_through` (last day imported), `last_synced_at` and `import_version` (which kinds of data were imported). For Oura and Withings, `api_key` holds the refresh token, and there are also `user_id` (the person there), `confirmed`, `last_weighing` (until the user confirms) and `skipped`. There is deliberately no readable date: compared with `identity.sessions`, it could tell which account owns the twin.
 
 A sync replaces `blob` only if it is still the one it read, in the same transaction as the imported records. This is what prevents two imports at once, without a lock.
 
@@ -312,7 +312,7 @@ Every item has these fields.
 | `twin_id` | UUID | Column `twin_id` | The user identifier: the pseudonymous id of the owner |
 | `created_at` | Timestamp with time zone | `blob` | When the item was created |
 | `updated_at` | Timestamp with time zone | `blob` | When it was last changed; equals `created_at` at first |
-| `created_by` | Text | `blob` | Who created it: the owner's `twin_id`, `agent`, or the source of imported data (`garmin`, `withings`, `google_calendar`) |
+| `created_by` | Text | `blob` | Who created it: the owner's `twin_id`, `agent`, or the source of imported data (`garmin`, `oura`, `withings`, `google_calendar`) |
 | `updated_by` | Text | `blob` | Who last changed it, same values |
 
 The server sets all six; a request that contains one is rejected. The API returns `id`, `created_at` and `updated_at`; the authors are only in the database and in the export.
@@ -408,12 +408,13 @@ A single value typed by the user, such as a temperature. Tracker data goes to th
 
 #### Daily summary
 
-One day of tracker data from one source, imported by the backend (see [Trackers](trackers.md)). Garmin is the first source. It has no `name` or `description`: the date and the source identify it.
+One day of tracker data from one source, imported by the backend (see [Trackers](trackers.md)). Garmin and Oura give some. It has no `name` or `description`: the date and the source identify it.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `date` | Date | Yes | The user's local day, as given by the source |
-| `source` | Text | Yes | `garmin` |
+| `source` | Text | Yes | `garmin` or `oura` |
+| `person_ref` | Text | No | For Oura: same as in a [reading](#reading). Left out of the API and of exports |
 | `hidden` | Boolean | Yes | `false` at first, `true` once the user hides the day |
 
 Then one optional section per metric. A section or a value that the source does not provide is left out, never set to zero.
@@ -431,6 +432,22 @@ Then one optional section per metric. A section or a value that the source does 
 | `spo2` | `average_pct`, `min_pct` | `pulseOx` |
 | `sleep` | `start_time`, `end_time`, `duration_s` (asleep), `deep_s`, `light_s`, `rem_s`, `awake_s`, `awake_count`, `nap_s`, `score` (0 to 100): the night that ended on that day | Sleep summaries: `sleepStartTimestampGMT`, `sleepTimeSeconds`, `deepSleepSeconds`, `sleepScores.overall`… |
 | `weight` | `weight_kg`, last weighing of the day | Weight range: `dailyWeightSummaries[].latestWeight.weight`, in grams |
+
+Only from [Oura](trackers.md#oura-connector), which also fills `steps`, `calories`, `heart_rate`, `intensity_minutes`, `respiration`, `spo2` and `sleep`:
+
+| Section | Values |
+| --- | --- |
+| `sleep` | Also `efficiency_pct`, `latency_s`, `average_heart_rate_bpm`, `average_hrv_ms`, `restless_periods` |
+| `stress` | Also `high_s`, `recovery_s`, `level` |
+| `spo2` | Also `breathing_disturbance_index` |
+| `bedtime` | `advice`, `earliest_s`, `latest_s` (from midnight, negative if before) |
+| `readiness` | `score`, `temperature_deviation_c`, `temperature_trend_c` |
+| `resilience` | `level` |
+| `movement` | `score`, `sedentary_s` |
+| `cardio` | `vo2_max`, `vascular_age`, `pulse_wave_velocity_mps` |
+| `profile` | `age`, `height_cm`, `weight_kg`, `biological_sex`, as declared at the source |
+| `tags` | List of `name`, `code`, `comment`, `start_time`, `end_time` |
+| `rest_mode` | `true` during a rest mode period |
 
 Example with made-up values:
 
@@ -515,7 +532,7 @@ The links are on the document, not on the appointment: an appointment imported f
 
 #### Activity
 
-One sport or wellness session, typed by the user or imported from Garmin. One record per session, so a day can have several.
+One sport or wellness session, typed by the user or imported from Garmin or Oura. One record per session, so a day can have several.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -616,11 +633,11 @@ A discussion with the health agent about a symptom, a condition or an appointmen
 
 ### Health agent
 
-The agent receives the entries of the last 90 days, plus the conditions, medications and food supplements that were still going on during that time, up to 300 entries. Appointments (medical tests included), documents, everything imported from Garmin or Withings and earlier analyses are not sent. An [investigation](investigations.md) reads more. Ids and links are replaced with short references, dates have no time, and authors are left out.
+The agent receives the entries of the last 90 days, plus the conditions, medications and food supplements that were still going on during that time, up to 300 entries. Appointments (medical tests included), documents, everything imported from Garmin, Oura or Withings and earlier analyses are not sent. An [investigation](investigations.md) reads more. Ids and links are replaced with short references, dates have no time, and authors are left out.
 
 ### To do with trackers
 
-- **Consent:** the current text covers what the user types, documents, and Garmin daily summaries, sleep, weight and activities, and Withings measurements. Update it, and `CONSENT_TEXT_VERSION`, before storing other tracker data, or sending documents or tracker data for a one-off analysis.
+- **Consent:** the current text covers what the user types, documents, and Garmin daily summaries, sleep, weight and activities, Oura days, workouts and sessions, and Withings measurements. Update it, and `CONSENT_TEXT_VERSION`, before storing other tracker data, or sending documents or tracker data for a one-off analysis.
 - **Limit of 5,000 records per twin:** daily summaries add 365 records a year per source, plus one per activity and per Withings reading. Raise the limit if long histories are imported.
 
 ### To decide

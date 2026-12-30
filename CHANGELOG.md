@@ -8,8 +8,10 @@
 - See the calendar by week or by 3 days, with each event at its time
 - Collapse the left menu with a button or Ctrl+B
 - Expand a metric to see its chart in detail, with its lowest, highest, average and latest values
+- Connect Oura to import sleep, readiness, stress, activity, heart rate, fitness, blood oxygen, workouts, sessions, tags and profile
+- List once an activity that two trackers recorded
 - Connect Withings to import body composition, blood pressure, cardiovascular health, nerve health and temperature
-- Choose, for each metric, which source is shown when Garmin and Withings both have it
+- Choose, for each metric, which source is shown when Garmin, Oura or Withings have it
 - Link a symptom to activities
 - Show the Garmin title, the calories, an icon per sport and a link to Garmin Connect on each imported activity
 - Import sleep, weight and all sport activities from Garmin, for the charts, the timeline and the health agent

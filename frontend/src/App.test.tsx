@@ -10,6 +10,9 @@ import {
   garminOn,
   importedAppointment,
   makeSession,
+  ouraDay,
+  ouraOff,
+  ouraOn,
   reading,
   symptom,
   typedActivity,
@@ -79,6 +82,12 @@ vi.mock('./shared/api/endpoints', () => ({
     connectGarmin: vi.fn(),
     disconnectGarmin: vi.fn(),
     syncGarmin: vi.fn(),
+    oura: vi.fn(),
+    authorizeOura: vi.fn(),
+    connectOura: vi.fn(),
+    disconnectOura: vi.fn(),
+    deleteOuraData: vi.fn(),
+    syncOura: vi.fn(),
     withings: vi.fn(),
     authorizeWithings: vi.fn(),
     connectWithings: vi.fn(),
@@ -107,6 +116,7 @@ beforeEach(() => {
   mocked.metrics.mockResolvedValue([]);
   mocked.medicationSources.mockResolvedValue([]);
   mocked.garmin.mockResolvedValue(garminOff);
+  mocked.oura.mockResolvedValue(ouraOff);
   mocked.withings.mockResolvedValue(withingsOff);
   mocked.calendar.mockResolvedValue(calendarOff);
   mocked.investigations.mockResolvedValue([]);
@@ -145,7 +155,7 @@ describe('consent', () => {
     );
     open('/');
     await userEvent.click(await screen.findByRole('button', { name: 'J’accepte' }));
-    expect(mocked.recordConsent).toHaveBeenCalledWith('health_storage', true, '2026-12-29.3');
+    expect(mocked.recordConsent).toHaveBeenCalledWith('health_storage', true, '2026-12-29.4');
     expect(mocked.entries).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Ajouter une entrée' })).toBeNull();
   });
@@ -706,6 +716,50 @@ describe('signed in', () => {
     await userEvent.click(within(confirm).getByRole('button', { name: 'Se déconnecter' }));
     await screen.findByRole('link', { name: 'Continuer avec Google' });
     expect(queryClient.getQueriesData({ queryKey: ['entries'] })).toEqual([]);
+  });
+});
+
+describe('oura', () => {
+  it('syncs by itself once the access is given', async () => {
+    mocked.connectOura.mockResolvedValue(ouraOn);
+    mocked.oura.mockResolvedValue(ouraOn);
+    mocked.syncOura.mockResolvedValue(ouraOn);
+    open('/oura?code=made-up&state=abc');
+    const dialog = within(await screen.findByRole('dialog', { name: 'Paramètres' }));
+    expect(await dialog.findByText('Connecté, en lecture seule')).toBeInTheDocument();
+    expect(mocked.connectOura.mock.calls).toEqual([['made-up', 'abc']]);
+    await waitFor(() => expect(mocked.syncOura).toHaveBeenCalledTimes(1));
+  });
+
+  it('explains a failed sync', async () => {
+    mocked.oura.mockResolvedValue(ouraOn);
+    mocked.syncOura.mockRejectedValue(new ApiError(409, 'oura_access_incomplete'));
+    open('/');
+    const title = 'La synchronisation avec Oura a échoué';
+    const popup = within(await screen.findByRole('dialog', { name: title }));
+    expect(popup.getByRole('alert')).toHaveTextContent('abonnement Oura');
+  });
+
+  it('deletes the data only after a confirmation', async () => {
+    mocked.deleteOuraData.mockResolvedValue();
+    open('/timeline?settings=connectors');
+    const name = 'Supprimer les données Oura';
+    await userEvent.click(await screen.findByRole('button', { name }));
+    expect(mocked.deleteOuraData).not.toHaveBeenCalled();
+    const confirm = screen.getByRole('dialog', { name: `${name} ?` });
+    await userEvent.click(within(confirm).getByRole('button', { name }));
+    await waitFor(() => expect(mocked.deleteOuraData).toHaveBeenCalledTimes(1));
+  });
+
+  it('shows everything about a day', async () => {
+    mocked.entries.mockResolvedValue({ items: [ouraDay], total: 1 });
+    open('/timeline');
+    await userEvent.click(await screen.findByRole('button', { name: /Oura/ }));
+    const details = within(await screen.findByRole('dialog', { name: /Oura/ }));
+    for (const text of ['77 /100', 'Solide', 'Coffee', 'Activé', 'Se coucher plus tôt'])
+      expect(details.getByText(text)).toBeInTheDocument();
+    expect(details.getByText(/22:30.*00:30/)).toBeInTheDocument();
+    expect(details.getByText('40 ans · Femme · 175 cm · 70,5 kg')).toBeInTheDocument();
   });
 });
 

@@ -33,6 +33,7 @@ _SHARED = (
     *("average_heart_rate_bpm", "max_heart_rate_bpm", "heart_rate_zones_s"),
     *("vo2_max", "aerobic_effect", "anaerobic_effect", "training_load"),
     *("moderate_minutes", "vigorous_minutes", "body_battery_change"),
+    *("average_hrv_ms", "mood"),
     *("ingredients", "posology"),
     *(
         name

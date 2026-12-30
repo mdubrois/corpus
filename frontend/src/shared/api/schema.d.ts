@@ -972,7 +972,7 @@ export interface components {
        * Source
        * @description Set if imported: only its name and description can be changed.
        */
-      source: ('garmin' | 'withings') | null;
+      source: ('garmin' | 'oura' | 'withings') | null;
       /**
        * Source Title
        * @description Its title there; empty if none.
@@ -1017,6 +1017,10 @@ export interface components {
       vigorous_minutes: number | null;
       /** Body Battery Change */
       body_battery_change: number | null;
+      /** Average Hrv Ms */
+      average_hrv_ms: number | null;
+      /** Mood */
+      mood: ('bad' | 'worse' | 'same' | 'good' | 'great') | null;
     };
     /** AnalysisRequest */
     AnalysisRequest: {
@@ -1770,6 +1774,27 @@ export interface components {
       /** Ai Analysis */
       ai_analysis: boolean;
     };
+    /** DailyBedtimeResponse */
+    DailyBedtimeResponse: {
+      /** Advice */
+      advice:
+        | (
+            | 'improve_efficiency'
+            | 'earlier_bedtime'
+            | 'later_bedtime'
+            | 'earlier_wake_up_time'
+            | 'later_wake_up_time'
+            | 'follow_optimal_bedtime'
+          )
+        | null;
+      /**
+       * Earliest S
+       * @description From midnight; negative if before.
+       */
+      earliest_s: number | null;
+      /** Latest S */
+      latest_s: number | null;
+    };
     /** DailyBodyBatteryResponse */
     DailyBodyBatteryResponse: {
       /** Min */
@@ -1787,6 +1812,15 @@ export interface components {
       resting_kcal: number | null;
       /** Active Kcal */
       active_kcal: number | null;
+    };
+    /** DailyCardioResponse */
+    DailyCardioResponse: {
+      /** Vo2 Max */
+      vo2_max: number | null;
+      /** Vascular Age */
+      vascular_age: number | null;
+      /** Pulse Wave Velocity Mps */
+      pulse_wave_velocity_mps: number | null;
     };
     /** DailyFloorsResponse */
     DailyFloorsResponse: {
@@ -1810,6 +1844,38 @@ export interface components {
       moderate: number | null;
       /** Vigorous */
       vigorous: number | null;
+    };
+    /** DailyMovementResponse */
+    DailyMovementResponse: {
+      /** Score */
+      score: number | null;
+      /** Sedentary S */
+      sedentary_s: number | null;
+    };
+    /** DailyProfileResponse */
+    DailyProfileResponse: {
+      /** Age */
+      age: number | null;
+      /** Height Cm */
+      height_cm: number | null;
+      /** Weight Kg */
+      weight_kg: number | null;
+      /** Biological Sex */
+      biological_sex: ('male' | 'female') | null;
+    };
+    /** DailyReadinessResponse */
+    DailyReadinessResponse: {
+      /** Score */
+      score: number | null;
+      /** Temperature Deviation C */
+      temperature_deviation_c: number | null;
+      /** Temperature Trend C */
+      temperature_trend_c: number | null;
+    };
+    /** DailyResilienceResponse */
+    DailyResilienceResponse: {
+      /** Level */
+      level: ('limited' | 'adequate' | 'solid' | 'strong' | 'exceptional') | null;
     };
     /** DailyRespirationResponse */
     DailyRespirationResponse: {
@@ -1842,6 +1908,16 @@ export interface components {
       nap_s: number | null;
       /** Score */
       score: number | null;
+      /** Efficiency Pct */
+      efficiency_pct: number | null;
+      /** Latency S */
+      latency_s: number | null;
+      /** Average Heart Rate Bpm */
+      average_heart_rate_bpm: number | null;
+      /** Average Hrv Ms */
+      average_hrv_ms: number | null;
+      /** Restless Periods */
+      restless_periods: number | null;
     };
     /** DailySpo2Response */
     DailySpo2Response: {
@@ -1849,6 +1925,8 @@ export interface components {
       average_pct: number | null;
       /** Min Pct */
       min_pct: number | null;
+      /** Breathing Disturbance Index */
+      breathing_disturbance_index: number | null;
     };
     /** DailyStepsResponse */
     DailyStepsResponse: {
@@ -1863,6 +1941,18 @@ export interface components {
       average: number | null;
       /** Max */
       max: number | null;
+      /**
+       * High S
+       * @description Time in high stress.
+       */
+      high_s: number | null;
+      /**
+       * Recovery S
+       * @description Time in high recovery.
+       */
+      recovery_s: number | null;
+      /** Level */
+      level: ('restored' | 'normal' | 'stressful') | null;
     };
     /**
      * DailySummaryResponse
@@ -1892,7 +1982,7 @@ export interface components {
        * Source
        * @enum {string}
        */
-      source: 'garmin' | 'withings';
+      source: 'garmin' | 'oura' | 'withings';
       steps: components['schemas']['DailyStepsResponse'] | null;
       floors: components['schemas']['DailyFloorsResponse'] | null;
       calories: components['schemas']['DailyCaloriesResponse'] | null;
@@ -1905,6 +1995,33 @@ export interface components {
       /** @description The night that ended on that day. */
       sleep: components['schemas']['DailySleepResponse'] | null;
       weight: components['schemas']['DailyWeightResponse'] | null;
+      bedtime: components['schemas']['DailyBedtimeResponse'] | null;
+      readiness: components['schemas']['DailyReadinessResponse'] | null;
+      resilience: components['schemas']['DailyResilienceResponse'] | null;
+      movement: components['schemas']['DailyMovementResponse'] | null;
+      cardio: components['schemas']['DailyCardioResponse'] | null;
+      /** @description What the user declared to the source. */
+      profile: components['schemas']['DailyProfileResponse'] | null;
+      /** Tags */
+      tags: components['schemas']['DailyTagResponse'][];
+      /** Rest Mode */
+      rest_mode: boolean;
+    };
+    /** DailyTagResponse */
+    DailyTagResponse: {
+      /**
+       * Name
+       * @description Empty for a tag of the source, which has a code.
+       */
+      name: string;
+      /** Code */
+      code: string;
+      /** Comment */
+      comment: string;
+      /** Start Time */
+      start_time: string | null;
+      /** End Time */
+      end_time: string | null;
     };
     /** DailyWeightResponse */
     DailyWeightResponse: {
@@ -2611,7 +2728,18 @@ export interface components {
       | 'nerve_response_score'
       | 'skin_conductance'
       | 'body_temperature'
-      | 'skin_temperature';
+      | 'skin_temperature'
+      | 'readiness_score'
+      | 'activity_score'
+      | 'hrv'
+      | 'sleeping_heart_rate'
+      | 'sleep_efficiency'
+      | 'sleep_latency'
+      | 'temperature_deviation'
+      | 'stress_minutes'
+      | 'recovery_minutes'
+      | 'vo2_max'
+      | 'breathing_disturbance';
     /** MetricPointResponse */
     MetricPointResponse: {
       /**
@@ -2625,7 +2753,7 @@ export interface components {
        * Source
        * @description None if typed.
        */
-      source: ('garmin' | 'withings') | null;
+      source: ('garmin' | 'oura' | 'withings') | null;
     };
     /** MetricSeriesResponse */
     MetricSeriesResponse: {
@@ -2890,7 +3018,7 @@ export interface components {
        * Source
        * @enum {string}
        */
-      source: 'garmin' | 'withings';
+      source: 'garmin' | 'oura' | 'withings';
       /** Values */
       values: {
         [key: string]: number;
@@ -6859,7 +6987,7 @@ export interface operations {
         'x-csrf-token'?: string;
       };
       path: {
-        source: 'garmin' | 'withings';
+        source: 'garmin' | 'oura' | 'withings';
       };
       cookie?: never;
     };
@@ -7037,7 +7165,7 @@ export interface operations {
         'x-csrf-token'?: string;
       };
       path: {
-        source: 'garmin' | 'withings';
+        source: 'garmin' | 'oura' | 'withings';
       };
       cookie?: never;
     };
@@ -7122,7 +7250,7 @@ export interface operations {
         'x-csrf-token'?: string;
       };
       path: {
-        source: 'withings';
+        source: 'oura' | 'withings';
       };
       cookie?: never;
     };
@@ -7213,7 +7341,7 @@ export interface operations {
         'x-csrf-token'?: string;
       };
       path: {
-        source: 'withings';
+        source: 'oura' | 'withings';
       };
       cookie?: never;
     };
@@ -7300,7 +7428,7 @@ export interface operations {
         'x-csrf-token'?: string;
       };
       path: {
-        source: 'withings';
+        source: 'oura' | 'withings';
       };
       cookie?: never;
     };
@@ -7387,7 +7515,7 @@ export interface operations {
         'x-csrf-token'?: string;
       };
       path: {
-        source: 'withings';
+        source: 'oura' | 'withings';
       };
       cookie?: never;
     };
@@ -7472,7 +7600,7 @@ export interface operations {
         'x-csrf-token'?: string;
       };
       path: {
-        source: 'garmin' | 'withings';
+        source: 'garmin' | 'oura' | 'withings';
       };
       cookie?: never;
     };

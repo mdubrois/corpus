@@ -15,6 +15,7 @@ import MedicationsPage from './features/medications/MedicationsPage';
 import MetricsPage from './features/metrics/MetricsPage';
 import OverviewPage from './features/overview/OverviewPage';
 import TimelinePage from './features/timeline/TimelinePage';
+import OuraReturnPage from './features/trackers/OuraReturnPage';
 import WithingsReturnPage from './features/trackers/WithingsReturnPage';
 import { queryClient } from './shared/api/queryClient';
 import { useTheme } from './shared/theme/useTheme';
@@ -29,6 +30,14 @@ export function AppRoutes() {
         element={
           <RequireSession>
             <CalendarReturnPage />
+          </RequireSession>
+        }
+      />
+      <Route
+        path="/oura"
+        element={
+          <RequireSession>
+            <OuraReturnPage />
           </RequireSession>
         }
       />

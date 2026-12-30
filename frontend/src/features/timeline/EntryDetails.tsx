@@ -2,7 +2,7 @@ import { ArrowLeft } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { Entry } from '../../shared/api/types';
+import type { Entry, Metric } from '../../shared/api/types';
 import { formatDate, formatDay, formatList, formatNumber } from '../../shared/i18n/format';
 import Dialog from '../../shared/ui/Dialog';
 import { LoadError, Loading } from '../../shared/ui/States';
@@ -155,6 +155,12 @@ function Fields({ entry }: { entry: Exclude<Entry, { kind: 'analysis' }> }) {
   );
 }
 
+/** Readable words from the code of a tag of Oura, which only exists in English. */
+const tagName = (code: string) => {
+  const words = code.replace(/^(tag_)?(generic_)?/, '').replaceAll('_', ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
 type Row = [name: string, value: string | false | null | undefined];
 
 function useRows(): (entry: Exclude<Entry, { kind: 'analysis' }>) => Row[] {
@@ -173,6 +179,14 @@ function useRows(): (entry: Exclude<Entry, { kind: 'analysis' }>) => Row[] {
     const text = known.map(([name, value]) => `${name} ${formatNumber(value || 0)}`).join(' · ');
     return text && `${text} ${unit}`.trim();
   };
+
+  /** One value of a known metric, with its unit. */
+  const measured = (metric: Metric, value: number | null | undefined, digits = 0) =>
+    value != null &&
+    `${formatNumber(toDisplayed(metric, value, system), digits)} ${unitOf(metric)}`;
+  /** A time of the local clock, from seconds after midnight. */
+  const clock = (seconds: number) =>
+    new Date(Date.UTC(2000, 0, 1) + seconds * 1000).toISOString().slice(11, 16);
 
   const inMinutes = (seconds: number | null | undefined) => seconds != null && seconds / 60;
   const minutes = (seconds: number | null | undefined) =>
@@ -286,6 +300,8 @@ function useRows(): (entry: Exclude<Entry, { kind: 'analysis' }>) => Row[] {
             t('details.bodyBatteryChange'),
             entry.body_battery_change != null && formatNumber(entry.body_battery_change),
           ],
+          [t('metric.hrv'), measured('hrv', entry.average_hrv_ms)],
+          [t('details.mood'), entry.mood && t(`mood.${entry.mood}`)],
         ];
       }
       case 'appointment':
@@ -304,6 +320,7 @@ function useRows(): (entry: Exclude<Entry, { kind: 'analysis' }>) => Row[] {
         const { heart_rate: heart, intensity_minutes: intensity, body_battery: battery } = entry;
         const [min, max, average] = [t('details.min'), t('details.max'), t('details.average')];
         const resting = t('details.resting');
+        const { bedtime, readiness, resilience, movement, cardio, profile, tags } = entry;
         return [
           [t('details.source'), t(`sources.${entry.source}`)],
           [t('metric.steps'), steps?.count != null && formatNumber(steps.count)],
@@ -399,6 +416,73 @@ function useRows(): (entry: Exclude<Entry, { kind: 'analysis' }>) => Row[] {
             t('metric.weight'),
             weight?.weight_kg != null &&
               `${formatNumber(toDisplayed('weight', weight.weight_kg, system), 1)} ${unitOf('weight')}`,
+          ],
+          [t('metric.sleep_efficiency'), measured('sleep_efficiency', sleep?.efficiency_pct)],
+          [t('metric.sleep_latency'), minutes(sleep?.latency_s)],
+          [
+            t('metric.sleeping_heart_rate'),
+            measured('sleeping_heart_rate', sleep?.average_heart_rate_bpm),
+          ],
+          [t('metric.hrv'), measured('hrv', sleep?.average_hrv_ms)],
+          [
+            t('details.restlessPeriods'),
+            sleep?.restless_periods != null && formatNumber(sleep.restless_periods),
+          ],
+          [t('details.bedtimeAdvice'), bedtime?.advice && t(`bedtimeAdvice.${bedtime.advice}`)],
+          [
+            t('details.bestBedtime'),
+            bedtime?.earliest_s != null &&
+              bedtime.latest_s != null &&
+              t('details.nightTimes', {
+                start: clock(bedtime.earliest_s),
+                end: clock(bedtime.latest_s),
+              }),
+          ],
+          [t('metric.readiness_score'), measured('readiness_score', readiness?.score)],
+          [
+            t('metric.temperature_deviation'),
+            measured('temperature_deviation', readiness?.temperature_deviation_c, 1),
+          ],
+          [
+            t('details.temperatureTrend'),
+            measured('temperature_deviation', readiness?.temperature_trend_c, 1),
+          ],
+          [t('details.resilience'), resilience?.level && t(`resilience.${resilience.level}`)],
+          [t('details.stressLevel'), stress?.level && t(`stressLevel.${stress.level}`)],
+          [t('metric.stress_minutes'), minutes(stress?.high_s)],
+          [t('metric.recovery_minutes'), minutes(stress?.recovery_s)],
+          [t('metric.activity_score'), measured('activity_score', movement?.score)],
+          [t('details.sedentary'), minutes(movement?.sedentary_s)],
+          [t('metric.vo2_max'), measured('vo2_max', cardio?.vo2_max, 1)],
+          [t('metric.vascular_age'), measured('vascular_age', cardio?.vascular_age)],
+          [
+            t('metric.pulse_wave_velocity'),
+            measured('pulse_wave_velocity', cardio?.pulse_wave_velocity_mps, 1),
+          ],
+          [
+            t('metric.breathing_disturbance'),
+            measured('breathing_disturbance', spo2?.breathing_disturbance_index),
+          ],
+          [t('details.restMode'), entry.rest_mode && t('details.restModeOn')],
+          [
+            t('details.tags'),
+            tags
+              .map(({ name, code, comment }) =>
+                [name || tagName(code), comment].filter(Boolean).join(' : '),
+              )
+              .join('\n'),
+          ],
+          [
+            t('details.profile'),
+            profile &&
+              [
+                profile.age != null && `${formatNumber(profile.age)} ${t('unit.vascular_age')}`,
+                profile.biological_sex && t(`biologicalSex.${profile.biological_sex}`),
+                measured('height', profile.height_cm),
+                measured('weight', profile.weight_kg, 1),
+              ]
+                .filter(Boolean)
+                .join(' · '),
           ],
         ];
       }

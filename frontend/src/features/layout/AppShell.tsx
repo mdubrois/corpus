@@ -29,6 +29,7 @@ import Avatar from '../preferences/Avatar';
 import SettingsDialog from '../settings/SettingsDialog';
 import SyncFailure from '../trackers/SyncFailure';
 import { useGarminSync } from '../trackers/useGarmin';
+import { useOuraSync } from '../trackers/useOura';
 import { useWithingsSync } from '../trackers/useWithings';
 import { ShellContext, type EntryOptions } from './shellContext';
 import { useSidebar } from './useSidebar';
@@ -77,6 +78,8 @@ export default function AppShell() {
   const consented = session?.consents.health_storage ?? false;
 
   const { mutate: syncGarmin, error: syncError, reset: dismissSync } = useGarminSync(consented);
+  const oura = useOuraSync(consented);
+  const { mutate: syncOura } = oura;
   const withings = useWithingsSync(consented);
   const { mutate: syncWithings } = withings;
   const calendar = useCalendarSync(
@@ -98,10 +101,11 @@ export default function AppShell() {
       openEntry: (options = {}) => setForm(options),
       notify: (text: string) => setNotice({ text, path: pathname }),
       syncGarmin: () => syncGarmin(),
+      syncOura: () => syncOura(),
       syncWithings: () => syncWithings(),
       syncCalendar: () => syncCalendar(),
     }),
-    [pathname, syncGarmin, syncWithings, syncCalendar],
+    [pathname, syncGarmin, syncOura, syncWithings, syncCalendar],
   );
 
   return (
@@ -268,7 +272,19 @@ export default function AppShell() {
           onClose={dismissSync}
         />
       )}
-      {withings.error && !syncError && (
+      {oura.error && !syncError && (
+        <SyncFailure
+          source="oura"
+          error={oura.error}
+          onRetry={() => syncOura()}
+          onSettings={() => {
+            oura.reset();
+            showSettings('connectors');
+          }}
+          onClose={oura.reset}
+        />
+      )}
+      {withings.error && !syncError && !oura.error && (
         <SyncFailure
           source="withings"
           error={withings.error}
@@ -280,7 +296,7 @@ export default function AppShell() {
           onClose={withings.reset}
         />
       )}
-      {calendar.error && !syncError && !withings.error && (
+      {calendar.error && !syncError && !oura.error && !withings.error && (
         <SyncFailure
           source="calendar"
           error={calendar.error}

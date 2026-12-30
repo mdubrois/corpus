@@ -33,10 +33,15 @@ from app.domain.records import (
     MAX_UNIT,
     PIN_RANGE,
     AppointmentCategory,
+    BedtimeAdvice,
+    BiologicalSex,
     BodyZone,
     DocumentType,
     Metric,
+    Mood,
+    ResilienceLevel,
     Sport,
+    StressLevel,
 )
 
 
@@ -348,10 +353,10 @@ class FoodSupplementResponse(_Entry):
     end_date: date | None
 
 
-TrackerSourceId = Literal["garmin", "withings"]
+TrackerSourceId = Literal["garmin", "oura", "withings"]
 KeyTrackerId = Literal["garmin"]
 """Connected with a key that the user types."""
-OAuthTrackerId = Literal["withings"]
+OAuthTrackerId = Literal["oura", "withings"]
 """Connected by signing in there."""
 
 
@@ -383,6 +388,8 @@ class ActivityResponse(_Entry):
     moderate_minutes: int | None
     vigorous_minutes: int | None
     body_battery_change: int | None
+    average_hrv_ms: int | None
+    mood: Mood | None
 
 
 class AppointmentResponse(_Entry):
@@ -463,6 +470,9 @@ class DailyIntensityMinutesResponse(Response):
 class DailyStressResponse(Response):
     average: int | None
     max: int | None
+    high_s: int | None = Field(description="Time in high stress.")
+    recovery_s: int | None = Field(description="Time in high recovery.")
+    level: StressLevel | None
 
 
 class DailyBodyBatteryResponse(Response):
@@ -481,6 +491,7 @@ class DailyRespirationResponse(Response):
 class DailySpo2Response(Response):
     average_pct: int | None
     min_pct: int | None
+    breathing_disturbance_index: int | None
 
 
 class DailySleepResponse(Response):
@@ -494,10 +505,57 @@ class DailySleepResponse(Response):
     awake_count: int | None
     nap_s: int | None
     score: int | None
+    efficiency_pct: int | None
+    latency_s: int | None
+    average_heart_rate_bpm: int | None
+    average_hrv_ms: int | None
+    restless_periods: int | None
 
 
 class DailyWeightResponse(Response):
     weight_kg: float | None
+
+
+class DailyBedtimeResponse(Response):
+    advice: BedtimeAdvice | None
+    earliest_s: int | None = Field(description="From midnight; negative if before.")
+    latest_s: int | None
+
+
+class DailyReadinessResponse(Response):
+    score: int | None
+    temperature_deviation_c: float | None
+    temperature_trend_c: float | None
+
+
+class DailyResilienceResponse(Response):
+    level: ResilienceLevel | None
+
+
+class DailyMovementResponse(Response):
+    score: int | None
+    sedentary_s: int | None
+
+
+class DailyCardioResponse(Response):
+    vo2_max: float | None
+    vascular_age: int | None
+    pulse_wave_velocity_mps: float | None
+
+
+class DailyProfileResponse(Response):
+    age: int | None
+    height_cm: float | None
+    weight_kg: float | None
+    biological_sex: BiologicalSex | None
+
+
+class DailyTagResponse(Response):
+    name: str = Field(description="Empty for a tag of the source, which has a code.")
+    code: str
+    comment: str
+    start_time: datetime | None
+    end_time: datetime | None
 
 
 class DailySummaryResponse(Response):
@@ -522,6 +580,16 @@ class DailySummaryResponse(Response):
         description="The night that ended on that day."
     )
     weight: DailyWeightResponse | None
+    bedtime: DailyBedtimeResponse | None
+    readiness: DailyReadinessResponse | None
+    resilience: DailyResilienceResponse | None
+    movement: DailyMovementResponse | None
+    cardio: DailyCardioResponse | None
+    profile: DailyProfileResponse | None = Field(
+        description="What the user declared to the source."
+    )
+    tags: list[DailyTagResponse]
+    rest_mode: bool
 
 
 class ReadingResponse(Response):

@@ -60,6 +60,17 @@ export const deviceMetrics: ReadonlySet<Metric> = new Set<Metric>([
   'skin_conductance',
   'body_temperature',
   'skin_temperature',
+  'readiness_score',
+  'activity_score',
+  'hrv',
+  'sleeping_heart_rate',
+  'sleep_efficiency',
+  'sleep_latency',
+  'temperature_deviation',
+  'stress_minutes',
+  'recovery_minutes',
+  'vo2_max',
+  'breathing_disturbance',
 ]);
 
 const heart = {
@@ -118,6 +129,17 @@ export const metricStyles: Record<
   skin_conductance: { icon: Zap, ...rest },
   body_temperature: { icon: Thermometer, ...heart, digits: 1 },
   skin_temperature: { icon: Thermometer, ...heart, digits: 1 },
+  readiness_score: { icon: BatteryCharging, ...rest },
+  activity_score: { icon: Star, ...effort },
+  hrv: { icon: Activity, ...heart },
+  sleeping_heart_rate: { icon: HeartPulse, ...heart },
+  sleep_efficiency: { icon: Percent, ...rest },
+  sleep_latency: { icon: AlarmClock, ...rest },
+  temperature_deviation: { icon: Thermometer, ...heart, digits: 1 },
+  stress_minutes: { icon: Gauge, ...rest },
+  recovery_minutes: { icon: BatteryCharging, ...rest },
+  vo2_max: { icon: Wind, ...effort },
+  breathing_disturbance: { icon: Wind, ...heart },
 };
 
 /** Same limits as METRIC_BOUNDS in the backend, which has the last word. */
@@ -158,4 +180,15 @@ export const metricLimits: Record<Metric, { min: number; max: number; step: numb
   skin_conductance: { min: 0, max: 500, step: 1 },
   body_temperature: { min: 33, max: 45, step: 0.1 },
   skin_temperature: { min: 20, max: 45, step: 0.1 },
+  readiness_score: { min: 0, max: 100, step: 1 },
+  activity_score: { min: 0, max: 100, step: 1 },
+  hrv: { min: 1, max: 500, step: 1 },
+  sleeping_heart_rate: { min: 20, max: 250, step: 1 },
+  sleep_efficiency: { min: 0, max: 100, step: 1 },
+  sleep_latency: { min: 0, max: 1440, step: 1 },
+  temperature_deviation: { min: -10, max: 10, step: 0.1 },
+  stress_minutes: { min: 0, max: 1440, step: 1 },
+  recovery_minutes: { min: 0, max: 1440, step: 1 },
+  vo2_max: { min: 1, max: 100, step: 1 },
+  breathing_disturbance: { min: 0, max: 100, step: 1 },
 };

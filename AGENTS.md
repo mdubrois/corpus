@@ -10,7 +10,7 @@ Corpus aims to give users a complete, private, and understandable view of their 
 - Authentication via Google OAuth.
 - Centralized storage of all health data in a single digital twin (one per user), pseudonymized: the user's identity (name, email) is never directly associated with their health data.
 - Import of health data from multiple sources (wearables, apps, lab results, medical files).
-- Integration with fitness trackers and smartwatches (Garmin and Withings, others later such as Apple Health, Fitbit, Oura) to continuously collect richer data, with encrypted access tokens.
+- Integration with fitness trackers and smartwatches (Garmin, Oura and Withings, others later such as Apple Health, Fitbit) to continuously collect richer data, with encrypted access tokens.
 - Upload and storage of medical documents and imaging (MRI, CT scan, X-ray, ultrasound, blood tests, reports) as images, image sequences or PDF, linked to appointments and conditions, and anonymized in the browser before they are sent, and searchable by the text read in them (see [docs/documents.md](./docs/documents.md)). A medical test is an appointment with a category such as MRI or blood test.
 - Visualization of health data as interactive charts (trends over time, comparisons, ranges, anomalies).
 - Health agent (AI) that analyzes the collected data and documents to detect problems, explain findings in plain language, and suggest follow-up questions for a medical professional.
@@ -53,7 +53,9 @@ Corpus aims to give users a complete, private, and understandable view of their 
 
 Trackers and smartwatches (Garmin first) feed the digital twin with continuous data: activities (without GPS tracks), heart rate and HRV, sleep, Body Battery and stress, steps, VO2 Max and training load, SpO2, weight, and menstrual cycle data. Each source is a pluggable connector with encrypted credentials, and data is normalized into a common schema.
 
-Withings gives body composition, blood pressure, cardiovascular and nerve health, and temperature. Garmin and Withings can copy each other's data: all of it is stored, and `domain/sources.py` says which source wins for each metric when it is read. A Withings account can hold several people: never import before the user has confirmed who they are.
+Withings gives body composition, blood pressure, cardiovascular and nerve health, and temperature. Oura gives sleep, readiness, stress, activity, cardio, tags and sessions, never the ring model nor its battery.
+
+The sources can copy each other's data: all of it is stored, and `domain/sources.py` says which source wins for each metric when it is read. A Withings account can hold several people: never import before the user has confirmed who they are.
 
 Details: [docs/trackers.md](./docs/trackers.md)
 

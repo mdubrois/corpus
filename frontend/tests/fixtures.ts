@@ -65,6 +65,9 @@ export const garminOn: TrackerStatus = {
   last_synced_at: '2026-01-15T12:00:00Z',
 };
 
+export const ouraOff: TrackerStatus = garminOff;
+export const ouraOn: TrackerStatus = { ...garminOn, key_ending: null };
+
 export const withingsOff: TrackerStatus = garminOff;
 export const withingsOn: TrackerStatus = { ...garminOn, key_ending: null };
 export const withingsAsks: TrackerStatus = {
@@ -111,8 +114,34 @@ export const garminDay: Entry = {
     awake_count: 2,
     nap_s: null,
     score: 81,
+    efficiency_pct: null,
+    latency_s: null,
+    average_heart_rate_bpm: null,
+    average_hrv_ms: null,
+    restless_periods: null,
   },
   weight: { weight_kg: 70.5 },
+  bedtime: null,
+  readiness: null,
+  resilience: null,
+  movement: null,
+  cardio: null,
+  profile: null,
+  tags: [],
+  rest_mode: false,
+};
+
+export const ouraDay: Entry = {
+  ...garminDay,
+  id: '00000000-0000-4000-8000-000000000006',
+  source: 'oura',
+  weight: null,
+  bedtime: { advice: 'earlier_bedtime', earliest_s: -5400, latest_s: 1800 },
+  readiness: { score: 77, temperature_deviation_c: -0.2, temperature_trend_c: null },
+  resilience: { level: 'solid' },
+  profile: { age: 40, height_cm: 175, weight_kg: 70.5, biological_sex: 'female' },
+  tags: [{ name: '', code: 'tag_generic_coffee', comment: '', start_time: null, end_time: null }],
+  rest_mode: true,
 };
 
 /** Values that only an imported activity has. */
@@ -134,6 +163,8 @@ export const typedActivity = {
   moderate_minutes: null,
   vigorous_minutes: null,
   body_battery_change: null,
+  average_hrv_ms: null,
+  mood: null,
 };
 
 export const calendarOff: CalendarStatus = { connected: false, last_synced_at: null };
