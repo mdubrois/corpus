@@ -3,6 +3,7 @@ program), on Postgres. Only the model is made up. Needs TEST_DATABASE_URL."""
 
 # system imports
 import asyncio
+import base64
 import json
 import os
 import uuid
@@ -11,12 +12,15 @@ from pathlib import Path
 from typing import Any
 
 # third-party imports
+import httpx
 import pytest
 from dotty import InferenceReply, InferenceRequest, ModelRef, ToolCall
 from dotty.domain.usage import TokenUsage
 from dotty.postgres import schema_sql
 
-from app.adapters.outbound.agent.inference import progress
+from app.adapters.outbound.agent import investigation
+from app.adapters.outbound.agent.images import DocumentImages
+from app.adapters.outbound.agent.inference import ThinkingModel, progress
 from app.adapters.outbound.agent.investigation import DottyInvestigator
 
 # local imports
@@ -40,8 +44,15 @@ from app.domain.investigation import (
     ThoughtWritten,
     Turn,
 )
-from app.domain.records import BodyZone, HealthRecord, Investigation, Symptom
-from tests.support import T0, FakeClock
+from app.domain.records import (
+    BodyZone,
+    Document,
+    DocumentType,
+    HealthRecord,
+    Investigation,
+    Symptom,
+)
+from tests.support import T0, FakeClock, FakePictures, picture
 
 DSN = os.environ.get("TEST_DATABASE_URL", "")
 API_KEY = "made-up-key"  # gitleaks:allow
@@ -130,9 +141,24 @@ class FakeModel:
         return 100_000
 
 
+class RecordingModel(ThinkingModel):
+    """The real one, that remembers what Dotty gave it."""
+
+    def __init__(self, *arguments: Any) -> None:
+        super().__init__(*arguments)
+        self.asked: list[InferenceRequest] = []
+
+    async def complete(
+        self, request: InferenceRequest, on_text: Callable[[str], None]
+    ) -> InferenceReply:
+        self.asked.append(request)
+        return await super().complete(request, on_text)
+
+
 class Setup:
     def __init__(self) -> None:
-        self.model = FakeModel()
+        self.model: Any = FakeModel()
+        self.pictures = FakePictures()
         self.store = PostgresRecordStore(create_engine(DSN))
         self.keys = MasterKeys({1: b"k" * 32})
         self.health = EncryptedHealthRepository(self.store, self.keys)
@@ -146,6 +172,7 @@ class Setup:
             database_url=DSN,
             store=self.store,
             master_keys=self.keys,
+            pictures=self.pictures,
             timeout_seconds=timeout_seconds,
             inference=self.model,
         )
@@ -282,6 +309,89 @@ async def test_options_become_branches_that_keep_their_own_discussion(
     sent = str([message.content for message in setup.model.asked[-1].messages])
     assert "set aside another branch of this discussion, about: Tendinopathy" in sent
     assert "Look into this option: Tendinopathy" not in sent  # told, not copied
+
+
+async def test_the_agent_sees_images_that_are_never_written(setup: Setup) -> None:
+    account, symptom_id = await setup.account()
+    twin_id, scan_id = account.twin_id, str(uuid.uuid4())
+    scan = Document(
+        name="IRM", mime_type=DocumentType.PNG, sizes=[1], file_id="f", ready=True
+    )
+    await setup.health.add(
+        twin_id,
+        HealthRecord(id=scan_id, data=scan, created_by=twin_id, updated_by=twin_id),
+    )
+    pixels = picture()
+    setup.pictures.documents = {(twin_id, scan_id): (DocumentType.PNG, {1: pixels})}
+    options = FakeModel._options({"name": "Seen", "id": scan_id})
+    call = {"name": "view_document", "arguments": f'{{"document_id": "{scan_id}"}}'}
+    deltas = [
+        {"tool_calls": [{"index": 0, "id": "c", "function": call}]},
+        {"content": options},
+    ]
+    sent: list[Any] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        delta = deltas[len(sent)]
+        sent.append(json.loads(request.content))
+        chunk = {"choices": [{"delta": delta, "finish_reason": "stop"}]}
+        return httpx.Response(200, text=f"data: {json.dumps(chunk)}\n\n")
+
+    images = DocumentImages(setup.pictures, twin_id)
+    setup.model = RecordingModel(httpx.MockTransport(answer), images)
+    service = setup.new_service(setup.new_investigator())
+    record = await service.create(account, symptom_id, "Why?")
+    _, [turn] = await setup.progress(account, record.id, service)
+
+    encoded = base64.b64encode(pixels).decode()
+    [*_, last] = sent[1]["messages"]
+    assert last["role"] == "tool"
+    assert last["content"][-1]["image_url"]["url"].endswith(encoded)
+    source = Source("IRM", scan_id)
+    assert turn.steps == [Step("read", tool="view_document", sources=[source])]
+    assert turn.options[0].evidence == [scan_id]
+    # What Dotty keeps, and gives back for the next step, has the numbers only.
+    [*_, kept] = setup.model.asked[1].messages
+    assert json.loads(kept.content) == {
+        "id": scan_id,
+        "name": "IRM",
+        "images": [1],
+        "total": 1,
+    }
+
+
+async def test_an_earlier_discussion_gets_the_tools_of_today(
+    setup: Setup, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    design = json.loads(investigation._GRAPH.read_text())
+    nodes = {node["name"]: node["inputs"] for node in design["nodes"]}
+    rules = nodes["instructions"]["text"]
+    del nodes["journal_tools"]["side_effects"]["view_document"]
+    nodes["instructions"]["text"] = "Earlier rules"
+    earlier = tmp_path / "investigation.json"
+    earlier.write_text(json.dumps(design))
+    with monkeypatch.context() as patch:
+        patch.setattr(investigation, "_GRAPH", earlier)
+        account, record_id = await setup.started()
+        await setup.service.ask(account, record_id, FIRST_TURN, "Before?")
+        before = await setup.answers(account, record_id)
+    assert setup.model.asked[-1].messages[0].content == "Earlier rules"
+    calls = len(setup.model.asked)
+
+    for number, parent in enumerate(("turn_2", "turn_3"), start=1):
+        await setup.service.ask(account, record_id, parent, "And now?")
+        after = await setup.answers(account, record_id)
+        assert len(setup.model.asked) == calls + number  # nothing is paid again
+        assert after[:2] == before
+        request = setup.model.asked[-1]
+        effects = {tool.name: tool.side_effects for tool in request.tools}
+        assert effects["view_document"] == "read_only"
+        system = [m.content for m in request.messages if m.role == "system"]
+        assert system == [rules]
+
+    await setup.service.draft_note(account, record_id, "turn_4")
+    tools = {tool.name: tool.side_effects for tool in setup.model.asked[-1].tools}
+    assert tools == effects
 
 
 async def test_a_note_of_a_branch_is_cooked_once(setup: Setup) -> None:

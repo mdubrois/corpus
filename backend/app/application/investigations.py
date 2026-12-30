@@ -11,6 +11,7 @@ from dataclasses import replace
 from typing import Any
 
 # local imports
+from app.application.journal import VIEW_TOOL
 from app.application.ports.health import HealthRepository
 from app.application.ports.investigation import Investigator
 from app.application.ports.system import Clock
@@ -54,7 +55,7 @@ _NOTE_LINKS = {
     "food_supplement": "food_supplement_ids",
 }
 """Kinds of entries that a note can link to, and the field that does it."""
-_OPENING_TOOLS = {"read_entry", "read_document"}
+_OPENING_TOOLS = {"read_entry", "read_document", VIEW_TOOL}
 """Listing or searching is not relying on what was found."""
 
 

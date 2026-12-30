@@ -78,6 +78,7 @@ Read [docs/investigations.md](./docs/investigations.md) before any work on this:
 - An **investigation** starts from one symptom, condition or appointment. Each question, with its reasoning (**steps**), answer and **options**, is a **turn**. Two turns after the same parent are two **branches**. A branch can be merged into others: it is set aside, and they are told that it is no longer relevant. An option is a lead for the doctor; a symptom becomes a condition only once a doctor finds the diagnosis.
 - [Dotty](https://github.com/mdubrois/dotty) is the AI engine: one encrypted cook graph per investigation, which holds the whole history, in the Postgres schema `dotty`. A health record with the same id holds the discussion to show and export. Designs are JSON files in `backend/app/graph/`. Only outbound adapters import `dotty`.
 - The model reads the data of one twin through a read-only MCP server (FastMCP, stdio).
+- The model can look at the images of documents. They are attached when a request is sent (`adapters/outbound/agent/images.py`): never write them in the cook graph.
 - The model can search the web. Its instructions forbid details about the person in searches: keep that rule.
 - Adding a turn and answering it are two requests: a question is saved before the model is asked.
 

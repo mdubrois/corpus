@@ -34,7 +34,7 @@ The recognition engine, its language files and the PDF reader are served by the 
 3. **Keep.** The user unticks the series that are not needed. A series of more than 500 images becomes several documents.
 4. **Convert.** Each image is drawn with the contrast that the file asks for, then goes through the steps above. The name and birth date on the disc, which can differ from the account, are also searched for in the pictures. Nothing else is taken from the file but the kind of test, the names of the study and series, and the date, which prefill the form.
 
-These documents are announced with `has_text: false`: their images are **not sent to the AI** to be read, so they are found by their name only.
+These documents are announced with `has_text: false`: their images are **not sent to the AI** to read their text, so they are found by their name only. The health agent can still [look at them](investigations.md#looking-at-images) during a discussion.
 
 | Read | Not read: counted and told to the user |
 | --- | --- |
@@ -70,7 +70,7 @@ All of this stays on the device and needs no consent. Recognition can make mista
 
 So that documents can be searched by their content, Claude Sonnet (`AI_DOCUMENT_MODEL`), called through [OpenRouter](health-agent.md#openrouter), transcribes them. This needs `OPENROUTER_API_KEY` and the user's AI consent.
 
-- **Not for discs.** The images of an [imaging CD](#importing-an-imaging-cd) are never sent.
+- **Not for discs.** The images of an [imaging CD](#importing-an-imaging-cd) are not sent for this.
 - **When.** The page asks for it (`POST /documents/{id}/text`) once a document is saved, and does not wait. If that fails, or for documents saved earlier, the Documents page offers a button.
 - **What is sent.** The anonymised content only: no name, description, link or identifier. A PDF is cut into requests of 5 pages, images are sent 5 at a time.
 - **Limits.** The first 100 pages or images. An image over 7 MB is left out. The document then says that the search does not cover all of it. A document is read once.
@@ -112,4 +112,4 @@ If the related words or the vector of the search cannot be had, the other is sti
 
 - **Export:** the files are in the archive, next to the records.
 - **Deletion:** of a document, or of the account, deletes its files first.
-- **AI:** documents are sent to Claude to read their text, their text to Voyage AI, which may keep it, to embed it, and searches with the AI button, with excerpts of the documents found, to Claude and Voyage AI (above), without the user's name or email. Neither they nor their text are sent to the health agent.
+- **AI:** documents are sent to Claude to read their text, their text to Voyage AI, which may keep it, to embed it, and searches with the AI button, with excerpts of the documents found, to Claude and Voyage AI (above), without the user's name or email. During an [investigation](investigations.md), the health agent reads the text of the documents and looks at the images that it finds useful, through OpenRouter, with a model that has no provider with zero retention.

@@ -1,6 +1,6 @@
 # Health Agent
 
-- The agent is meant to analyze structured data (metrics, lab values, tracker data) and unstructured data (reports, imaging). For now it does not receive appointments, medical tests or [documents](documents.md).
+- The agent is meant to analyze structured data (metrics, lab values, tracker data) and unstructured data (reports, imaging). The analysis of the last 90 days does not receive appointments, medical tests or [documents](documents.md). [Investigations](investigations.md) do, [images](investigations.md#looking-at-images) included.
 - It can cross-reference tracker trends (e.g. resting heart rate, HRV, sleep) with medical documents and manual entries.
 - The agent is an assistive tool, **not** a medical device and **not** a substitute for a professional diagnosis. Every analysis must display a clear disclaimer.
 - For the body view, the agent maps a selected point or area to a standard anatomical name (using a consistent anatomical vocabulary), and may suggest possible related structures. Pain history per zone is tracked over time and shown on the body view (e.g. heatmap).

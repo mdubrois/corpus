@@ -8,11 +8,15 @@ end. The requests to the model are billed by OpenRouter.
 
 # system imports
 import asyncio
+import io
 import os
 import sys
 import uuid
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlsplit
+
+# third-party imports
+from PIL import Image, ImageDraw
 
 # local imports
 from app.adapters.outbound.agent.investigation import DottyInvestigator
@@ -23,11 +27,14 @@ from app.adapters.outbound.postgres.stores import PostgresRecordStore
 from app.adapters.outbound.system import SystemClock
 from app.application.investigations import InvestigationService
 from app.domain.account import Account
+from app.domain.errors import NotFound
 from app.domain.investigation import FIRST_TURN, Turn
 from app.domain.records import (
     Activity,
     BodyZone,
     Condition,
+    Document,
+    DocumentType,
     HealthRecord,
     Investigation,
     Note,
@@ -37,6 +44,29 @@ from app.domain.records import (
 )
 
 _LOCAL = {"localhost", "127.0.0.1"}
+
+
+def _photo() -> bytes:
+    """A drawing: a leg, with a red patch on the outside of the knee."""
+    image = Image.new("RGB", (600, 800), "white")
+    draw = ImageDraw.Draw(image)
+    draw.rounded_rectangle((200, 0, 400, 800), 60, fill="#e0b090")
+    draw.ellipse((180, 320, 420, 500), fill="#e8bc9c")
+    draw.ellipse((190, 370, 250, 440), fill="#c03030")
+    output = io.BytesIO()
+    image.save(output, "PNG")
+    return output.getvalue()
+
+
+class _Photo:
+    """The only image that can be seen, whatever its document."""
+
+    async def pictures(
+        self, twin_id: str, record_id: str, numbers: list[int]
+    ) -> tuple[DocumentType, dict[int, bytes]]:
+        if 1 not in numbers:
+            raise NotFound("not_found")
+        return DocumentType.PNG, {1: _photo()}
 
 
 def _entries(now: datetime) -> list[RecordData]:
@@ -65,6 +95,14 @@ def _entries(now: datetime) -> list[RecordData]:
             end_date=(now - timedelta(days=240)).date(),
         ),
         Note(name="New trail shoes", date_time=now - timedelta(days=12)),
+        Document(
+            name="Photo of the knee",
+            mime_type=DocumentType.PNG,
+            sizes=[len(_photo())],
+            file_id="made-up",
+            text="",
+            ready=True,
+        ),
         *runs,
     ]
 
@@ -138,6 +176,7 @@ async def main() -> None:
             database_url=dsn,
             store=store,
             master_keys=keys,
+            pictures=_Photo(),
         )
         service = InvestigationService(
             health=health, investigator=lambda: investigator, clock=SystemClock()

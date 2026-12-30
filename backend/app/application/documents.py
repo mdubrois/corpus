@@ -6,6 +6,7 @@ import asyncio
 from collections.abc import AsyncIterator
 from dataclasses import replace
 from datetime import date, timedelta
+from itertools import accumulate
 
 # local imports
 from app.application.ports.files import DocumentFiles, DocumentReader
@@ -213,7 +214,10 @@ class DocumentService:
     async def _build_index(
         self, twin_id: str, record_id: str, document: Document
     ) -> HealthRecord:
-        assert self._embedder is not None and document.text is not None  # noqa: S101
+        if self._embedder is None:
+            raise Unavailable("reading_disabled")
+        if document.text is None:
+            raise InvalidState("document_incomplete")
         text = document.text
         spans = split_text(text)
         vectors = await self._embedder.embed([text[a:b] for a, b in spans])
@@ -362,7 +366,8 @@ class DocumentService:
         vector: tuple[float, ...],
     ) -> dict[str, tuple[float, Chunk]]:
         """The closest chunk of each document, and its similarity."""
-        assert self._embedder is not None  # noqa: S101
+        if self._embedder is None:
+            raise Unavailable("reading_disabled")
         current = {
             record.id
             for record, document in documents
@@ -393,6 +398,35 @@ class DocumentService:
             start += size
         return files
 
+    async def pictures(
+        self, twin_id: str, record_id: str, numbers: list[int]
+    ) -> tuple[DocumentType, dict[int, bytes]]:
+        """See ``DocumentPictures``. Reads only the parts that hold them."""
+        _, document = await self._get(twin_id, record_id)
+        if not document.ready:
+            raise NotFound("not_found")
+        if document.mime_type is DocumentType.PDF:
+            numbers = [1]
+        ends = list(accumulate(document.sizes, initial=0))
+        spans = {n: (ends[n - 1], ends[n]) for n in numbers if 1 <= n < len(ends)}
+        parts: dict[int, bytes] = {}
+        files = {}
+        for number, (start, end) in spans.items():
+            first, last = start // PART_BYTES, (end - 1) // PART_BYTES
+            for part in range(first, last + 1):
+                if part not in parts:
+                    parts[part] = await self._part(twin_id, document, part)
+            content = b"".join(parts[part] for part in range(first, last + 1))
+            offset = first * PART_BYTES
+            files[number] = content[start - offset : end - offset]
+        return document.mime_type, files
+
+    async def _part(self, twin_id: str, document: Document, number: int) -> bytes:
+        part = await self._files.get(twin_id, document.file_id, number)
+        if part is None:
+            raise Unavailable("documents_unavailable")
+        return part
+
     async def part(self, twin_id: str, record_id: str, number: int) -> bytes:
         _, document = await self._get(twin_id, record_id)
         document.part_size(number)  # refuses a part that does not exist
@@ -404,10 +438,7 @@ class DocumentService:
     async def content(self, twin_id: str, document: Document) -> AsyncIterator[bytes]:
         """The whole content, one part in memory at a time."""
         for number in range(document.part_count):
-            part = await self._files.get(twin_id, document.file_id, number)
-            if part is None:
-                raise Unavailable("documents_unavailable")
-            yield part
+            yield await self._part(twin_id, document, number)
 
     async def update(
         self,

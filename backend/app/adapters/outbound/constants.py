@@ -155,5 +155,11 @@ DOCUMENT_PARALLEL_REQUESTS = 4
 DOCUMENT_MAX_REQUEST_BYTES = 20 * 1024 * 1024
 # Before base64: the API takes 10 MB for an image.
 DOCUMENT_MAX_IMAGE_BYTES = 7 * 1024 * 1024
+# Images that the health agent looks at. Claude refuses larger ones when a request has
+# many, and the whole request must stay small: every step sends them again.
+VIEW_MAX_IMAGES_PER_REQUEST = 24
+VIEW_MAX_IMAGE_SIDE = 1568
+VIEW_MAX_IMAGE_BYTES = 1024 * 1024
+VIEW_JPEG_QUALITY = 90
 # Leaves time to save within the 300 s that the Vercel function may run.
 INVESTIGATION_TIMEOUT_SECONDS = 240

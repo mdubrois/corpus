@@ -1,6 +1,7 @@
 """Test doubles and a small HTTP client that behaves like the frontend."""
 
 # system imports
+import io
 from collections.abc import AsyncIterator
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
@@ -10,6 +11,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 # third-party imports
 from fastapi.testclient import TestClient
 from httpx import Response
+from PIL import Image
 
 from app.adapters.inbound.dependencies import Overrides
 from app.adapters.outbound.files.encrypted import FileStorage
@@ -27,6 +29,7 @@ from app.domain.errors import (
     DomainError,
     InvalidCredential,
     InvalidState,
+    NotFound,
     Unavailable,
 )
 from app.domain.investigation import (
@@ -286,6 +289,30 @@ class FakeReader:
         return DocumentText(self.text)
 
 
+class FakePictures:
+    """Images of documents, by twin and document."""
+
+    def __init__(self) -> None:
+        self.documents: dict[
+            tuple[str, str], tuple[DocumentType, dict[int, bytes]]
+        ] = {}
+        self.asked: list[list[int]] = []
+        self.fails = False
+
+    async def pictures(
+        self, twin_id: str, record_id: str, numbers: list[int]
+    ) -> tuple[DocumentType, dict[int, bytes]]:
+        self.asked.append(numbers)
+        if self.fails:
+            raise Unavailable("documents_unavailable")
+        if (twin_id, record_id) not in self.documents:
+            raise NotFound("not_found")
+        kind, files = self.documents[twin_id, record_id]
+        if kind is DocumentType.PDF:
+            return kind, files
+        return kind, {n: files[n] for n in numbers if n in files}
+
+
 class FakeEmbedder:
     """One axis per subject: texts about the same one are alike."""
 
@@ -509,6 +536,15 @@ def png(*chunks: tuple[bytes, bytes], size: int = 60) -> bytes:
     return b"\x89PNG\r\n\x1a\n" + b"".join(
         len(data).to_bytes(4) + name + data + b"\0" * 4 for name, data in parts
     )
+
+
+def picture(
+    width: int = 8, height: int = 8, kind: str = "PNG", shade: int = 0
+) -> bytes:
+    """An image that can be opened."""
+    output = io.BytesIO()
+    Image.new("L", (width, height), shade).save(output, kind)
+    return output.getvalue()
 
 
 SYMPTOM = {

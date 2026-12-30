@@ -158,6 +158,8 @@ packaging==26.4
     # via fastmcp-slim
 pathable==0.6.0
     # via jsonschema-path
+pillow==13.0.0
+    # via corpus-backend
 platformdirs==4.16.0
     # via fastmcp-slim
 psycopg==3.3.11

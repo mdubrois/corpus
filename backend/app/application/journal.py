@@ -8,7 +8,7 @@ from typing import Any
 # local imports
 from app.application.ports.health import HealthRepository
 from app.application.twin import TwinService
-from app.domain.errors import NotFound
+from app.domain.errors import InvalidInput, NotFound
 from app.domain.records import (
     LINK_KINDS,
     MAX_RECORDS_PER_TWIN,
@@ -16,6 +16,7 @@ from app.domain.records import (
     Analysis,
     DailySummary,
     Document,
+    DocumentType,
     HealthRecord,
     Investigation,
     Note,
@@ -25,6 +26,10 @@ from app.domain.search import find_terms, passage_at
 
 TEXT_PAGE = 8000
 """Characters of a document given at once."""
+VIEW_TOOL = "view_document"
+"""Tool that shows images. They are attached to its answer when it is sent."""
+MAX_VIEWED = 8
+"""Images of a document seen at once."""
 _SHARED = (
     *("name", "description", "category", "zone", "severity"),
     *("date_time", "start_date", "end_date", "start_time", "end_time"),
@@ -134,6 +139,22 @@ class JournalReader:
             "partly_unreadable": document.text is None or document.text_partial,
         }
 
+    async def document_images(
+        self, record_id: str, numbers: list[int] | None = None
+    ) -> dict[str, Any]:
+        """Which images are to be seen, not the images themselves. By default, some of
+        a sequence, from its first to its last, or the first pages of a PDF."""
+        document = await self._document(record_id)
+        answer = {"id": record_id, "name": document.name}
+        if document.mime_type is DocumentType.PDF:
+            # How many pages it has is only known once it is opened.
+            return {**answer, "images": numbers or list(range(1, MAX_VIEWED + 1))}
+        total = len(document.sizes)
+        chosen = [n for n in numbers if n <= total] if numbers else spread(total)
+        if not chosen:
+            raise InvalidInput("no_such_image")
+        return {**answer, "images": chosen, "total": total}
+
     async def _document(self, record_id: str) -> Document:
         record = await self._health.get(self._twin_id, record_id)
         if record is None or not isinstance(record.data, Document):
@@ -141,6 +162,13 @@ class JournalReader:
         if not _is_shared(record):
             raise NotFound("not_found")
         return record.data
+
+
+def spread(total: int, count: int = MAX_VIEWED) -> list[int]:
+    """At most ``count`` numbers from 1 to ``total``, evenly spaced, both included."""
+    if total <= count:
+        return list(range(1, total + 1))
+    return [1 + round(n * (total - 1) / (count - 1)) for n in range(count)]
 
 
 def _is_shared(record: HealthRecord) -> bool:
@@ -163,6 +191,8 @@ def describe(record: HealthRecord) -> dict[str, Any]:
     if isinstance(record.data, Document):
         shared["added_on"] = _day(record.moment)
         shared["characters"] = len(record.data.text or "")
+        if record.data.mime_type is not DocumentType.PDF:
+            shared["images"] = len(record.data.sizes)
     if isinstance(record.data, Note) and (
         record.data.turn_id or record.data.investigation_ids
     ):

@@ -19,6 +19,7 @@ dependencies = [
     "pypdf>=5",
     "dotty[postgres]",
     "fastmcp>=4,<5",
+    "pillow>=12",
 ]
 
 [dependency-groups]

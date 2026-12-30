@@ -14,6 +14,7 @@ const tools = [
   'read_metrics',
   'search_documents',
   'read_document',
+  'view_document',
 ] as const;
 type Tool = (typeof tools)[number];
 /** More than this is counted, not named. */

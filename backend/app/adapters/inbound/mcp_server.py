@@ -26,9 +26,10 @@ from app.adapters.outbound.health_repository import SingleTwinHealthRepository
 from app.adapters.outbound.postgres.connection import create_engine
 from app.adapters.outbound.postgres.stores import PostgresRecordStore
 from app.adapters.outbound.system import SystemClock, SystemSecrets
-from app.application.journal import JournalReader
+from app.application.journal import MAX_VIEWED, JournalReader
 from app.application.twin import TwinService
 from app.domain.errors import DomainError
+from app.domain.records import MAX_SEQUENCE
 
 EntryKind = Literal[
     "condition",
@@ -42,6 +43,7 @@ EntryKind = Literal[
     "document",
 ]
 EntryId = Annotated[str, Field(max_length=36, description="Id given by another tool.")]
+ImageNumber = Annotated[int, Field(ge=1, le=MAX_SEQUENCE)]
 Term = Annotated[str, Field(min_length=3, max_length=100)]
 _READ_ONLY = {"readOnlyHint": True, "openWorldHint": False}
 
@@ -124,6 +126,22 @@ def build_server(journal: JournalReader) -> FastMCP:
         it as `start` to read what follows."""
         with _tool_errors():
             return await journal.document_text(document_id, start)
+
+    @server.tool(annotations=_READ_ONLY)
+    async def view_document(
+        document_id: EntryId,
+        images: Annotated[
+            list[ImageNumber] | None,
+            Field(min_length=1, max_length=MAX_VIEWED, description="Numbers, from 1."),
+        ] = None,
+    ) -> dict[str, Any]:
+        """Look at the images of a document: slices of an MRI or a CT scan, an X-ray, an
+        ultrasound, a photo, or the pages of a PDF. Without `images`, shows some of a
+        sequence, evenly spaced from the first to the last, or the first pages of a PDF.
+        Then ask for the numbers in between where something is to be seen closer. Use
+        `read_document` for what is written: it costs much less."""
+        with _tool_errors():
+            return await journal.document_images(document_id, images)
 
     return server
 

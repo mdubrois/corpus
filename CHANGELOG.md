@@ -4,6 +4,7 @@
 
 ### Added
 
+- Let the health agent look at the images of documents in a discussion: scans, X-rays, photos and PDF pages
 - Import the images of an MRI, CT scan, X-ray or ultrasound from a CD, anonymized in the browser, with nothing to install
 - See every event of the timeline in the calendar, not only appointments, and filter them by type
 - See the calendar by week or by 3 days, with each event at its time

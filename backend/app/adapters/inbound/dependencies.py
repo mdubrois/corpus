@@ -59,7 +59,7 @@ from app.application.documents import DocumentService
 from app.application.export import ExportService
 from app.application.investigations import InvestigationService
 from app.application.ports.calendar import AppointmentCategorizer, CalendarSource
-from app.application.ports.files import DocumentReader
+from app.application.ports.files import DocumentPictures, DocumentReader
 from app.application.ports.health import HealthAgent, MedicationProvider
 from app.application.ports.identity import IdentityProvider, IdentityRepository
 from app.application.ports.investigation import Investigator
@@ -196,7 +196,9 @@ def build_container(settings: Settings, overrides: Overrides) -> Container:
         ),
         investigations=InvestigationService(
             health=health,
-            investigator=_build_investigator(settings, store, master_keys, overrides),
+            investigator=_build_investigator(
+                settings, store, master_keys, documents, overrides
+            ),
             clock=clock,
         ),
         exports=ExportService(
@@ -316,6 +318,7 @@ def _build_investigator(
     settings: Settings,
     store: RecordStore,
     master_keys: MasterKeys,
+    pictures: DocumentPictures,
     overrides: Overrides,
 ) -> Callable[[], Investigator] | None:
     """Needs a key, and the database: the agent reads the journal from there. Without,
@@ -337,6 +340,7 @@ def _build_investigator(
             database_url=url.get_secret_value(),
             store=store,
             master_keys=master_keys,
+            pictures=pictures,
         )
 
     return build

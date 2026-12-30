@@ -47,7 +47,7 @@ gitGraph
 - **Reasoning** shows what was read, with links to the entries, documents and web pages. The thoughts open on request.
 - **While the agent works,** thoughts, readings and text appear as they come. It goes on if the user opens another page of the app. Closing the tab stops it: "Get the answer" resumes.
 - **Copy** icons give the answer, or one option with its details, as Markdown with the disclaimer.
-- **Emojis** show the category of each part of an answer. Their list is in the `instructions` of the graph, and `optionSections.ts` uses the same ones. The instructions are saved with each discussion: a change only applies to new ones.
+- **Emojis** show the category of each part of an answer. Their list is in the `instructions` of the graph, and `optionSections.ts` uses the same ones. A change to the instructions applies to new questions, in earlier discussions too.
 - **An appointment** is listed with the conditions it is linked to. Trips and hidden appointments are left out.
 - The code is in `frontend/src/features/agent/`.
 
@@ -94,6 +94,7 @@ flowchart LR
 - Adding a turn and answering it are two requests. The turn is saved first, so a question is never lost. Then `POST /investigations/{id}/answers` answers every turn that has no answer, and streams the progress, one JSON object per line.
 - `adapters/outbound/agent/investigation.py` adds one `agent-loop` per turn that the cook graph does not have yet. Its `messages` input comes from the turn it follows: this edge is the parent link.
 - `adapters/outbound/agent/inference.py` asks the model, instead of the provider of Dotty, which neither asks for the thinking nor keeps the pages cited. It sends its progress through the text stream of the node. The thinking is a summary written by the provider, and the searches themselves are not given: only the pages.
+- A discussion keeps the graph it started with. When the tools or the instructions of the design changed since, today's are added next to the old ones, for new turns only (`_up_to_date`).
 - Only new turns cook. Earlier answers come from the cache of the cook graph, so they are neither paid again nor changed.
 - `messages` holds the whole conversation: questions, reasoning the provider returns, tool calls, tool results and answers.
 - If a turn fails, or is not finished after 240 seconds, the others are kept. The next request for answers tries it again.
@@ -108,6 +109,7 @@ flowchart LR
 | `adapters/inbound/routers/investigations.py` | The routes                                                                 |
 | `application/journal.py`                     | What the agent may read, field by field                                    |
 | `adapters/inbound/mcp_server.py`             | The MCP server                                                             |
+| `adapters/outbound/agent/images.py`          | Attaches the images of documents to the requests                           |
 
 ## Storage
 
@@ -136,14 +138,28 @@ The model reads the data through a FastMCP server over stdio, that Dotty starts 
 | `read_metrics`     | Daily metrics of the last days, sleep and weight included |
 | `search_documents` | Documents that contain one of several terms |
 | `read_document`    | The text of a document, in parts            |
+| `view_document`    | Which images of a document to look at, up to 8 at once |
 
 To add a tool, write it there and list it in `side_effects` of the graph. Keep tools read-only.
+
+### Looking at images
+
+The agent can look at scans, X-rays, photos and the pages of a PDF, those of an imaging CD included.
+
+1. `view_document` answers with numbers only: those asked for, or 8 spread over the whole sequence. The agent then asks for the ones in between.
+2. Right before each request to the model, `adapters/outbound/agent/images.py` reads these images from the file storage, decrypts them, and attaches them to the answer of the tool.
+
+- **Never written.** The cook graph holds the numbers, not the images. They stay in memory for the time of one answer. The MCP server has no access to the file storage.
+- **Deleted means gone.** The images of a deleted document cannot be seen any more, even in an earlier discussion.
+- **Limits.** Images are reduced to 1568 pixels on their longest side. A request holds the last 24 images at most: for older ones, the agent is told to view them again. Every step of the agent sends them again, which is billed.
+- **What it is worth.** Claude is not made to interpret scans such as an MRI or a CT, and the images have 8 bits and a fixed contrast. The instructions say so: the report of the radiologist prevails, and the agent never concludes that an exam is normal.
+- **Earlier discussions** can see images from their next question on. Answers already given do not change.
 
 ## Security
 
 - **One twin.** The twin id comes from the environment of the server, never from the model. The server gets the data key of that twin, not `MASTER_KEYS`.
 - **Few variables.** The graph and the server see a short list of variables, not those of the backend.
-- **Minimised.** `application/journal.py` lists the fields that go out. Authors, places, calendar ids, 3D pins, times of day, hidden appointments and earlier analyses do not. Free text goes as it was typed.
+- **Minimised.** `application/journal.py` lists the fields that go out. Authors, places, calendar ids, 3D pins, times of day, hidden appointments and earlier analyses do not. Free text goes as it was typed. Images go as they were anonymized in the browser: what was left visible on them is sent.
 - **Encrypted.** All content that Dotty writes is encrypted with a key derived from that of the twin. It cannot be read once the twin is erased. Its tables show only random ids, the twin id, internal names and hashes, counters, and until when a cook is locked.
 - **Providers** that collect data are refused (`data_collection: deny`). The model has no provider with zero retention.
 - **Web search is on.** The model writes the queries, and they go to a search engine, where the rules above do not apply. The instructions ask for general medical terms only, without details about the person: a rule given to a model, not a technical barrier. The consent text says so. The input `web_search` of the graph turns it off. Searches are billed.
@@ -153,7 +169,7 @@ To add a tool, write it there and list it in `side_effects` of the graph. Keep t
 
 ## Before opening it
 
-1. **A real model.** The tests use a made-up one. Check the tools, web search, thinking and the JSON answer together. OpenRouter does not document how the pages cited arrive in a stream: check that they appear.
+1. **A real model.** The tests use a made-up one. Check the tools, web search, thinking and the JSON answer together. OpenRouter does not document how the pages cited arrive in a stream: check that they appear. Check also that images attached to the answer of a tool are seen: OpenRouter accepts them in its API schema, but this was only tested with a made-up model.
 2. **Vercel.** Check the size of the function with Dotty and its dependencies, and that it can start the MCP server.
 
 ## Try it

@@ -117,6 +117,7 @@ async def test_every_tool_is_read_only(journal: Journal) -> None:
         "read_metrics",
         "search_documents",
         "read_document",
+        "view_document",
     }
     assert all(tool.annotations and tool.annotations.read_only_hint for tool in tools)
     assert not any("twin" in json.dumps(tool.input_schema) for tool in tools)
@@ -178,8 +179,11 @@ async def test_another_twin_cannot_be_read(journal: Journal) -> None:
     async with await journal.client() as client:
         assert (await call(client, "list_entries"))["total"] == 0
         assert await call(client, "search_documents", terms=["secret"]) == []
-        for tool, argument in (("read_entry", "entry_id"), ("read_document",) * 2):
-            argument = "document_id" if tool == "read_document" else argument
+        for tool, argument in (
+            ("read_entry", "entry_id"),
+            ("read_document", "document_id"),
+            ("view_document", "document_id"),
+        ):
             with pytest.raises(ToolError, match="not_found"):
                 await client.call_tool(tool, {argument: theirs})
     key = await open_twin_key(journal.store, journal.keys, TWIN)
@@ -205,6 +209,42 @@ async def test_documents_are_found_by_any_term_and_read_in_parts(
             part = await call(client, "read_document", document_id=found, start=start)
             read, start = read + part["text"], part["next_start"]
     assert read == text
+
+
+async def test_only_the_numbers_of_the_images_are_given(journal: Journal) -> None:
+    scan = Document(
+        name="IRM",
+        mime_type=DocumentType.PNG,
+        sizes=[10] * 100,
+        file_id="secret-file",
+        text="",
+        ready=True,
+    )
+    scan_id = await journal.add(scan)
+    pdf_id = await journal.add(document("Texte"))
+    async with await journal.client() as client:
+        assert (await call(client, "read_entry", entry_id=scan_id))["images"] == 100
+        assert "images" not in await call(client, "read_entry", entry_id=pdf_id)
+        some = await call(client, "view_document", document_id=scan_id)
+        assert some == {
+            "id": scan_id,
+            "name": "IRM",
+            "images": [1, 15, 29, 43, 58, 72, 86, 100],
+            "total": 100,
+        }
+        chosen = {"document_id": scan_id, "images": [30, 101]}
+        assert (await call(client, "view_document", **chosen))["images"] == [30]
+        pages = await call(client, "view_document", document_id=pdf_id)
+        assert pages["images"] == list(range(1, 9))
+        with pytest.raises(ToolError, match="no_such_image"):
+            await client.call_tool(
+                "view_document", {"document_id": scan_id, "images": [101]}
+            )
+        for wrong in ([0], [], list(range(1, 10))):
+            with pytest.raises(ToolError):
+                await client.call_tool(
+                    "view_document", {"document_id": scan_id, "images": wrong}
+                )
 
 
 async def test_metrics_come_from_the_watch(journal: Journal) -> None:

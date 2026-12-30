@@ -14,7 +14,7 @@ from httpx import Response
 from app.adapters.outbound.files.local import InMemoryFileStorage
 
 # local imports
-from app.domain.errors import Unavailable
+from app.domain.errors import NotFound, Unavailable
 from app.domain.records import MAX_DOCUMENT_BYTES, PART_BYTES
 from tests.support import (
     Browser,
@@ -575,3 +575,19 @@ def test_an_answer_is_not_written_from_the_documents_of_someone_else() -> None:
     response = other.call("POST", "/documents/answer", json=body)
     assert lines(response) == [{"type": "start", "documents": 0}]
     assert writer.asked == []
+
+
+async def test_the_agent_gets_only_the_images_it_asks_for() -> None:
+    app = make_app()
+    browser = Browser(app).sign_in()
+    service = app.state.container.documents
+    contents = (png(size=PART_BYTES), png(size=100), png(size=200))
+    scan = upload(browser, *contents)
+    [twin_id] = service._health._store.keys
+    kind, found = await service.pictures(twin_id, scan["id"], [3, 1, 4])
+    assert (kind, found) == ("image/png", {3: contents[2], 1: contents[0]})
+    with pytest.raises(NotFound):
+        await service.pictures("another-twin", scan["id"], [1])
+    unfinished = start(browser).json()["id"]
+    with pytest.raises(NotFound):
+        await service.pictures(twin_id, unfinished, [1])

@@ -17,6 +17,7 @@ from dotty.domain.errors import ProviderError
 from dotty.domain.usage import TokenUsage
 
 # local imports
+from app.adapters.outbound.agent.images import DocumentImages
 from app.adapters.outbound.constants import (
     OPENROUTER_CHAT_URL,
     OPENROUTER_CONNECT_TIMEOUT_SECONDS,
@@ -42,8 +43,13 @@ def progress(kind: Kind, **values: str) -> str:
 class ThinkingModel:
     """An ``InferenceProvider`` of Dotty."""
 
-    def __init__(self, transport: httpx.AsyncBaseTransport | None = None) -> None:
+    def __init__(
+        self,
+        transport: httpx.AsyncBaseTransport | None = None,
+        images: DocumentImages | None = None,
+    ) -> None:
         self._transport = transport
+        self._images = images
 
     async def complete(
         self, request: InferenceRequest, on_text: Callable[[str], None]
@@ -64,6 +70,9 @@ class ThinkingModel:
         return OPENROUTER_CONTEXT_WINDOW
 
     async def _stream(self, request: InferenceRequest, reply: "_Reply") -> None:
+        body = _body(request)
+        if self._images:
+            await self._images.attach(body["messages"])
         async with (
             httpx.AsyncClient(
                 base_url=OPENROUTER_CHAT_URL,
@@ -71,7 +80,7 @@ class ThinkingModel:
                 timeout=_TIMEOUT,
                 transport=self._transport,
             ) as client,
-            client.stream("POST", "/chat/completions", json=_body(request)) as response,
+            client.stream("POST", "/chat/completions", json=body) as response,
         ):
             _check(response.status_code)
             async for chunk in _chunks(response):

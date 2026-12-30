@@ -35,9 +35,11 @@ from dotty import (
     NotFoundError,
     load_graph,
 )
+from dotty.application.graph import NodeHandle
 from dotty.postgres import PostgresStore
 from pydantic import BaseModel, ValidationError
 
+from app.adapters.outbound.agent.images import DocumentImages
 from app.adapters.outbound.agent.inference import ThinkingModel, thought
 
 # local imports
@@ -47,6 +49,7 @@ from app.adapters.outbound.constants import (
 )
 from app.adapters.outbound.encryption import MasterKeys
 from app.adapters.outbound.health_repository import RecordStore, open_twin_key
+from app.application.ports.files import DocumentPictures
 from app.domain.account import Language
 from app.domain.errors import NotFound, Unavailable
 from app.domain.investigation import (
@@ -120,6 +123,7 @@ class DottyInvestigator:
         database_url: str,
         store: RecordStore,
         master_keys: MasterKeys,
+        pictures: DocumentPictures,
         timeout_seconds: float = INVESTIGATION_TIMEOUT_SECONDS,
         inference: InferenceProvider | None = None,
     ) -> None:
@@ -134,7 +138,8 @@ class DottyInvestigator:
         self._store = store
         self._master_keys = master_keys
         self._timeout = timeout_seconds
-        self._inference = {"openrouter": inference or ThinkingModel()}
+        self._pictures = pictures
+        self._inference = inference
         self._cooks = PostgresStore(database_url)
 
     @property
@@ -232,10 +237,12 @@ class DottyInvestigator:
             "CORPUS_TWIN_KEY": base64.b64encode(key).decode(),
             "CORPUS_DATABASE_URL": self._database_url,
         }
+        images = DocumentImages(self._pictures, twin_id)
+        model = self._inference or ThinkingModel(images=images)
         return Engine(
             store=self._cooks,
             environment=_Environment(values),
-            inference=self._inference,
+            inference={"openrouter": model},
         )
 
     async def _open(
@@ -348,6 +355,9 @@ def _add_missing(cook_graph: CookGraph, turns: list[Turn]) -> dict[str, str]:
     would be replaced by a variable."""
     graph = cook_graph.graph
     known = {node.name for node in cook_graph.spec.nodes}
+    if any(turn.parent_id and turn.id not in known for turn in turns):
+        tools = _up_to_date(cook_graph, "journal_tools")
+        instructions = _up_to_date(cook_graph, "instructions")
     prompts = {}
     for turn in turns:
         if turn.parent_id is None:
@@ -367,7 +377,9 @@ def _add_missing(cook_graph: CookGraph, turns: list[Turn]) -> dict[str, str]:
         node = graph.node(turn.id)
         parent = graph.node(turn.parent_id)
         graph.connect(parent.outputs.messages, node.inputs.messages)
-        graph.connect(graph.node("journal_tools").outputs.tools, node.inputs.tools)
+        graph.connect(tools.outputs.tools, node.inputs.tools)
+        # They replace those that the messages start with.
+        graph.connect(instructions.outputs.text, node.inputs.system)
         graph.connect(graph.inputs.web_search, node.inputs.web_search)
         graph.connect(graph.add_input(f"{turn.id}_prompt", str), node.inputs.prompt)
         graph.connect(node.outputs.text, graph.add_output(turn.id, str))
@@ -376,6 +388,28 @@ def _add_missing(cook_graph: CookGraph, turns: list[Turn]) -> dict[str, str]:
             graph.add_output(f"{turn.id}_messages", "list[message]"),
         )
     return prompts
+
+
+def _up_to_date(cook_graph: CookGraph, name: str) -> NodeHandle:
+    """The node of the design as it is today, for new turns.
+
+    A cook graph keeps the design it started with. If that node changed since, today's
+    is added next to it: changing the old one would cook every answer again."""
+    design = load_graph(_GRAPH)[0].node(name).spec
+    graph = cook_graph.graph
+    versions = [
+        node for node in graph.nodes if re.fullmatch(rf"{name}(_\d+)?", node.name)
+    ]
+    for node in versions:
+        if node.spec.inputs == design.inputs:
+            return node
+    return graph.add(
+        design.type,
+        name=f"{name}_{len(versions) + 1}",
+        inputs=design.inputs,
+        description=design.description,
+        type_version=design.type_version,
+    )
 
 
 def _add_note(cook_graph: CookGraph, turn_id: str) -> str:
@@ -387,7 +421,13 @@ def _add_note(cook_graph: CookGraph, turn_id: str) -> str:
     graph.add(load_graph(_NOTE_GRAPH)[0], name=name)
     node = graph.node(name)
     graph.connect(graph.node(turn_id).outputs.messages, node.inputs.messages)
-    graph.connect(graph.node("journal_tools").outputs.tools, node.inputs.tools)
+    # Those of the turn: its messages may call tools that older ones did not have.
+    [tools] = [
+        edge.source.split(".")[0]
+        for edge in cook_graph.spec.edges
+        if edge.target == f"{turn_id}.inputs.tools"
+    ]
+    graph.connect(graph.node(tools).outputs.tools, node.inputs.tools)
     graph.connect(node.outputs.note, graph.add_output(name, str))
     return name
 
