@@ -26,6 +26,7 @@
 
 ### Changed
 
+- Improve the consents description
 - The AI no longer uses the OpenRouter key of the server (`OPENROUTER_API_KEY`): each user must save their own in the settings
 - Replace the logo with the new Corpus icon on the sign-in page, in the left menu, in the browser tab and on the iOS home screen
 - Rename Appointments to Calendar in the left menu, and fit the whole calendar in the window

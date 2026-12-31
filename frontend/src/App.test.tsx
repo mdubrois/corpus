@@ -161,7 +161,7 @@ describe('consent', () => {
     );
     open('/');
     await userEvent.click(await screen.findByRole('button', { name: 'J’accepte' }));
-    expect(mocked.recordConsent).toHaveBeenCalledWith('health_storage', true, '2026-12-30.1');
+    expect(mocked.recordConsent).toHaveBeenCalledWith('health_storage', true, '2026-12-31.1');
     expect(mocked.entries).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Ajouter une entrée' })).toBeNull();
   });

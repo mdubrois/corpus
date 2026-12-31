@@ -76,9 +76,51 @@
     "heading": "Before you start",
     "intro": "Health data is sensitive. Corpus needs your explicit consent to store it.",
     "storageTitle": "Store my health data",
-    "storageText": "Corpus stores what you enter about your health (conditions, symptoms, notes, measurements, medications, food supplements, activities and appointments), the documents you add, the analyses you ask for, and your discussions with the health agent about a symptom, a condition or an appointment (your questions, its reasoning, what it read and its answers), only to show them to you. Documents are anonymized on your device before they are sent: hidden details are removed, and what identifies you is covered after an automatic detection that you check. A name that you leave visible is stored with the document. If you connect Garmin, it also stores your Garmin key and your daily totals (steps, floors, calories, intensity minutes, heart rate, stress, Body Battery, breathing and blood oxygen), your nights (bedtime and wake-up time, sleep stages, times awake, naps and score), your weight, and your sport activities (title, which can name a place, link to their page on Garmin, sport, times, distance, speed, elevation, calories, heart rate, VO2 max, training effect and load), without their route. If you connect Oura, it also stores the access Oura gives it, a coded reference of your account there, and, for each day: your nights (times, sleep stages, naps, score, efficiency, heart rate, heart rate variability, breathing) and the advised bedtime, your readiness, temperature deviation, resilience and stress, your activity (score, steps, calories, active and sitting time), your lowest and highest heart rate, VO2 max, vascular age and pulse wave velocity, your blood oxygen and breathing disturbances, the tags and comments you wrote there, rest mode, and the age, height, weight and sex declared there; and your workouts and sessions (type, title, times, distance, calories, heart rate, mood). If you connect Withings, it also stores the access Withings gives it, a coded reference of the person you choose there, and what your devices measure: weight and body composition, blood pressure and pulse, pulse wave velocity and vascular age, nerve health scores and skin conductance, body and skin temperature, with their dates. If you connect Google Calendar, it also stores the access Google gives it and, for each health appointment or trip, its title, its date, its location, its category and its Google identifier. All of this is encrypted and linked to a random identifier, never to your name. You can export it, delete it or withdraw your consent at any time; you can delete the Oura and Withings data at any time in the settings; Garmin days and activities and Google Calendar appointments are deleted with your account.",
+    "storage": {
+      "title": {
+        "entries": "What you add",
+        "documents": "Your documents",
+        "garmin": "Garmin, if you connect it",
+        "oura": "Oura, if you connect it",
+        "withings": "Withings, if you connect it",
+        "calendar": "Google Calendar, if you connect it",
+        "protection": "How it is protected",
+        "control": "Your control"
+      },
+      "text": {
+        "entries": "Your conditions, symptoms, notes, measurements, medications, food supplements, activities, appointments and documents, the analyses you ask for, and your discussions with the health agent (questions, reasoning, what it read and its answers).",
+        "documents": "They are anonymized on your device before they are sent: hidden details are removed, and what identifies you is covered after an automatic detection that you check. A name you leave visible is stored.",
+        "garmin": "Your Garmin key, daily totals (activity, heart rate, stress, Body Battery, breathing, blood oxygen), sleep, weight and sport activities. Routes are not stored, but an activity title can name a place.",
+        "oura": "Access to your Oura account, sleep, readiness, stress, activity, heart, breathing and temperature data, workouts and sessions, your tags and comments, and the age, height, weight and sex declared there.",
+        "withings": "Access to your Withings account, and the measurements of the person you choose: weight and body composition, blood pressure, heart and nerve health, and temperature.",
+        "calendar": "Access to your calendar, and the title, date, location and category of health appointments and trips.",
+        "protection": "Everything is encrypted and linked to a random identifier, never to your name. It is stored only to show it to you.",
+        "control": "You can export or delete your data, or withdraw your consent, at any time. Oura and Withings data can be deleted in the settings. Garmin and Google Calendar data is deleted with your account."
+      }
+    },
     "aiTitle": "Analyze my data with an AI",
-    "aiText": "Each time you ask for an analysis, your entries from the last 90 days, and older conditions, medications and food supplements that have no end date or ended within those 90 days, are sent to a Claude model, through OpenRouter, without your name, email or identifier. Appointments, medical tests, documents, Garmin, Oura and Withings data are not sent for these analyses. When you discuss a symptom, a condition or an appointment with the health agent, at each question or option you choose, a Claude model, through OpenRouter, reads by itself what it finds useful in all your data, whatever its date: entries, appointments, medical tests, the text of your documents, the images of your documents themselves (scans, X-rays, photos and pages, including those imported from a disc), and Garmin, Oura and Withings data. The images are sent as anonymized on your device: anything identifying you that you left visible, or that your body shows, is sent with them. What it reads and your questions are sent to it, without your name, email or identifier. It can also search the web: it writes searches that go to a search engine, which may keep them. It is told to use general medical terms only and nothing about you, but a search can show which symptom or disease it is about. So that you can search your documents by their content, each image or PDF you add is also sent once to a Claude model, through OpenRouter, as anonymized on your device, to read its text. Anything identifying you that you left visible is sent with it. The text is stored encrypted with the document. To search by meaning, this text is also sent through OpenRouter to Voyage AI (MongoDB), which may keep it. When you search your documents with the AI button, your search is sent through OpenRouter to Voyage AI, which may keep it, and to a Claude model, and parts of the text of the documents found are sent to a Claude model to write an answer. All this is sent without your name or email. If you connect Google Calendar, the titles of all your events from the last year and the next six months, including those unrelated to your health, are also sent to it once, to find and sort your health appointments and trips. Your own name and email addresses are removed from these titles, but other names, such as your doctor’s, are not. Your other texts are sent as they are: do not write any names in them. If you ask for a note from a discussion, the branch it sums up, with its questions, its answers and what the agent read, is sent once more to a Claude model, to write a draft that you check before it is saved. This consent is optional.",
+    "ai": {
+      "title": {
+        "identity": "Who receives your data",
+        "analyses": "Analyses",
+        "discussions": "Discussions with the health agent",
+        "web": "Web searches",
+        "documents": "Reading your documents",
+        "search": "Search with AI",
+        "calendar": "Google Calendar, if you connect it",
+        "choice": "Your choice"
+      },
+      "text": {
+        "identity": "A Claude model, through OpenRouter. Your name, email and identifier are not attached. Your texts are sent as they are, so do not write any names in them.",
+        "analyses": "Your entries from the last 90 days, plus conditions, medications and food supplements still ongoing or ended within that time. No appointments, medical tests, documents or Garmin, Oura and Withings data.",
+        "discussions": "The agent reads whatever it finds useful in all your data, of any date, including documents, their images and Garmin, Oura and Withings data. Anything identifying you that is still visible on an image is sent with it. If you ask for a note, the discussion branch is sent once more to draft it.",
+        "web": "The agent can search the web. It is told to use general medical terms and nothing about you, but a search can reveal a symptom or disease, and the search engine may keep it.",
+        "documents": "Each image or PDF you add is sent once to read its text, with anything identifying you that you left visible. The text is stored encrypted and also sent to Voyage AI (MongoDB), which may keep it, to search by meaning.",
+        "search": "Your search goes to Voyage AI, which may keep it, and to Claude, with parts of the documents found, to write an answer.",
+        "calendar": "All your event titles from the last year and the next six months, even unrelated to health, are sent once to sort your health appointments and trips. Your name and email are removed, but other names, such as your doctor’s, are not.",
+        "choice": "This consent is optional, and you can withdraw it at any time."
+      }
+    },
     "accept": "I agree",
     "withdraw": "Withdraw my consent",
     "granted": "Consent given",

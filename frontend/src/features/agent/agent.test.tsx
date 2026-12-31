@@ -114,7 +114,7 @@ describe('list of discussions', () => {
   it('asks for the AI consent first', async () => {
     mocked.session.mockResolvedValue(makeSession());
     open('/agent');
-    expect(await screen.findByText(/sont envoyés à un modèle Claude/)).toBeInTheDocument();
+    expect(await screen.findByText(/Un modèle Claude, via OpenRouter/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Nouvelle discussion' })).toBeNull();
   });
 
