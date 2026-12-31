@@ -9,15 +9,16 @@ function renderChart() {
   render(
     <MetricChart
       points={[
-        { occurred_at: '2026-01-02T12:00:00Z', value: 51 },
-        { occurred_at: '2026-01-04T12:00:00Z', value: 62 },
-        { occurred_at: '2026-01-06T12:00:00Z', value: 58 },
+        { occurred_at: '2026-01-02T12:00:00Z', value: 51, source: null },
+        { occurred_at: '2026-01-04T12:00:00Z', value: 62, source: 'withings' },
+        { occurred_at: '2026-01-06T12:00:00Z', value: 58, source: 'garmin' },
       ]}
       from={new Date('2026-01-01T12:00:00Z')}
       to={new Date('2026-01-08T12:00:00Z')}
       color="red"
       label="Resting heart rate"
       formatValue={(value) => `${value} bpm`}
+      sourceName={(source) => `from ${source}`}
     />,
   );
   const chart = screen.getByRole('slider', { name: 'Resting heart rate' });

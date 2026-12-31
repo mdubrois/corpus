@@ -2,6 +2,7 @@
 
 # system imports
 import asyncio
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
@@ -14,22 +15,27 @@ from app.application.ports.health import (
     MedicationProvider,
 )
 from app.application.ports.system import Clock, Secrets
-from app.domain.errors import InvalidState, NotFound, Unavailable
+from app.domain.errors import InvalidInput, InvalidState, NotFound, Unavailable
+from app.domain.investigation import branch_of
 from app.domain.medication import Medication, MedicationSource
 from app.domain.records import (
     AGENT,
     DAY_TOTALS,
     LINK_KINDS,
     MAX_RECORDS_PER_TWIN,
+    Activity,
     Analysis,
     Appointment,
     AppointmentCategory,
     DailySummary,
     Document,
     HealthRecord,
+    Investigation,
     Measurement,
     MedicationIntake,
     Metric,
+    Note,
+    Reading,
     RecordData,
     UserEntry,
     check_entry,
@@ -37,6 +43,7 @@ from app.domain.records import (
     map_links,
     without_links_to,
 )
+from app.domain.sources import ImportedValue, preferred, without_copies
 
 _ANALYSIS_WINDOW = timedelta(days=90)
 _ANALYSIS_MAX_RECORDS = 300
@@ -54,6 +61,8 @@ class RecordPage:
 class MetricPoint:
     occurred_at: datetime
     value: float
+    source: str | None = None
+    """None if the user typed it."""
 
 
 @dataclass(frozen=True)
@@ -71,10 +80,11 @@ class TwinService:
         *,
         health: HealthRepository,
         medications: list[MedicationProvider],
-        agent: HealthAgent | None,
+        agent: Callable[[], HealthAgent] | None,
         clock: Clock,
         secrets: Secrets,
     ) -> None:
+        """``agent`` gives the one for the user whose request is running."""
         self._health = health
         self._medications = medications
         self._agent = agent
@@ -96,19 +106,23 @@ class TwinService:
         end: datetime | None = None,
         condition_id: str | None = None,
     ) -> RecordPage:
-        """Without a kind, daily summaries are left out, which would bury the rest, and
-        so are documents, which are shown with what they are linked to. A document whose
+        """Without a kind, daily summaries and readings are left out, which would bury
+        the rest, and so are documents, which are shown with what they are linked to,
+        and investigations, which have their own page. A document whose
         content is not complete is never listed.
         ``name``, ``start``, ``end`` and ``condition_id`` narrow the list; the last one
-        keeps the records linked to that condition."""
+        keeps the records linked to that condition. An activity that two trackers have
+        is listed once."""
         records = [
             record
-            for record in await self._health.all(twin_id)
+            for record in without_copies(await self._health.all(twin_id))
             if (
                 record.data.kind == kind
                 or (
                     kind is None
-                    and not isinstance(record.data, DailySummary | Document)
+                    and not isinstance(
+                        record.data, DailySummary | Reading | Document | Investigation
+                    )
                 )
             )
             and getattr(record.data, "ready", True)
@@ -127,14 +141,15 @@ class TwinService:
     ) -> HealthRecord:
         check_entry(data, self._clock.now())
         await self.check_links(twin_id, links(data))
+        await self._check_branch_note(twin_id, data)
         return await self._store(twin_id, data, author=twin_id)
 
     async def update_record(
         self, twin_id: str, record_id: str, data: UserEntry
     ) -> HealthRecord:
-        """Correct an entry. Its kind cannot change."""
+        """Correct an entry. Its kind cannot change. Of an imported activity, only the
+        name and the description are taken."""
         now = self._clock.now()
-        check_entry(data, now)
         current = await self._health.get(twin_id, record_id)
         if current is None:
             raise NotFound("not_found")
@@ -144,8 +159,17 @@ class TwinService:
             if current.data.source:
                 raise InvalidState("imported_entry")
             data = replace(data, hidden=current.data.hidden)
+        known = current.data
+        if (
+            isinstance(data, Activity)
+            and isinstance(known, Activity)
+            and known.source is not None
+        ):
+            data = known.with_texts_of(data)
+        check_entry(data, now)
         # Links it already had were checked when they were added.
         await self.check_links(twin_id, links(data) - links(current.data))
+        await self._check_branch_note(twin_id, data, record_id)
         record = replace(current, data=data, updated_at=now, updated_by=twin_id)
         if not await self._health.replace(twin_id, record):
             raise NotFound("not_found")
@@ -220,6 +244,31 @@ class TwinService:
         if not wanted <= existing:
             raise NotFound("linked_item_not_found")
 
+    async def _check_branch_note(
+        self, twin_id: str, data: RecordData, record_id: str | None = None
+    ) -> None:
+        """A branch of a discussion has one note at most."""
+        if not isinstance(data, Note) or not data.turn_id:
+            return
+        records = await self._health.all(twin_id)
+        for found in records:
+            discussion = found.data
+            if found.id not in data.investigation_ids:
+                continue
+            if not isinstance(discussion, Investigation):
+                continue
+            if data.turn_id not in {turn.id for turn in discussion.turns}:
+                raise InvalidInput("invalid_input")
+            branch = branch_of(discussion.turns, data.turn_id)
+            for other in records:
+                if (
+                    other.id != record_id
+                    and isinstance(other.data, Note)
+                    and found.id in other.data.investigation_ids
+                    and other.data.turn_id in branch
+                ):
+                    raise InvalidState("note_exists")
+
     async def _store(
         self, twin_id: str, data: RecordData, *, author: str
     ) -> HealthRecord:
@@ -242,10 +291,12 @@ class TwinService:
     async def metrics(self, twin_id: str, days: int) -> list[MetricSeries]:
         """One series per metric over the last ``days`` days, oldest point first.
         Combines what the user typed with the days imported from trackers. Totals of
-        the day still going on are left out: they would look like a sudden drop."""
+        the day still going on are left out: they would look like a sudden drop.
+        When several trackers have the same metric, ``domain/sources.py`` picks one."""
         now = self._clock.now()
         since = now - timedelta(days=days)
         points: dict[Metric, list[MetricPoint]] = {metric: [] for metric in Metric}
+        imported: list[ImportedValue] = []
         for record in await self._health.all(twin_id):
             data = record.data
             if isinstance(data, DailySummary) and data.date > since.date():
@@ -253,13 +304,24 @@ class TwinService:
                 noon = datetime.combine(data.date, time(12), UTC)
                 for metric, value in data.metrics.items():
                     if metric not in DAY_TOTALS or data.date < now.date():
-                        points[metric].append(MetricPoint(noon, value))
+                        imported.append(
+                            ImportedValue(metric, data.source, data.date, noon, value)
+                        )
+            elif isinstance(data, Reading) and data.date_time >= since:
+                imported += [
+                    ImportedValue(metric, data.source, data.day, data.date_time, value)
+                    for metric, value in data.values.items()
+                ]
             elif (
                 isinstance(data, Measurement)
                 and data.metric is not None
                 and data.date_time >= since
             ):
                 points[data.metric].append(MetricPoint(data.date_time, data.value))
+        for item in preferred(imported):
+            points[item.metric].append(
+                MetricPoint(item.moment, item.value, item.source)
+            )
         for series in points.values():
             series.sort(key=lambda point: point.occurred_at)
         return [
@@ -327,8 +389,10 @@ class TwinService:
             record
             for record in await self._health.all(twin_id)
             if record.concerns(now - _ANALYSIS_WINDOW)
+            and not record.is_imported  # the consent text says so
             and not isinstance(
-                record.data, Analysis | Appointment | DailySummary | Document
+                record.data,
+                Analysis | Appointment | DailySummary | Document | Investigation,
             )
         ]
         # What is still going on may have started long ago: it must not be the part
@@ -346,7 +410,9 @@ class TwinService:
         ]
         try:
             async with asyncio.timeout(_ANALYSIS_TIMEOUT_SECONDS):
-                analysis = await self._agent.analyze(AgentRequest(sent, language, now))
+                analysis = await self._agent().analyze(
+                    AgentRequest(sent, language, now)
+                )
         except TimeoutError as error:
             raise Unavailable("agent_unavailable") from error
         findings = [

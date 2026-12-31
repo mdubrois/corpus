@@ -46,7 +46,11 @@ jobs:
       - name: Test (unit, API, integration against Postgres)
         run: uv run pytest
       - name: Static analysis and known vulnerabilities
-        run: uv run bandit -q -r app scripts && uv run pip-audit
+        # CVE-2026-137940 (Pillow, ImageMath) has no fix yet. We never use ImageMath,
+        # and only open JPEG and PNG files. Remove once a fixed Pillow is released.
+        run: >-
+          uv run bandit -q -r app scripts
+          && uv run pip-audit --ignore-vuln CVE-2026-137940
       - name: requirements.txt (used by Vercel) matches uv.lock
         run: |
           uv export --no-dev --no-hashes --no-emit-project --frozen -o ../requirements.txt

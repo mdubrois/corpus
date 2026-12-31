@@ -1,8 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "npm ci --prefix frontend",
-  "buildCommand": "npm run build --prefix frontend && sh backend/scripts/vercel_migrate.sh",
+  "installCommand": "env -i HOME=\"$HOME\" PATH=\"$PATH\" npm ci --ignore-scripts --prefix frontend",
+  "buildCommand": "env -i HOME=\"$HOME\" PATH=\"$PATH\" npm run build --prefix frontend && sh backend/scripts/vercel_migrate.sh",
   "outputDirectory": "frontend/dist",
   "regions": ["cdg1"],
   "functions": {

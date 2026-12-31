@@ -9,7 +9,6 @@ from typing import Any
 import httpx
 import pytest
 
-# local imports
 from app.adapters.outbound.agent.openrouter import OpenRouterEmbedder
 from app.domain.errors import Unavailable
 from app.domain.search import (
@@ -23,6 +22,9 @@ from app.domain.search import (
     related,
     split_text,
 )
+
+# local imports
+from tests.support import made_up_access
 
 
 def test_chunks_overlap_and_cover_the_whole_text() -> None:
@@ -74,7 +76,7 @@ def embedder(answer: Any, seen: list[dict[str, Any]]) -> OpenRouterEmbedder:
         return answer(body)
 
     return OpenRouterEmbedder(
-        api_key="made-up", model="m", transport=httpx.MockTransport(handle)
+        access=made_up_access, model="m", transport=httpx.MockTransport(handle)
     )
 
 

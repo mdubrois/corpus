@@ -2,8 +2,10 @@
 
 # third-party imports
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     Column,
+    Date,
     DateTime,
     Integer,
     LargeBinary,
@@ -55,6 +57,15 @@ export_tickets = Table(
     Column("expires_at", _timestamp),
     schema="identity",
 )
+ai_usage = Table(
+    "ai_usage",
+    metadata,
+    Column("account_id", _uuid, primary_key=True),
+    Column("month", Date, primary_key=True),
+    Column("input_tokens", BigInteger),
+    Column("output_tokens", BigInteger),
+    schema="identity",
+)
 twins = Table(
     "twins",
     metadata,
@@ -94,6 +105,32 @@ calendars = Table(
     Column("blob", LargeBinary),
     schema="health",
 )
+cooks = Table(  # of Dotty: this code only erases and measures them
+    "cooks",
+    metadata,
+    Column("id", _uuid, primary_key=True),
+    Column("owner", Text),
+    Column("graph", LargeBinary),
+    schema="dotty",
+)
+cook_contents = [  # what goes with a cook, to measure it
+    Table(
+        name,
+        metadata,
+        Column("cook", _uuid),
+        Column("data", LargeBinary),
+        schema="dotty",
+    )
+    for name in (
+        "records",
+        "insertions",
+        "logs",
+        "messages",
+        "large_values",
+        "runs",
+        "events",
+    )
+]
 rate_limits = Table(
     "rate_limits",
     metadata,

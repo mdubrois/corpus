@@ -1,12 +1,15 @@
 /** One function per backend route. Components use these through feature hooks. */
 import { request, requestLines, requestBlob } from './client';
 import type {
+  AiSettings,
+  AiUsage,
   AnswerLine,
-  Analysis,
   AppointmentCategory,
   AuthConfig,
+  BodyModel,
   CalendarStatus,
   ConsentPurpose,
+  Currency,
   DocumentAnswerRequest,
   DocumentEntry,
   DocumentRequest,
@@ -18,14 +21,19 @@ import type {
   EntryPage,
   EntryRequest,
   EntrySearch,
+  Investigation,
+  InvestigationSummary,
   Language,
-  BodyModel,
   Medication,
   MedicationSource,
   MetricSeries,
+  NoteDraft,
+  ProgressLine,
   Session,
+  StorageUsage,
   TrackerStatus,
   UnitSystem,
+  UserPage,
 } from './types';
 
 /** A page navigation, not a fetch: Google has to open in the browser. */
@@ -44,12 +52,24 @@ export const api = {
     language?: Language;
     body_model?: BodyModel;
     unit_system?: UnitSystem;
+    currency?: Currency;
     birth_date?: string | null;
   }) => request<void>('PUT', '/preferences', preferences),
   recordConsent: (purpose: ConsentPurpose, granted: boolean, version: string) =>
     request<void>('POST', '/consents', { purpose, granted, version }),
+  ai: () => request<AiSettings>('GET', '/ai'),
+  aiUsage: () => request<AiUsage>('GET', '/ai/usage'),
+  saveAiKey: (key: string) => request<void>('PUT', '/ai/key', { api_key: key }),
+  deleteAiKey: () => request<void>('DELETE', '/ai/key'),
+  saveAiLimit: (amount: number | null) => request<void>('PUT', '/ai/limit', { amount }),
+  storage: () => request<StorageUsage>('GET', '/storage'),
   requestExport: () => request<{ url: string }>('POST', '/exports'),
   deleteAccount: () => request<void>('DELETE', '/account'),
+
+  /** Only for an admin. */
+  users: (limit: number, offset: number) =>
+    request<UserPage>('GET', `/admin/users?limit=${limit}&offset=${offset}`),
+  deleteUser: (id: string) => request<void>('DELETE', `/admin/users/${id}`),
 
   entries: (kind: EntryKind | null, limit: number, offset = 0, includeHidden = false) =>
     request<EntryPage>(
@@ -95,6 +115,22 @@ export const api = {
   disconnectGarmin: () => request<void>('DELETE', '/trackers/garmin'),
   syncGarmin: () => request<TrackerStatus>('POST', '/trackers/garmin/sync'),
 
+  oura: () => request<TrackerStatus>('GET', '/trackers/oura'),
+  authorizeOura: () => request<{ url: string }>('POST', '/trackers/oura/authorization'),
+  connectOura: (code: string, state: string) =>
+    request<TrackerStatus>('PUT', '/trackers/oura/authorization', { code, state }),
+  disconnectOura: () => request<void>('DELETE', '/trackers/oura'),
+  deleteOuraData: () => request<void>('DELETE', '/trackers/oura/data'),
+  syncOura: () => request<TrackerStatus>('POST', '/trackers/oura/sync'),
+  withings: () => request<TrackerStatus>('GET', '/trackers/withings'),
+  authorizeWithings: () => request<{ url: string }>('POST', '/trackers/withings/authorization'),
+  connectWithings: (code: string, state: string) =>
+    request<TrackerStatus>('PUT', '/trackers/withings/authorization', { code, state }),
+  confirmWithings: () => request<TrackerStatus>('POST', '/trackers/withings/confirmation'),
+  disconnectWithings: () => request<void>('DELETE', '/trackers/withings'),
+  deleteWithingsData: () => request<void>('DELETE', '/trackers/withings/data'),
+  syncWithings: () => request<TrackerStatus>('POST', '/trackers/withings/sync'),
+
   calendar: () => request<CalendarStatus>('GET', '/calendar'),
   authorizeCalendar: () => request<{ url: string }>('POST', '/calendar/authorization'),
   connectCalendar: (code: string, state: string) =>
@@ -105,5 +141,24 @@ export const api = {
   medicationSources: () => request<MedicationSource[]>('GET', '/medication-sources'),
   searchMedications: (query: string) =>
     request<{ items: Medication[] }>('POST', '/medications/search', { query }),
-  analyze: (language: Language) => request<Analysis>('POST', '/analyses', { language }),
+
+  investigations: () => request<InvestigationSummary[]>('GET', '/investigations'),
+  investigation: (id: string) => request<Investigation>('GET', `/investigations/${id}`),
+  startInvestigation: (entryId: string, question: string) =>
+    request<Investigation>('POST', '/investigations', { entry_id: entryId, question }),
+  exploreOptions: (id: string, turnId: string, options: number[]) =>
+    request<Investigation>('POST', `/investigations/${id}/branches`, { turn_id: turnId, options }),
+  askQuestion: (id: string, turnId: string, question: string) =>
+    request<Investigation>('POST', `/investigations/${id}/questions`, {
+      turn_id: turnId,
+      question,
+    }),
+  /** Sets a branch aside, and tells the branches that end with these turns. */
+  mergeBranch: (id: string, turnId: string, into: string[]) =>
+    request<Investigation>('POST', `/investigations/${id}/merges`, { turn_id: turnId, into }),
+  /** Answers what has no answer, and tells the reasoning as it goes. */
+  draftNote: (id: string, turnId: string) =>
+    request<NoteDraft>('POST', `/investigations/${id}/note-draft`, { turn_id: turnId }),
+  answerInvestigation: (id: string, onLine: (line: ProgressLine) => void) =>
+    requestLines<ProgressLine>('POST', `/investigations/${id}/answers`, undefined, onLine),
 };

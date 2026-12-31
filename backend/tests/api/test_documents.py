@@ -14,8 +14,8 @@ from httpx import Response
 from app.adapters.outbound.files.local import InMemoryFileStorage
 
 # local imports
-from app.domain.errors import Unavailable
-from app.domain.records import MAX_DOCUMENT_BYTES, PART_BYTES
+from app.domain.errors import NotFound, Unavailable
+from app.domain.records import MAX_DOCUMENT_BYTES, MAX_STORAGE_PER_TWIN, PART_BYTES
 from tests.support import (
     Browser,
     FakeClock,
@@ -102,6 +102,26 @@ def test_a_document_is_hidden_until_its_content_is_complete(browser: Browser) ->
     assert browser.call("POST", finish).status_code == 200
     assert len(documents(browser)) == 1
     assert code(send(browser, document_id, 0, IMAGE)) == (409, "document_complete")
+
+
+@pytest.mark.parametrize("name", [b"/JavaScript", b"/J#61vaScript"])
+@pytest.mark.parametrize("before", [1, 4])  # 4 cuts the code of the escaped one
+def test_a_forbidden_name_cut_between_two_parts_is_refused(
+    browser: Browser, name: bytes, before: int
+) -> None:
+    head = b"%PDF-1.7\n".ljust(PART_BYTES - before, b" ")
+    content = head + name + b" (x)"
+    document_id = start(browser, content, mime_type="application/pdf").json()["id"]
+    for number, part in enumerate((content[:PART_BYTES], content[PART_BYTES:])):
+        assert send(browser, document_id, number, part).status_code == 204
+    done = browser.call("POST", f"/documents/{document_id}/completion")
+    assert code(done) == (422, "document_not_anonymized")
+    assert documents(browser) == []
+
+
+def test_a_clean_pdf_larger_than_a_part_is_accepted(browser: Browser) -> None:
+    content = b"%PDF-1.7\n".ljust(PART_BYTES + 100, b" ")
+    assert upload(browser, content, mime_type="application/pdf")["sizes"]
 
 
 def test_abandoned_uploads_are_deleted(files: InMemoryFileStorage) -> None:
@@ -203,6 +223,25 @@ def test_the_space_of_a_twin_is_limited(
     assert code(start(browser)) == (409, "storage_full")
 
 
+def test_the_storage_tells_what_each_kind_of_data_takes() -> None:
+    app = make_app()
+    browser = Browser(app).sign_in()
+    empty = browser.call("GET", "/storage").json()
+    assert empty.pop("documents_limit") == MAX_STORAGE_PER_TWIN
+    assert set(empty.values()) == {0}
+    document_id = upload(browser, IMAGE, IMAGE)["id"]
+    start(browser)  # not finished: it counts too, like for the limit
+    used = browser.call("GET", "/storage").json()
+    assert used["documents"] == len(IMAGE) * 3
+    assert used["records"] > 0
+    parts = ("documents", "records", "search_index", "investigations")
+    assert used["total"] == sum(used[part] for part in parts)
+    assert browser.call("DELETE", f"/documents/{document_id}").status_code == 204
+    assert browser.call("GET", "/storage").json()["documents"] == len(IMAGE)
+    other = Browser(app).sign_in("Paul")
+    assert other.call("GET", "/storage").json()["total"] == 0
+
+
 def test_a_user_cannot_reach_the_documents_of_another(
     files: InMemoryFileStorage,
 ) -> None:
@@ -231,6 +270,20 @@ def test_deleting_a_document_deletes_its_content(
     assert browser.call("DELETE", entry).status_code == 404
     assert browser.call("DELETE", path).status_code == 204
     assert (documents(browser), files.blobs) == ([], {})
+
+
+def test_deleting_a_document_removes_the_links_to_it(browser: Browser) -> None:
+    document_id = upload(browser)["id"]
+    note = browser.add(
+        kind="note",
+        name="x",
+        date_time="2026-01-10T12:00:00Z",
+        document_ids=[document_id],
+    )
+    assert note.status_code == 201, note.text
+    assert browser.call("DELETE", f"/documents/{document_id}").status_code == 204
+    [kept] = browser.call("GET", "/entries?kind=note").json()["items"]
+    assert kept["document_ids"] == []
 
 
 def test_the_export_has_the_files(browser: Browser) -> None:
@@ -341,10 +394,10 @@ def test_the_export_has_the_text() -> None:
         assert "Ménisque interne" in archive.read("corpus.json").decode()
 
 
-def test_nothing_is_read_without_an_ai(browser: Browser) -> None:
+def test_nothing_is_read_without_a_key(browser: Browser) -> None:
     browser.consent("ai_analysis")
     document_id = upload(browser)["id"]
-    assert code(read(browser, document_id)) == (503, "reading_disabled")
+    assert code(read(browser, document_id)) == (403, "ai_key_missing")
 
 
 def indexed(reader: FakeReader, embedder: FakeEmbedder) -> Browser:
@@ -424,6 +477,16 @@ def test_words_are_still_found_when_the_ai_is_down() -> None:
     assert read(browser, document_id).json()["text_read"] is True
     assert len(reader.asked) == 1
     assert search(browser, "knee")[0][0] == document_id
+
+
+def test_the_images_of_a_scan_are_not_sent_to_be_read() -> None:
+    reader = FakeReader()
+    browser = indexed(reader, FakeEmbedder())
+    browser.consent("ai_analysis")
+    document = upload(browser, has_text=False)
+    assert document["text_read"] is True  # nothing is left to read
+    assert read(browser, document["id"]).status_code == 200
+    assert reader.asked == []
 
 
 def test_a_document_read_before_the_search_by_meaning_can_be_indexed() -> None:
@@ -531,3 +594,19 @@ def test_an_answer_is_not_written_from_the_documents_of_someone_else() -> None:
     response = other.call("POST", "/documents/answer", json=body)
     assert lines(response) == [{"type": "start", "documents": 0}]
     assert writer.asked == []
+
+
+async def test_the_agent_gets_only_the_images_it_asks_for() -> None:
+    app = make_app()
+    browser = Browser(app).sign_in()
+    service = app.state.container.documents
+    contents = (png(size=PART_BYTES), png(size=100), png(size=200))
+    scan = upload(browser, *contents)
+    [twin_id] = service._health._store.keys
+    kind, found = await service.pictures(twin_id, scan["id"], [3, 1, 4])
+    assert (kind, found) == ("image/png", {3: contents[2], 1: contents[0]})
+    with pytest.raises(NotFound):
+        await service.pictures("another-twin", scan["id"], [1])
+    unfinished = start(browser).json()["id"]
+    with pytest.raises(NotFound):
+        await service.pictures(twin_id, unfinished, [1])

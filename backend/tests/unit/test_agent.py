@@ -54,7 +54,7 @@ async def test_agent_gets_no_identifier_and_evidence_maps_to_records() -> None:
     service = TwinService(
         health=health,
         medications=[],
-        agent=agent,
+        agent=lambda: agent,
         clock=FakeClock(),
         secrets=secrets,
     )

@@ -1,5 +1,5 @@
-"""Session, consents, export and erasure. Works without the storage consent, so that
-withdrawing it never blocks access to one's own data."""
+"""Session, consents, storage, export and erasure. Works without the storage consent,
+so that withdrawing it never blocks access to one's own data."""
 
 # system imports
 from typing import Annotated
@@ -24,6 +24,7 @@ from app.adapters.inbound.schemas import (
     ExportResponse,
     PreferencesRequest,
     SessionResponse,
+    StorageResponse,
 )
 from app.adapters.inbound.security import log_security
 from app.domain.account import CONSENT_TEXT_VERSION, ConsentPurpose
@@ -42,6 +43,7 @@ async def session(caller: CallerDep, container: ContainerDep) -> SessionResponse
         language=caller.account.language,
         body_model=caller.account.body_model,
         unit_system=caller.account.unit_system,
+        currency=caller.account.currency,
         birth_date=caller.account.birth_date,
         csrf_token=container.accounts.csrf_token(caller.session),
         recent_sign_in=caller.session.is_recent(container.clock.now()),
@@ -50,7 +52,9 @@ async def session(caller: CallerDep, container: ContainerDep) -> SessionResponse
             health_storage=consents[ConsentPurpose.HEALTH_STORAGE],
             ai_analysis=consents[ConsentPurpose.AI_ANALYSIS],
         ),
-        agent=container.agent_mode,
+        agent=container.agent_mode(caller.account),
+        investigations_enabled=container.investigations.enabled,
+        is_admin=container.accounts.is_admin(caller.account),
         documents_enabled=container.documents.enabled,
     )
 
@@ -76,12 +80,13 @@ async def picture(caller: CallerDep, container: ContainerDep) -> Response:
 async def save_preferences(
     body: PreferencesRequest, caller: CallerDep, container: ContainerDep
 ) -> None:
-    """Remember the language, body model, units and birth date of the caller."""
+    """Remember what the caller chose, and their birth date."""
     await container.accounts.set_preferences(
         caller.account,
         language=body.language,
         body_model=body.body_model,
         unit_system=body.unit_system,
+        currency=body.currency,
         birth_date=body.birth_date,
         clear_birth_date="birth_date" in body.model_fields_set
         and body.birth_date is None,
@@ -115,6 +120,20 @@ async def record_consent(
         "consent_granted" if body.granted else "consent_withdrawn",
         actor=actor(container, caller.account.id),
         reason=body.purpose.value,
+    )
+
+
+@router.get("/storage", response_model=StorageResponse, status_code=status.HTTP_200_OK)
+async def storage(caller: CallerDep, container: ContainerDep) -> StorageResponse:
+    """The space that the data of the caller takes."""
+    usage = await container.storage.usage(caller.account.twin_id)
+    return StorageResponse(
+        total=usage.total,
+        documents=usage.documents,
+        documents_limit=usage.documents_limit,
+        records=usage.database.records,
+        search_index=usage.database.search_index,
+        investigations=usage.database.investigations,
     )
 
 
@@ -166,9 +185,6 @@ async def delete_account(
     request: Request, response: Response, caller: CallerDep, container: ContainerDep
 ) -> None:
     """Erase the health data, then the identity. Needs a recent sign-in."""
-    container.accounts.require_recent_sign_in(caller.session)
-    await container.documents.delete_all(caller.account.twin_id)
-    await container.calendars.disconnect(caller.account)  # also revokes the access
-    await container.accounts.delete_account(caller)
+    await container.erasure.erase(caller, caller.account)
     container.cookies.clear_session(response)
     log_security(request, "account_deleted", actor=actor(container, caller.account.id))

@@ -5,12 +5,13 @@ import type {
   EntryKind,
   EntryRequest,
   Metric,
+  NoteDraft,
   Sport,
   UnitSystem,
   Zone,
 } from '../../shared/api/types';
 import { toLocalInput, todayInput } from '../../shared/i18n/format';
-import { toDisplayed, toStored } from '../metrics/metricDisplay';
+import { hasTwoUnits, toDisplayed, toStored } from '../metrics/metricDisplay';
 
 /** Kinds offered when adding. Medications have their own page, with the reference list. */
 export const formKinds = [
@@ -34,6 +35,16 @@ export const sports: Sport[] = [
   'strength',
   'yoga',
   'pilates',
+  'cardio',
+  'rowing',
+  'climbing',
+  'winter_sports',
+  'racket_sports',
+  'team_sports',
+  'martial_arts',
+  'golf',
+  'breathwork',
+  'multisport',
   'other',
 ];
 
@@ -74,6 +85,8 @@ export const noteLinks = {
   activity_ids: 'activity',
   appointment_ids: 'appointment',
   analysis_ids: 'analysis',
+  symptom_ids: 'symptom',
+  document_ids: 'document',
 } as const satisfies Record<string, EntryKind>;
 export type NoteLink = keyof typeof noteLinks;
 
@@ -82,6 +95,10 @@ export function conditionIds(entry: Entry): string[] {
   if ('condition_ids' in entry) return entry.condition_ids;
   return 'condition_id' in entry && entry.condition_id ? [entry.condition_id] : [];
 }
+
+/** Whether a note sums up a discussion, which may have been deleted since. */
+export const isFromDiscussion = (entry: Entry): boolean =>
+  entry.kind === 'note' && Boolean(entry.turn_id || entry.investigation_ids.length);
 
 /** What the inputs hold: text as typed, converted when the form is sent. */
 export interface EntryForm {
@@ -106,6 +123,10 @@ export interface EntryForm {
   conditionIds: string[];
   appointmentCategory: AppointmentCategory | '';
   links: Record<NoteLink, string[]>;
+  /** Discussions a note sums up: not chosen in the form, only kept. */
+  investigationIds: string[];
+  /** Last turn summed up, on a note made from a discussion. */
+  turnId: string | null;
 }
 
 const text = (value: number | null | undefined) => (value == null ? '' : String(value));
@@ -113,14 +134,14 @@ const text = (value: number | null | undefined) => (value == null ? '' : String(
 /** Whether the form can show it: the others are not written there. */
 const isTyped = (
   entry: Entry,
-): entry is Exclude<Entry, { kind: 'analysis' | 'daily_summary' | 'document' }> =>
-  !['analysis', 'daily_summary', 'document'].includes(entry.kind);
+): entry is Exclude<Entry, { kind: 'analysis' | 'daily_summary' | 'reading' | 'document' }> =>
+  !['analysis', 'daily_summary', 'reading', 'document'].includes(entry.kind);
 
 type Measurement = Extract<Entry, { kind: 'measurement' }>;
 
 /** The saved value as the input shows it, in the user's units. */
 function typedValue({ metric, value }: Measurement, system: UnitSystem): string {
-  if (metric !== 'height') return String(value);
+  if (!metric || !hasTwoUnits(metric)) return String(value);
   return String(Math.round(toDisplayed(metric, value, system) * 10) / 10);
 }
 
@@ -132,8 +153,10 @@ export function initialForm(
   entry: Entry | undefined,
   zone: Zone | undefined,
   system: UnitSystem,
+  draft?: NoteDraft,
 ): EntryForm {
-  const typed = entry && entry.kind !== 'daily_summary' ? entry : undefined;
+  const typed =
+    entry && entry.kind !== 'daily_summary' && entry.kind !== 'reading' ? entry : undefined;
   const now = new Date();
   const form: EntryForm = {
     kind: 'symptom',
@@ -161,9 +184,21 @@ export function initialForm(
       activity_ids: [],
       appointment_ids: [],
       analysis_ids: [],
+      symptom_ids: [],
+      document_ids: [],
     },
+    investigationIds: [],
+    turnId: null,
   };
-  if (!entry || !isTyped(entry)) return form;
+  const filled = entry && isTyped(entry) ? fromEntry(form, entry, system) : form;
+  return draft ? fromDraft(filled, draft) : filled;
+}
+
+function fromEntry(
+  form: EntryForm,
+  entry: Extract<Entry, { kind: FormKind }>,
+  system: UnitSystem,
+): EntryForm {
   form.kind = entry.kind;
   if ('date_time' in entry) form.dateTime = toLocalInput(entry.date_time);
   if ('zone' in entry) form.zone = entry.zone ?? '';
@@ -174,7 +209,11 @@ export function initialForm(
   }
   switch (entry.kind) {
     case 'symptom':
-      return { ...form, severity: entry.severity };
+      return {
+        ...form,
+        severity: entry.severity,
+        links: { ...form.links, activity_ids: entry.activity_ids },
+      };
     case 'measurement':
       return {
         ...form,
@@ -200,11 +239,41 @@ export function initialForm(
       return {
         ...form,
         links: Object.fromEntries(links.map((link) => [link, entry[link]])) as EntryForm['links'],
+        investigationIds: entry.investigation_ids,
+        turnId: entry.turn_id ?? null,
       };
     }
     default:
       return form;
   }
+}
+
+/** A note filled with what a discussion proposes. On the note a branch already has, the
+ * links added by the user stay. */
+function fromDraft(form: EntryForm, draft: NoteDraft): EntryForm {
+  const union = (kept: string[], added: string[]) => [...new Set([...kept, ...added])];
+  const links = [
+    'symptom_ids',
+    'appointment_ids',
+    'document_ids',
+    'activity_ids',
+    'medication_ids',
+    'food_supplement_ids',
+  ] as const;
+  return {
+    ...form,
+    kind: 'note',
+    name: draft.name,
+    description: draft.description,
+    dateTime: toLocalInput(draft.date_time),
+    conditionIds: union(form.conditionIds, draft.condition_ids),
+    links: {
+      ...form.links,
+      ...Object.fromEntries(links.map((link) => [link, union(form.links[link], draft[link])])),
+    },
+    investigationIds: union(form.investigationIds, draft.investigation_ids),
+    turnId: draft.turn_id,
+  };
 }
 
 /** `defaultName` is used when the name is left empty. */
@@ -228,11 +297,21 @@ export function toRequest(
         ...at,
         ...conditions,
         zone: formZone(form) || DEFAULT_ZONE,
+        activity_ids: form.links.activity_ids,
         severity: form.severity,
         pin,
       };
     case 'note':
-      return { kind, ...common, ...at, ...place, ...conditions, ...form.links };
+      return {
+        kind,
+        ...common,
+        ...at,
+        ...place,
+        ...conditions,
+        ...form.links,
+        investigation_ids: form.investigationIds,
+        turn_id: form.turnId,
+      };
     case 'measurement': {
       if (!form.metric)
         return { kind, ...common, ...at, value: Number(form.value), unit: form.unit };

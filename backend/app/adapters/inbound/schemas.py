@@ -20,21 +20,29 @@ from pydantic import (
 
 # local imports
 from app.domain.account import BodyModel, ConsentPurpose, Language, UnitSystem
+from app.domain.ai import MAX_AI_LIMIT, Currency
+from app.domain.investigation import MAX_QUESTION, MAX_TURNS
 from app.domain.records import (
     MAX_DOCUMENT_BYTES,
     MAX_DOCUMENT_TEXT,
     MAX_LINKS,
     MAX_NAME,
+    MAX_NOTE,
     MAX_SEQUENCE,
     MAX_SEVERITY,
     MAX_TEXT,
     MAX_UNIT,
     PIN_RANGE,
     AppointmentCategory,
+    BedtimeAdvice,
+    BiologicalSex,
     BodyZone,
     DocumentType,
     Metric,
+    Mood,
+    ResilienceLevel,
     Sport,
+    StressLevel,
 )
 
 
@@ -78,13 +86,21 @@ class SessionResponse(Response):
     language: Language
     body_model: BodyModel
     unit_system: UnitSystem
+    currency: Currency
     birth_date: date | None
     csrf_token: str = Field(description="Send as X-CSRF-Token on every change.")
     recent_sign_in: bool = Field(description="Needed to export or delete the data.")
     consent_version: str
     consents: ConsentsResponse
-    agent: Literal["claude", "sample", "disabled"]
+    agent: Literal["claude", "sample", "disabled"] = Field(
+        description="claude once the user has saved an API key. Without one: made-up "
+        "answers in local development, else nothing."
+    )
     documents_enabled: bool = Field(description="Whether files can be stored.")
+    investigations_enabled: bool = Field(
+        description="Whether discussions with the agent are available."
+    )
+    is_admin: bool = Field(description="Whether the /admin routes are open to them.")
 
 
 class PreferencesRequest(Request):
@@ -94,6 +110,7 @@ class PreferencesRequest(Request):
     language: Language | None = None
     body_model: BodyModel | None = None
     unit_system: UnitSystem | None = None
+    currency: Currency | None = None
     birth_date: date | None = None
 
     @model_validator(mode="after")
@@ -102,6 +119,7 @@ class PreferencesRequest(Request):
             self.language is None
             and self.body_model is None
             and self.unit_system is None
+            and self.currency is None
             and "birth_date" not in self.model_fields_set
         ):
             raise ValueError("nothing_to_save")
@@ -114,12 +132,92 @@ class ConsentRequest(Request):
     version: str = Field(max_length=20, description="Version of the text shown.")
 
 
+# ---------------------------------------------------------------- ai
+
+AiKey = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, pattern=r"^[A-Za-z0-9_-]{20,200}$"),
+]
+
+
+class AiKeyRequest(Request):
+    api_key: Secret[AiKey] = Field(description="OpenRouter API key. Never returned.")
+
+
+class AiLimitRequest(Request):
+    """A null amount removes the limit."""
+
+    amount: float | None = Field(ge=0.01, le=MAX_AI_LIMIT, allow_inf_nan=False)
+
+
+class MoneyResponse(Response):
+    amount: float
+    currency: Currency
+
+
+class AiSettingsResponse(Response):
+    key_ending: str | None = Field(description="Last characters. Null without a key.")
+    limit: MoneyResponse | None = Field(
+        description="Most to spend in a month, in the currency it was typed in."
+    )
+
+
+class AiUsageResponse(Response):
+    """Since the start of the month, in UTC."""
+
+    month: date
+    currency: Currency
+    spent: float = Field(description="By everything that used the key.")
+    limit: float | None = Field(description="In the same currency.")
+    input_tokens: int = Field(description="Counted by this app only.")
+    output_tokens: int
+
+
+class StorageResponse(Response):
+    """Space taken by the data of the caller, in bytes."""
+
+    total: int
+    documents: int = Field(description="Documents and imaging.")
+    documents_limit: int = Field(description="Most that the documents can take.")
+    records: int = Field(description="Entries, imported data and connections.")
+    search_index: int = Field(description="To search the text of documents.")
+    investigations: int = Field(description="What the agent keeps of them.")
+
+
+class UserResponse(Response):
+    """An account, for an admin. Totals only: nothing of what the health data says."""
+
+    id: UUID
+    name: str
+    email: str | None
+    is_admin: bool
+    is_self: bool = Field(description="The caller, who cannot be deleted here.")
+    created_at: datetime | None = Field(
+        description="First consent for older accounts. Null if there is none."
+    )
+    last_sign_in_at: datetime | None = Field(
+        description="Null until the next sign-in of older accounts."
+    )
+    document_count: int
+    documents: int = Field(description="Documents and imaging, in bytes.")
+    storage: int = Field(description="All their data, documents included, in bytes.")
+
+
+class UserPageResponse(Response):
+    items: list[UserResponse]
+    total: int
+
+
 # ---------------------------------------------------------------- entries
 
 Name = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_NAME)
 ]
+OptionalName = Annotated[
+    str, StringConstraints(strip_whitespace=True, max_length=MAX_NAME)
+]
 Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=MAX_TEXT)]
+Note = Annotated[str, StringConstraints(strip_whitespace=True, max_length=MAX_NOTE)]
 Unit = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_UNIT)
 ]
@@ -155,6 +253,7 @@ class SymptomRequest(_EntryRequest):
     severity: int = Field(ge=0, le=MAX_SEVERITY)
     pin: BodyPinRequest | None = None
     condition_ids: Links = []
+    activity_ids: Links = []
 
 
 class NoteRequest(_EntryRequest):
@@ -168,6 +267,11 @@ class NoteRequest(_EntryRequest):
     food_supplement_ids: Links = []
     analysis_ids: Links = []
     appointment_ids: Links = []
+    symptom_ids: Links = []
+    document_ids: Links = []
+    investigation_ids: Links = []
+    turn_id: str | None = Field(default=None, pattern=r"^turn_[0-9]{1,3}$")
+    description: Note = ""
 
 
 class MeasurementRequest(_EntryRequest):
@@ -203,6 +307,9 @@ class FoodSupplementRequest(_EntryRequest):
 
 class ActivityRequest(_EntryRequest):
     kind: Literal["activity"]
+    name: OptionalName = Field(
+        default="", description="Only an imported one can have none."
+    )
     sport: Sport
     start_time: AwareDatetime
     end_time: AwareDatetime
@@ -262,6 +369,7 @@ class SymptomResponse(_Entry):
     severity: int
     pin: BodyPinResponse | None = None
     condition_ids: list[UUID]
+    activity_ids: list[UUID]
 
 
 class NoteResponse(_Entry):
@@ -275,6 +383,32 @@ class NoteResponse(_Entry):
     food_supplement_ids: list[UUID]
     analysis_ids: list[UUID]
     appointment_ids: list[UUID]
+    symptom_ids: list[UUID]
+    document_ids: list[UUID]
+    investigation_ids: list[UUID] = Field(description="Discussions it sums up.")
+    turn_id: str | None = Field(
+        default=None, description="Set if made from a discussion: its last turn."
+    )
+
+
+class NoteDraftResponse(Response):
+    """A note proposed from a discussion. Not saved: add it as an entry once checked."""
+
+    name: str
+    description: str
+    date_time: datetime
+    condition_ids: list[UUID]
+    symptom_ids: list[UUID]
+    appointment_ids: list[UUID]
+    document_ids: list[UUID]
+    activity_ids: list[UUID]
+    medication_ids: list[UUID]
+    food_supplement_ids: list[UUID]
+    investigation_ids: list[UUID]
+    turn_id: str
+    note_id: UUID | None = Field(
+        description="Note that this branch already has: update it, do not add one."
+    )
 
 
 class MeasurementResponse(_Entry):
@@ -303,6 +437,13 @@ class FoodSupplementResponse(_Entry):
     end_date: date | None
 
 
+TrackerSourceId = Literal["garmin", "oura", "withings"]
+KeyTrackerId = Literal["garmin"]
+"""Connected with a key that the user types."""
+OAuthTrackerId = Literal["oura", "withings"]
+"""Connected by signing in there."""
+
+
 class ActivityResponse(_Entry):
     kind: Literal["activity"]
     sport: Sport
@@ -310,6 +451,29 @@ class ActivityResponse(_Entry):
     end_time: datetime
     distance_m: float | None
     calories_kcal: float | None
+    source: TrackerSourceId | None = Field(
+        description="Set if imported: only its name and description can be changed."
+    )
+    source_title: str = Field(description="Its title there; empty if none.")
+    source_url: str | None = Field(description="Its page there, if imported.")
+    duration_s: float | None = Field(description="Without the pauses.")
+    average_speed_mps: float | None
+    max_speed_mps: float | None
+    elevation_gain_m: float | None
+    average_heart_rate_bpm: int | None
+    max_heart_rate_bpm: int | None
+    heart_rate_zones_s: list[int] | None = Field(
+        description="Seconds in each of the five zones, from the easiest."
+    )
+    vo2_max: float | None
+    aerobic_effect: float | None
+    anaerobic_effect: float | None
+    training_load: float | None
+    moderate_minutes: int | None
+    vigorous_minutes: int | None
+    body_battery_change: int | None
+    average_hrv_ms: int | None
+    mood: Mood | None
 
 
 class AppointmentResponse(_Entry):
@@ -361,9 +525,6 @@ class AnalysisResponse(_Entry):
     activity_ids: list[UUID]
 
 
-TrackerSourceId = Literal["garmin"]
-
-
 class DailyStepsResponse(Response):
     count: int | None
     distance_m: float | None
@@ -393,6 +554,9 @@ class DailyIntensityMinutesResponse(Response):
 class DailyStressResponse(Response):
     average: int | None
     max: int | None
+    high_s: int | None = Field(description="Time in high stress.")
+    recovery_s: int | None = Field(description="Time in high recovery.")
+    level: StressLevel | None
 
 
 class DailyBodyBatteryResponse(Response):
@@ -411,6 +575,71 @@ class DailyRespirationResponse(Response):
 class DailySpo2Response(Response):
     average_pct: int | None
     min_pct: int | None
+    breathing_disturbance_index: int | None
+
+
+class DailySleepResponse(Response):
+    start_time: datetime | None
+    end_time: datetime | None
+    duration_s: int | None
+    deep_s: int | None
+    light_s: int | None
+    rem_s: int | None
+    awake_s: int | None
+    awake_count: int | None
+    nap_s: int | None
+    score: int | None
+    efficiency_pct: int | None
+    latency_s: int | None
+    average_heart_rate_bpm: int | None
+    average_hrv_ms: int | None
+    restless_periods: int | None
+
+
+class DailyWeightResponse(Response):
+    weight_kg: float | None
+
+
+class DailyBedtimeResponse(Response):
+    advice: BedtimeAdvice | None
+    earliest_s: int | None = Field(description="From midnight; negative if before.")
+    latest_s: int | None
+
+
+class DailyReadinessResponse(Response):
+    score: int | None
+    temperature_deviation_c: float | None
+    temperature_trend_c: float | None
+
+
+class DailyResilienceResponse(Response):
+    level: ResilienceLevel | None
+
+
+class DailyMovementResponse(Response):
+    score: int | None
+    sedentary_s: int | None
+
+
+class DailyCardioResponse(Response):
+    vo2_max: float | None
+    vascular_age: int | None
+    pulse_wave_velocity_mps: float | None
+
+
+class DailyProfileResponse(Response):
+    age: int | None
+    height_cm: float | None
+    weight_kg: float | None
+    biological_sex: BiologicalSex | None
+
+
+class DailyTagResponse(Response):
+    name: str = Field(description="Empty for a tag of the source, which has a code.")
+    code: str
+    comment: str
+    start_time: datetime | None
+    end_time: datetime | None
 
 
 class DailySummaryResponse(Response):
@@ -431,6 +660,32 @@ class DailySummaryResponse(Response):
     body_battery: DailyBodyBatteryResponse | None
     respiration: DailyRespirationResponse | None
     spo2: DailySpo2Response | None
+    sleep: DailySleepResponse | None = Field(
+        description="The night that ended on that day."
+    )
+    weight: DailyWeightResponse | None
+    bedtime: DailyBedtimeResponse | None
+    readiness: DailyReadinessResponse | None
+    resilience: DailyResilienceResponse | None
+    movement: DailyMovementResponse | None
+    cardio: DailyCardioResponse | None
+    profile: DailyProfileResponse | None = Field(
+        description="What the user declared to the source."
+    )
+    tags: list[DailyTagResponse]
+    rest_mode: bool
+
+
+class ReadingResponse(Response):
+    """What a device measured at once, imported from a tracker. Read-only."""
+
+    id: UUID
+    created_at: datetime | None
+    updated_at: datetime | None
+    kind: Literal["reading"]
+    date_time: datetime
+    source: TrackerSourceId
+    values: dict[Metric, float]
 
 
 EntryResponse = Annotated[
@@ -444,7 +699,8 @@ EntryResponse = Annotated[
     | AppointmentResponse
     | DocumentResponse
     | AnalysisResponse
-    | DailySummaryResponse,
+    | DailySummaryResponse
+    | ReadingResponse,
     Field(discriminator="kind"),
 ]
 EntryKind = Literal[
@@ -459,6 +715,7 @@ EntryKind = Literal[
     "document",
     "analysis",
     "daily_summary",
+    "reading",
 ]
 
 
@@ -475,6 +732,10 @@ class DocumentRequest(DocumentUpdateRequest):
         min_length=1,
         max_length=MAX_SEQUENCE,
         description="Bytes of each file; several for an image sequence.",
+    )
+    has_text: bool = Field(
+        default=True,
+        description="False for the images of a scan: they are not sent to be read.",
     )
 
 
@@ -524,6 +785,7 @@ class EntryPageResponse(Response):
 class MetricPointResponse(Response):
     occurred_at: datetime
     value: float
+    source: TrackerSourceId | None = Field(description="None if typed.")
 
 
 class MetricSeriesResponse(Response):
@@ -544,10 +806,35 @@ class ConnectTrackerRequest(Request):
     api_key: Secret[ApiKey] = Field(description="Personal API key. Never returned.")
 
 
+class WeighingResponse(Response):
+    date_time: datetime
+    weight_kg: float
+
+
 class TrackerStatusResponse(Response):
     connected: bool
     key_ending: str | None = Field(description="Last three characters of the key.")
     last_synced_at: datetime | None
+    needs_confirmation: bool = Field(
+        description="The user must first say that the person who gave access is them."
+    )
+    last_weighing: WeighingResponse | None = Field(
+        description="Helps to answer. Null once they have, or if there is none."
+    )
+    skipped: int = Field(
+        description="Measurements of the last sync that may be of someone else."
+    )
+
+
+class TrackerAuthorizationResponse(Response):
+    url: str = Field(description="Address of the source where the user gives access.")
+
+
+class FinishTrackerRequest(Request):
+    """What the source added to the address of the page. In the body, not in the URL."""
+
+    code: Secret[Annotated[str, StringConstraints(min_length=1, max_length=2000)]]
+    state: str = Field(max_length=200)
 
 
 # ---------------------------------------------------------------- calendar
@@ -642,6 +929,131 @@ class AnswerDoneEvent(Response):
 class AnswerErrorEvent(Response):
     type: Literal["error"] = "error"
     code: str = Field(description="The answer could not be finished.")
+
+
+class SourceResponse(Response):
+    name: str = Field(description="For read_metrics, the code of the metric.")
+    id: UUID | None = Field(description="The entry that was read.")
+    url: str | None = Field(description="The web page that was read.")
+
+
+class StepResponse(Response):
+    kind: Literal["thought", "read", "search"]
+    text: str = Field(description="The thought.")
+    tool: str = Field(description="What read the journal.")
+    sources: list[SourceResponse]
+
+
+class OptionResponse(Response):
+    name: str
+    explanation: str
+    supporting: list[str]
+    against: list[str]
+    uncertainty: str
+    evidence: list[UUID]
+    questions: list[str]
+
+
+class TurnResponse(Response):
+    id: str
+    parent_id: str | None
+    question: str = Field(description="Empty for an option or a merge.")
+    option: str | None = Field(description="Option of its parent that it looks into.")
+    answer: str | None = Field(description="Null: not answered yet, or it failed.")
+    steps: list[StepResponse]
+    options: list[OptionResponse]
+    urgent: bool
+    urgent_reason: str
+    merged_id: str | None = Field(
+        description="First turn of the branch set aside that it takes into account."
+    )
+
+
+class InvestigationSummaryResponse(Response):
+    id: UUID
+    name: str = Field(description="Of the entry it started from.")
+    about: Literal["symptom", "condition", "appointment"]
+    question: str
+    date_time: datetime
+    updated_at: datetime
+    turn_count: int
+    urgent: bool
+
+
+class InvestigationResponse(Response):
+    id: UUID
+    name: str
+    about: Literal["symptom", "condition", "appointment"]
+    date_time: datetime
+    updated_at: datetime
+    turns: list[TurnResponse] = Field(description="In the order they were asked.")
+
+
+QuestionText = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_QUESTION)
+]
+TurnId = Annotated[str, StringConstraints(pattern=r"^turn_[0-9]{1,3}$")]
+
+
+class InvestigationRequest(Request):
+    entry_id: UUID = Field(description="A symptom, a condition or an appointment.")
+    question: QuestionText
+
+
+class QuestionRequest(Request):
+    turn_id: TurnId = Field(description="The turn that the question follows.")
+    question: QuestionText
+
+
+class MergeRequest(Request):
+    turn_id: TurnId = Field(description="Where the branch to set aside starts.")
+    into: list[TurnId] = Field(
+        min_length=1,
+        max_length=MAX_TURNS,
+        description="Last turn of each branch to tell about it.",
+    )
+
+
+class NoteDraftRequest(Request):
+    turn_id: TurnId = Field(description="Last turn of the branch to sum up.")
+
+
+class ExploreRequest(Request):
+    turn_id: TurnId
+    options: list[Annotated[int, Field(ge=0, le=50)]] = Field(
+        min_length=1, max_length=10, description="Positions in the options of the turn."
+    )
+
+
+class ThoughtLine(Response):
+    type: Literal["thought"] = "thought"
+    turn_id: str
+    text: str = Field(description="The next piece of a thought.")
+
+
+class StepLine(Response):
+    type: Literal["step"] = "step"
+    turn_id: str
+    step: StepResponse
+
+
+class TurnTextLine(Response):
+    type: Literal["text"] = "text"
+    turn_id: str
+    text: str = Field(description="The next piece of the answer.")
+
+
+class InvestigationLine(Response):
+    type: Literal["done"] = "done"
+    investigation: InvestigationResponse = Field(description="As it was saved.")
+
+
+class ProgressLine(
+    RootModel[
+        ThoughtLine | StepLine | TurnTextLine | InvestigationLine | AnswerErrorEvent
+    ]
+):
+    """One line of what the agent is doing, sent as it happens."""
 
 
 class AnswerLine(

@@ -1,35 +1,50 @@
 import { useMutation } from '@tanstack/react-query';
-import { Download, LogOut, Palette, ShieldCheck, Trash2, User, Watch } from 'lucide-react';
+import {
+  Download,
+  HardDrive,
+  LogOut,
+  Palette,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  User,
+  Watch,
+} from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLocation } from 'react-router';
 
-import { ApiError } from '../../shared/api/client';
-import { api, googleSignInUrl } from '../../shared/api/endpoints';
-import type { BodyModel, Session, UnitSystem } from '../../shared/api/types';
+import { api } from '../../shared/api/endpoints';
+import type { BodyModel, Currency, Session, UnitSystem } from '../../shared/api/types';
 import { languageNames, type Language } from '../../shared/i18n';
 import { themes, useTheme, type Theme } from '../../shared/theme/useTheme';
 import Dialog from '../../shared/ui/Dialog';
 import { FormError } from '../../shared/ui/States';
 import { control, danger, primary, sectionTitle, subtle } from '../../shared/ui/styles';
 import {
-  useAuthConfig,
   useDeleteAccount,
   useSaveBirthDate,
   useSaveBodyModel,
+  useSaveCurrency,
   useSaveLanguage,
   useSaveUnitSystem,
   useSignOut,
 } from '../auth/useSession';
+import AiSection from '../ai/AiSection';
+import SensitiveError from '../auth/SensitiveError';
 import CalendarCard from '../calendar/CalendarCard';
 import ConsentCard from '../consent/ConsentCard';
 import Avatar from '../preferences/Avatar';
 import GarminCard from '../trackers/GarminCard';
+import OuraCard from '../trackers/OuraCard';
+import WithingsCard from '../trackers/WithingsCard';
+import StorageSection from './StorageSection';
 
 const sections = {
   user: User,
   appearance: Palette,
+  ai: Sparkles,
   connectors: Watch,
+  storage: HardDrive,
   export: Download,
   consents: ShieldCheck,
   delete: Trash2,
@@ -87,12 +102,16 @@ export default function SettingsDialog({
           <h3 className={sectionTitle}>{t(`preferences.sections.${section}`)}</h3>
           {section === 'user' && <UserSection session={session} />}
           {section === 'appearance' && <AppearanceSection session={session} />}
+          {section === 'ai' && <AiSection session={session} />}
           {section === 'connectors' && (
             <>
               <GarminCard consented={session.consents.health_storage} />
+              <OuraCard consented={session.consents.health_storage} />
+              <WithingsCard consented={session.consents.health_storage} />
               <CalendarCard session={session} />
             </>
           )}
+          {section === 'storage' && <StorageSection />}
           {section === 'export' && <ExportSection />}
           {section === 'consents' && (
             <>
@@ -130,6 +149,7 @@ function UserSection({ session }: { session: Session }) {
   const { t } = useTranslation();
   const save = useSaveLanguage();
   const saveUnits = useSaveUnitSystem();
+  const saveCurrency = useSaveCurrency();
   return (
     <>
       <div className="flex items-center gap-3">
@@ -168,6 +188,19 @@ function UserSection({ session }: { session: Session }) {
         </select>
       </label>
       <FormError error={saveUnits.error} />
+      <label className="block text-sm font-bold">
+        {t('preferences.currency')}
+        <select
+          className={`mt-1 ${control}`}
+          value={saveCurrency.isPending ? saveCurrency.variables : session.currency}
+          disabled={saveCurrency.isPending}
+          onChange={(event) => saveCurrency.mutate(event.target.value as Currency)}
+        >
+          <option value="EUR">{t('preferences.euro')}</option>
+          <option value="USD">{t('preferences.dollar')}</option>
+        </select>
+      </label>
+      <FormError error={saveCurrency.error} />
       <BirthDate saved={session.birth_date} />
     </>
   );
@@ -299,28 +332,5 @@ function BirthDate({ saved }: { saved: string | null }) {
       )}
       <FormError error={save.error} />
     </form>
-  );
-}
-
-/** Export and erasure need a recent sign-in: offer it when the API asks for it. */
-function SensitiveError({ error }: { error: unknown }) {
-  const { t } = useTranslation();
-  const config = useAuthConfig();
-  const signOut = useSignOut();
-  const { pathname, search } = useLocation();
-  const again = error instanceof ApiError && error.code === 'recent_sign_in_required';
-  return (
-    <FormError error={error}>
-      {again &&
-        (config.data?.google_enabled ? (
-          <a className={subtle} href={googleSignInUrl(pathname + search)}>
-            {t('settings.signInAgain')}
-          </a>
-        ) : (
-          <button type="button" className={subtle} onClick={() => signOut.mutate()}>
-            {t('settings.signInAgain')}
-          </button>
-        ))}
-    </FormError>
   );
 }

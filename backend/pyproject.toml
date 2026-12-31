@@ -2,7 +2,7 @@
 name = "corpus-backend"
 version = "0.1.0"
 description = "corpus backend: FastAPI app with a hexagonal architecture."
-requires-python = ">=3.13"
+requires-python = "==3.14.*"
 dependencies = [
     "fastapi>=0.115",
     "pydantic-settings>=2.6",
@@ -17,6 +17,9 @@ dependencies = [
     "garmin-connect-personal-api-python>=1.1.0",
     "vercel-blob>=0.6.6",
     "pypdf>=5",
+    "dotty[postgres]",
+    "fastmcp>=4,<5",
+    "pillow>=12",
 ]
 
 [dependency-groups]
@@ -32,6 +35,10 @@ dev = [
 
 [tool.uv]
 package = false
+
+[tool.uv.sources]
+# Not on PyPI yet.
+dotty = { git = "https://github.com/mdubrois/dotty", tag = "0.2.0" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -52,7 +59,7 @@ select = ["E", "F", "W", "I", "B", "UP", "ASYNC", "SIM", "RUF", "S"]
 "tests/**" = ["S101", "S105", "S106"]
 
 [tool.mypy]
-python_version = "3.13"
+python_version = "3.14"
 warn_unused_ignores = true
 warn_redundant_casts = true
 check_untyped_defs = true

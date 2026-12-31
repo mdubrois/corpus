@@ -12,6 +12,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 _TLS_MODES = {"require", "verify-ca", "verify-full"}
 
 
+def _addresses(value: str) -> frozenset[str]:
+    parts = re.split(r"[;,]", value)
+    return frozenset(part.strip().casefold() for part in parts if part.strip())
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
@@ -36,20 +41,29 @@ class Settings(BaseSettings):
     google_client_secret: SecretStr | None = None
     """OAuth web client. Unset: no Google sign-in."""
 
+    withings_client_id: str | None = None
+    withings_client_secret: SecretStr | None = None
+    """Withings app. Unset: Withings cannot be connected."""
+
+    oura_client_id: str | None = None
+    oura_client_secret: SecretStr | None = None
+    """Oura app. Unset: Oura cannot be connected."""
+
     auth_allowed_emails: str = ""
     """Google accounts that may sign in, separated by ``;`` or ``,``. Empty: nobody."""
+
+    auth_admin_emails: str = ""
+    """Those of the accounts above that also manage the site. Empty: nobody."""
 
     auth_dev_login: bool = False
     """Sign in with just a name. Refused on Vercel."""
 
-    openrouter_api_key: SecretStr | None = None
-    """Every AI request goes through OpenRouter. Unset: no AI on Vercel, a fixed
-    sample answer locally."""
+    # Models of OpenRouter. The key is not here: each user gives their own.
     ai_model: str = "anthropic/claude-opus-5.6"
     """The health agent."""
     ai_calendar_model: str = "anthropic/claude-haiku-5.5"
     """Sorts the titles of calendar events."""
-    ai_document_model: str = "anthropic/claude-sonnet-5.6"
+    ai_document_model: str = "anthropic/claude-haiku-5.5"
     """Reads the text of documents."""
     ai_search_model: str = "anthropic/claude-haiku-5.5"
     """Finds words related to what is searched in documents."""
@@ -74,8 +88,12 @@ class Settings(BaseSettings):
     @property
     def allowed_emails(self) -> frozenset[str]:
         """``AUTH_ALLOWED_EMAILS`` as a set of lower-case addresses."""
-        parts = re.split(r"[;,]", self.auth_allowed_emails)
-        return frozenset(part.strip().casefold() for part in parts if part.strip())
+        return _addresses(self.auth_allowed_emails)
+
+    @property
+    def admin_emails(self) -> frozenset[str]:
+        """``AUTH_ADMIN_EMAILS``, in the same form."""
+        return _addresses(self.auth_admin_emails)
 
     @property
     def allowed_origins(self) -> frozenset[str]:
@@ -106,7 +124,10 @@ class Settings(BaseSettings):
         "database_url",
         "google_client_id",
         "google_client_secret",
-        "openrouter_api_key",
+        "withings_client_id",
+        "withings_client_secret",
+        "oura_client_id",
+        "oura_client_secret",
         "blob_read_write_token",
         "vercel_url",
         "vercel_branch_url",
@@ -120,6 +141,10 @@ class Settings(BaseSettings):
     def _check(self) -> "Settings":
         if bool(self.google_client_id) != bool(self.google_client_secret):
             raise ValueError("Set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.")
+        if bool(self.withings_client_id) != bool(self.withings_client_secret):
+            raise ValueError("Set both WITHINGS_CLIENT_ID and WITHINGS_CLIENT_SECRET.")
+        if bool(self.oura_client_id) != bool(self.oura_client_secret):
+            raise ValueError("Set both OURA_CLIENT_ID and OURA_CLIENT_SECRET.")
         if not self.google_client_id and not self.auth_dev_login:
             raise ValueError(
                 "Configure Google (GOOGLE_CLIENT_ID) or enable AUTH_DEV_LOGIN."

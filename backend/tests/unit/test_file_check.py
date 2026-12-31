@@ -41,6 +41,10 @@ def test_clean_files_are_accepted(mime_type: DocumentType, data: bytes) -> None:
         (DocumentType.PNG, png((b"eXIf", b"GPS"))),
         (DocumentType.PDF, b"%PDF-1.7\ntrailer << /Info 3 0 R >>"),
         (DocumentType.PDF, b"%PDF-1.7\n<< /Font << /F1 2 0 R >> >>"),
+        (DocumentType.PDF, b"%PDF-1.7\n<< /S /J#61vaScript >>"),
+        (DocumentType.PDF, b"%PDF-1.7\n<< /#4f#70enAction 3 0 R >>"),
+        (DocumentType.PDF, b"%PDF-1.7\n<< /S /Launch >>"),
+        (DocumentType.PDF, b"%PDF-1.7\n<< /Type /ObjStm /N 2 >>"),
     ],
 )
 def test_files_with_metadata_are_refused(mime_type: DocumentType, data: bytes) -> None:

@@ -13,10 +13,12 @@ import httpx2
 import pytest
 from pypdf import PdfReader, PdfWriter
 
-# local imports
 from app.adapters.outbound.agent.documents import ClaudeDocumentReader, pdf_requests
 from app.domain.errors import Unavailable
 from app.domain.records import MAX_READ_PAGES, DocumentType, redact_identity
+
+# local imports
+from tests.support import made_up_access
 
 
 class Api:
@@ -84,7 +86,9 @@ def api(monkeypatch: pytest.MonkeyPatch) -> Api:
     return Api(monkeypatch)
 
 
-READER = ClaudeDocumentReader(api_key="made-up", model="anthropic/claude-sonnet-5.6")
+READER = ClaudeDocumentReader(
+    access=made_up_access, model="anthropic/claude-sonnet-5.6"
+)
 
 
 async def test_images_are_read_a_few_at_a_time_in_their_order(api: Api) -> None:

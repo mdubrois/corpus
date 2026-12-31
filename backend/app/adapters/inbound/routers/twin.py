@@ -17,8 +17,8 @@ from app.adapters.inbound.dependencies import (
     Container,
     ContainerDep,
     TwinDep,
+    allow_ai,
     limit_by_account,
-    require_ai_consent,
 )
 from app.adapters.inbound.schemas import (
     ActivityRequest,
@@ -100,6 +100,7 @@ async def _to_domain(body: EntryRequest, container: Container) -> UserEntry:
                 severity=body.severity,
                 pin=_pin(body.pin),
                 condition_ids=unique_ids(body.condition_ids),
+                activity_ids=unique_ids(body.activity_ids),
             )
         case NoteRequest():
             return Note(
@@ -114,6 +115,10 @@ async def _to_domain(body: EntryRequest, container: Container) -> UserEntry:
                 food_supplement_ids=unique_ids(body.food_supplement_ids),
                 analysis_ids=unique_ids(body.analysis_ids),
                 appointment_ids=unique_ids(body.appointment_ids),
+                symptom_ids=unique_ids(body.symptom_ids),
+                document_ids=unique_ids(body.document_ids),
+                investigation_ids=unique_ids(body.investigation_ids),
+                turn_id=body.turn_id,
             )
         case MeasurementRequest():
             unit = METRIC_UNITS[body.metric] if body.metric else body.unit
@@ -358,7 +363,7 @@ async def search_medications(
     response_model=AnalysisResponse,
     status_code=status.HTTP_201_CREATED,
     dependencies=[
-        Depends(require_ai_consent),
+        Depends(allow_ai),
         Depends(limit_by_account("analysis", ANALYSIS_LIMITS)),
     ],
 )

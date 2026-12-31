@@ -18,6 +18,9 @@ from typing import Any, Literal, Protocol
 from pydantic import TypeAdapter
 
 # local imports
+from app.adapters.outbound.constants import (
+    TWIN_KEY_PURPOSE,
+)
 from app.adapters.outbound.encryption import (
     MasterKeys,
     Sealed,
@@ -31,9 +34,9 @@ from app.domain.calendar import CalendarConnection
 from app.domain.errors import InvalidState
 from app.domain.records import HealthRecord
 from app.domain.search import Chunk
+from app.domain.storage import DatabaseSizes
 from app.domain.tracker import Connections
 
-TWIN_KEY_PURPOSE = "twin-key"
 _records = TypeAdapter(HealthRecord)
 _connections = TypeAdapter(Connections)
 _calendar: TypeAdapter[CalendarConnection | None] = TypeAdapter(
@@ -51,6 +54,7 @@ class RecordStore(Protocol):
     async def delete_twin(self, twin_id: str) -> None: ...
     async def rows(self, twin_id: str) -> list[tuple[str, bytes]]: ...
     async def count(self, twin_id: str) -> int: ...
+    async def sizes(self, twin_id: str) -> DatabaseSizes: ...
     async def row(self, twin_id: str, record_id: str) -> bytes | None: ...
     async def insert(self, twin_id: str, record_id: str, blob: bytes) -> None: ...
     async def update(self, twin_id: str, record_id: str, blob: bytes) -> bool: ...
@@ -133,6 +137,9 @@ class EncryptedHealthRepository:
     async def count(self, twin_id: str) -> int:
         return await self._store.count(twin_id)
 
+    async def sizes(self, twin_id: str) -> DatabaseSizes:
+        return await self._store.sizes(twin_id)
+
     async def get(self, twin_id: str, record_id: str) -> HealthRecord | None:
         key = await self._key(twin_id)
         blob = await self._store.row(twin_id, record_id)
@@ -172,6 +179,7 @@ class EncryptedHealthRepository:
         *,
         added: Sequence[HealthRecord] = (),
         changed: Sequence[HealthRecord] = (),
+        removed: Sequence[str] = (),
     ) -> bool:
         key = await self._key(twin_id)
         if key is None:
@@ -184,6 +192,7 @@ class EncryptedHealthRepository:
             encrypt(key, document, _trackers_context(twin_id)),
             await self._encrypt(twin_id, added),
             await self._encrypt(twin_id, changed),
+            removed,
         )
 
     # ------------------------------------------------------------ calendar
@@ -218,6 +227,19 @@ class EncryptedHealthRepository:
             await self._encrypt(twin_id, changed),
             removed,
         )
+
+
+class SingleTwinHealthRepository(EncryptedHealthRepository):
+    """The same, with the data key of one twin instead of the master keys: the process
+    that has it cannot read any other twin."""
+
+    def __init__(self, store: RecordStore, twin_id: str, key: bytes) -> None:
+        self._store = store
+        self._twin_id = twin_id
+        self._twin_key = key
+
+    async def _key(self, twin_id: str) -> bytes | None:
+        return self._twin_key if twin_id == self._twin_id else None
 
 
 class EncryptedDocumentIndex:

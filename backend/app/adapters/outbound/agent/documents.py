@@ -11,23 +11,29 @@ from typing import Any
 from pypdf import PdfReader, PdfWriter
 from pypdf.errors import PyPdfError
 
-# local imports
 from app.adapters.outbound.agent.claude import claude_errors
-from app.adapters.outbound.agent.openrouter import ZERO_RETENTION, claude_client
-from app.domain.errors import Unavailable
+from app.adapters.outbound.agent.openrouter import (
+    CurrentAccess,
+    claude_client,
+    record_claude,
+)
+
+# local imports
+from app.adapters.outbound.constants import (
+    DOCUMENT_ITEMS_PER_REQUEST,
+    DOCUMENT_MAX_IMAGE_BYTES,
+    DOCUMENT_MAX_REQUEST_BYTES,
+    DOCUMENT_MAX_RETRIES,
+    DOCUMENT_MAX_TOKENS,
+    DOCUMENT_PARALLEL_REQUESTS,
+    DOCUMENT_READ_TIMEOUT_SECONDS,
+    ZERO_RETENTION,
+)
+from app.domain.errors import NotAllowed, Unavailable
 from app.domain.records import MAX_READ_PAGES, DocumentText, DocumentType
 
 logger = logging.getLogger(__name__)
 
-_PER_REQUEST = 5
-"""Pages or images in one request: the answer must fit."""
-_AT_ONCE = 4
-_MAX_REQUEST_BYTES = 20 * 1024 * 1024
-"""Before base64, which adds a third: the API takes 32 MB."""
-_MAX_IMAGE_BYTES = 7 * 1024 * 1024
-"""Before base64: the API takes 10 MB for an image."""
-_TIMEOUT_SECONDS = 240
-"""Below the 300 s the Vercel function may run."""
 
 _SYSTEM_PROMPT = """\
 You transcribe medical documents so that their owner can search them. Write out all \
@@ -43,8 +49,8 @@ is no text, such as on a scan without labels, answer with nothing."""
 
 
 class ClaudeDocumentReader:
-    def __init__(self, *, api_key: str, model: str) -> None:
-        self._api_key = api_key
+    def __init__(self, *, access: CurrentAccess, model: str) -> None:
+        self._access = access
         self._model = model
 
     async def read(self, mime_type: DocumentType, files: list[bytes]) -> DocumentText:
@@ -55,7 +61,7 @@ class ClaudeDocumentReader:
         if not requests:
             return DocumentText("", partial=skipped)
         try:
-            async with asyncio.timeout(_TIMEOUT_SECONDS):
+            async with asyncio.timeout(DOCUMENT_READ_TIMEOUT_SECONDS):
                 answers = await self._transcribe(requests)
         except TimeoutError as error:
             logger.error("reading a document took too long")
@@ -71,27 +77,31 @@ class ClaudeDocumentReader:
 
     async def _transcribe(self, requests: list[list[dict[str, Any]]]) -> list[Any]:
         """One answer per request, a few at a time. The first failure stops all."""
-        at_once = asyncio.Semaphore(_AT_ONCE)
-        async with claude_client(self._api_key, max_retries=2) as client:
+        access = self._access()
+        at_once = asyncio.Semaphore(DOCUMENT_PARALLEL_REQUESTS)
+        async with claude_client(access, max_retries=DOCUMENT_MAX_RETRIES) as client:
 
             async def transcribe(blocks: list[dict[str, Any]]) -> Any:
                 message: Any = {"role": "user", "content": blocks}
                 async with at_once:
+                    access.check()
                     with claude_errors():
                         async with client.messages.stream(
                             model=self._model,
-                            max_tokens=32000,
+                            max_tokens=DOCUMENT_MAX_TOKENS,
                             system=_SYSTEM_PROMPT,
                             messages=[message],
                             output_config={"effort": "low"},
                             extra_body=ZERO_RETENTION,
                         ) as stream:
-                            return await stream.get_final_message()
+                            answer = await stream.get_final_message()
+                    await record_claude(access, answer)
+                    return answer
 
             try:
                 async with asyncio.TaskGroup() as group:
                     tasks = [group.create_task(transcribe(r)) for r in requests]
-            except* Unavailable as errors:
+            except* (Unavailable, NotAllowed) as errors:
                 raise errors.exceptions[0] from None
         return [task.result() for task in tasks]
 
@@ -100,14 +110,14 @@ def image_requests(
     mime_type: DocumentType, files: list[bytes]
 ) -> tuple[list[list[dict[str, Any]]], bool]:
     """Content of each request, and whether an image was too large to be sent."""
-    kept = [data for data in files if len(data) <= _MAX_IMAGE_BYTES]
+    kept = [data for data in files if len(data) <= DOCUMENT_MAX_IMAGE_BYTES]
     requests: list[list[dict[str, Any]]] = []
     size = 0
     for data in kept:
         if (
             not requests
-            or len(requests[-1]) == _PER_REQUEST
-            or size + len(data) > _MAX_REQUEST_BYTES
+            or len(requests[-1]) == DOCUMENT_ITEMS_PER_REQUEST
+            or size + len(data) > DOCUMENT_MAX_REQUEST_BYTES
         ):
             requests.append([])
             size = 0
@@ -125,8 +135,8 @@ def pdf_requests(content: bytes) -> tuple[list[list[dict[str, Any]]], bool]:
         skipped = len(pages) > count
         requests = []
         ranges = [
-            (start, min(start + _PER_REQUEST, count))
-            for start in range(0, count, _PER_REQUEST)
+            (start, min(start + DOCUMENT_ITEMS_PER_REQUEST, count))
+            for start in range(0, count, DOCUMENT_ITEMS_PER_REQUEST)
         ]
         while ranges:
             start, end = ranges.pop(0)
@@ -136,7 +146,7 @@ def pdf_requests(content: bytes) -> tuple[list[list[dict[str, Any]]], bool]:
             output = io.BytesIO()
             writer.write(output)
             data = output.getvalue()
-            if len(data) <= _MAX_REQUEST_BYTES:
+            if len(data) <= DOCUMENT_MAX_REQUEST_BYTES:
                 requests.append([_block("document", "application/pdf", data)])
             elif end - start > 1:
                 middle = (start + end) // 2

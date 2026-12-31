@@ -6,6 +6,7 @@ import asyncio
 from collections.abc import AsyncIterator
 from dataclasses import replace
 from datetime import date, timedelta
+from itertools import accumulate
 
 # local imports
 from app.application.ports.files import DocumentFiles, DocumentReader
@@ -20,7 +21,7 @@ from app.application.ports.system import Clock, Secrets
 from app.application.twin import TwinService
 from app.domain.account import Language
 from app.domain.errors import InvalidInput, InvalidState, NotFound, Unavailable
-from app.domain.file_check import check_part
+from app.domain.file_check import PDF_OVERLAP, check_part, check_pdf_names
 from app.domain.records import (
     MAX_DOCUMENT_TEXT,
     MAX_READ_PAGES,
@@ -32,6 +33,7 @@ from app.domain.records import (
     check_entry,
     links,
     redact_identity,
+    without_links_to,
 )
 from app.domain.search import (
     MAX_SOURCES,
@@ -50,6 +52,7 @@ from app.domain.search import (
     similarity,
     split_text,
 )
+from app.domain.storage import StoredDocuments
 
 _ABANDONED_AFTER = timedelta(days=1)
 _MIN_QUERY = 3
@@ -63,11 +66,11 @@ class DocumentService:
         twins: TwinService,
         health: HealthRepository,
         files: DocumentFiles | None,
-        reader: DocumentReader | None,
+        reader: DocumentReader,
         index: DocumentIndex,
-        embedder: Embedder | None,
-        expander: QueryExpander | None,
-        writer: AnswerWriter | None,
+        embedder: Embedder,
+        expander: QueryExpander,
+        writer: AnswerWriter,
         clock: Clock,
         secrets: Secrets,
     ) -> None:
@@ -102,8 +105,10 @@ class DocumentService:
         sizes: list[int],
         appointment_ids: list[str],
         condition_ids: list[str],
+        has_text: bool = True,
     ) -> HealthRecord:
-        """Announce a document. It stays out of the lists until ``finish``."""
+        """Announce a document. It stays out of the lists until ``finish``. Without
+        text, like the images of a scan, it is never sent to be read."""
         if not self.enabled:
             raise Unavailable("documents_disabled")
         document = Document(
@@ -114,12 +119,21 @@ class DocumentService:
             file_id=self._secrets.new_id(),
             appointment_ids=appointment_ids,
             condition_ids=condition_ids,
+            text=None if has_text else "",
         )
         await self._delete_abandoned(twin_id)
-        stored = sum(data.size for _, data in await self._all(twin_id))
-        if stored + document.size > MAX_STORAGE_PER_TWIN:
+        stored = await self.stored(twin_id)
+        if stored.size + document.size > MAX_STORAGE_PER_TWIN:
             raise InvalidState("storage_full")
         return await self._twins.add_record(twin_id, document)
+
+    async def stored(self, twin_id: str) -> StoredDocuments:
+        """How many documents there are, and what they take."""
+        documents = [document for _, document in await self._all(twin_id)]
+        return StoredDocuments(
+            count=sum(document.ready for document in documents),
+            size=sum(document.size for document in documents),
+        )
 
     async def put_part(
         self, twin_id: str, record_id: str, number: int, content: bytes
@@ -138,14 +152,23 @@ class DocumentService:
         record, document = await self._get(twin_id, record_id)
         if not await self._files.is_complete(document.file_id, document.part_count):
             raise InvalidState("document_incomplete")
+        if document.mime_type is DocumentType.PDF and document.part_count > 1:
+            await self._check_cuts(twin_id, document)
         return await self._save(twin_id, record, replace(document, ready=True))
 
+    async def _check_cuts(self, twin_id: str, document: Document) -> None:
+        """Each part was checked when it came: look where one ends and the next
+        begins."""
+        end = b""
+        async for part in self.content(twin_id, document):
+            check_pdf_names(end + part[:PDF_OVERLAP])
+            end = part[-PDF_OVERLAP:]
+
     def is_searchable(self, document: Document) -> bool:
-        """Whether its content is read, and indexed if that can be done."""
-        if document.text is None:
-            return False
-        model = self._embedder.model if self._embedder else None
-        return model is None or document.indexed_with == model
+        """Whether its content is read, and indexed."""
+        if not document.text:
+            return document.text is not None  # nothing to index
+        return document.indexed_with == self._embedder.model
 
     async def read_text(
         self,
@@ -178,8 +201,6 @@ class DocumentService:
         birth_date: date | None,
     ) -> tuple[HealthRecord, Document]:
         _, document = await self._get(twin_id, record_id)
-        if self._reader is None:
-            raise Unavailable("reading_disabled")
         if not document.ready:
             raise InvalidState("document_incomplete")
         files = await self._first_files(twin_id, document, MAX_READ_PAGES)
@@ -199,7 +220,8 @@ class DocumentService:
     async def _build_index(
         self, twin_id: str, record_id: str, document: Document
     ) -> HealthRecord:
-        assert self._embedder is not None and document.text is not None  # noqa: S101
+        if document.text is None:
+            raise InvalidState("document_incomplete")
         text = document.text
         spans = split_text(text)
         vectors = await self._embedder.embed([text[a:b] for a, b in spans])
@@ -282,8 +304,6 @@ class DocumentService:
 
         What can be refused is checked here; the returned events are then written
         as the AI answers."""
-        if self._writer is None:
-            raise Unavailable("agent_disabled")
         documents = {
             record.id: document
             for record, document in await self._all(twin_id)
@@ -304,11 +324,10 @@ class DocumentService:
             if len(sources) == MAX_SOURCES:
                 break
         sent = redact_identity(query, name, email, birth_date)
-        return self._write(self._writer, sent, sources, excerpts, language)
+        return self._write(sent, sources, excerpts, language)
 
     async def _write(
         self,
-        writer: AnswerWriter,
         query: str,
         sources: list[str],
         excerpts: list[Excerpt],
@@ -317,7 +336,7 @@ class DocumentService:
         yield AnswerStarted(len(excerpts))
         if not excerpts:
             return
-        async for piece in writer.answer(query, excerpts, language):
+        async for piece in self._writer.answer(query, excerpts, language):
             if isinstance(piece, Written):
                 cited = [sources[n] for n in piece.sources if 0 <= n < len(sources)]
                 yield AnswerDone(list(dict.fromkeys(cited)), piece.urgent)
@@ -325,16 +344,12 @@ class DocumentService:
                 yield piece
 
     async def _expand(self, query: str) -> list[str]:
-        if self._expander is None:
-            return []
         try:
             return await self._expander.expand(query)
         except Unavailable:  # the other ways to search still work
             return []
 
     async def _embed(self, query: str) -> tuple[float, ...] | None:
-        if self._embedder is None:
-            return None
         try:
             [vector] = await self._embedder.embed([query], query=True)
         except Unavailable:
@@ -348,7 +363,6 @@ class DocumentService:
         vector: tuple[float, ...],
     ) -> dict[str, tuple[float, Chunk]]:
         """The closest chunk of each document, and its similarity."""
-        assert self._embedder is not None  # noqa: S101
         current = {
             record.id
             for record, document in documents
@@ -379,6 +393,35 @@ class DocumentService:
             start += size
         return files
 
+    async def pictures(
+        self, twin_id: str, record_id: str, numbers: list[int]
+    ) -> tuple[DocumentType, dict[int, bytes]]:
+        """See ``DocumentPictures``. Reads only the parts that hold them."""
+        _, document = await self._get(twin_id, record_id)
+        if not document.ready:
+            raise NotFound("not_found")
+        if document.mime_type is DocumentType.PDF:
+            numbers = [1]
+        ends = list(accumulate(document.sizes, initial=0))
+        spans = {n: (ends[n - 1], ends[n]) for n in numbers if 1 <= n < len(ends)}
+        parts: dict[int, bytes] = {}
+        files = {}
+        for number, (start, end) in spans.items():
+            first, last = start // PART_BYTES, (end - 1) // PART_BYTES
+            for part in range(first, last + 1):
+                if part not in parts:
+                    parts[part] = await self._part(twin_id, document, part)
+            content = b"".join(parts[part] for part in range(first, last + 1))
+            offset = first * PART_BYTES
+            files[number] = content[start - offset : end - offset]
+        return document.mime_type, files
+
+    async def _part(self, twin_id: str, document: Document, number: int) -> bytes:
+        part = await self._files.get(twin_id, document.file_id, number)
+        if part is None:
+            raise Unavailable("documents_unavailable")
+        return part
+
     async def part(self, twin_id: str, record_id: str, number: int) -> bytes:
         _, document = await self._get(twin_id, record_id)
         document.part_size(number)  # refuses a part that does not exist
@@ -390,10 +433,7 @@ class DocumentService:
     async def content(self, twin_id: str, document: Document) -> AsyncIterator[bytes]:
         """The whole content, one part in memory at a time."""
         for number in range(document.part_count):
-            part = await self._files.get(twin_id, document.file_id, number)
-            if part is None:
-                raise Unavailable("documents_unavailable")
-            yield part
+            yield await self._part(twin_id, document, number)
 
     async def update(
         self,
@@ -430,7 +470,9 @@ class DocumentService:
 
     async def _delete(self, twin_id: str, record_id: str, document: Document) -> None:
         await self._files.delete(document.file_id, document.part_count)
-        await self._health.delete(twin_id, record_id, [])  # nothing links to it
+        records = await self._health.all(twin_id)
+        updates = without_links_to({record_id}, records, self._clock.now(), twin_id)
+        await self._health.delete(twin_id, record_id, updates)
 
     async def _delete_abandoned(self, twin_id: str) -> None:
         """Uploads that were never finished."""

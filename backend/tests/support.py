@@ -1,7 +1,9 @@
 """Test doubles and a small HTTP client that behaves like the frontend."""
 
 # system imports
+import io
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from urllib.parse import parse_qs, urlencode, urlsplit
@@ -9,26 +11,52 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 # third-party imports
 from fastapi.testclient import TestClient
 from httpx import Response
+from PIL import Image
 
 from app.adapters.inbound.dependencies import Overrides
 from app.adapters.outbound.files.encrypted import FileStorage
+from app.application.ai import AiAccess
 from app.application.ports.calendar import CalendarAttempt
 from app.application.ports.files import DocumentReader
 from app.application.ports.identity import SignInAttempt
+from app.application.ports.investigation import Investigator
+from app.application.ports.trackers import TrackerAccess, TrackerAttempt
 from app.config import Settings
 
 # local imports
 from app.domain.account import CONSENT_TEXT_VERSION, ExternalIdentity, Language, Picture
+from app.domain.ai import KeyStatus, Tokens
 from app.domain.calendar import CalendarEvent, CalendarEvents
-from app.domain.errors import DomainError, InvalidCredential, InvalidState
+from app.domain.errors import (
+    DomainError,
+    InvalidCredential,
+    InvalidState,
+    NotAllowed,
+    NotFound,
+    Unavailable,
+)
+from app.domain.investigation import (
+    Answered,
+    AnswerWritten,
+    Option,
+    Progress,
+    Step,
+    StepDone,
+    Summary,
+    ThoughtWritten,
+    Turn,
+)
 from app.domain.medication import Medication, MedicationSource
 from app.domain.records import (
+    Activity,
     AppointmentCategory,
     DailyHeartRate,
     DailySteps,
     DailySummary,
     DocumentText,
     DocumentType,
+    Metric,
+    Reading,
 )
 from app.domain.search import (
     AnswerPiece,
@@ -37,10 +65,52 @@ from app.domain.search import (
     Written,
     normalize,
 )
+from app.domain.tracker import TrackerData, Weighing
 from app.main import create_app
 
 ORIGIN = "http://localhost:5173"
+AI_KEY = "made-up-openrouter-key"  # gitleaks:allow
 T0 = datetime(2026, 1, 15, 12, 0, tzinfo=UTC)
+
+
+def made_up_access() -> AiAccess:
+    """The key of a user, for adapters that ask an AI. Counts nothing."""
+
+    async def count(tokens: Tokens) -> None:
+        pass
+
+    return AiAccess("made-up", count)
+
+
+class FakeOpenRouter:
+    """Accepts any key but those in ``refused``."""
+
+    def __init__(self) -> None:
+        self.spent = 0.0
+        self.refused: set[str] = set()
+        self.managers: set[str] = set()
+        self.asked: list[str] = []
+        self.down = False
+
+    async def status(self, key: str) -> KeyStatus:
+        self.asked.append(key)
+        if self.down:
+            raise Unavailable("openrouter_unavailable")
+        if key in self.refused:
+            raise NotAllowed("ai_key_refused")
+        return KeyStatus(self.spent, key not in self.managers)
+
+
+class FakeRates:
+    """One euro is two dollars."""
+
+    def __init__(self) -> None:
+        self.down = False
+
+    async def usd_per_eur(self) -> float:
+        if self.down:
+            raise Unavailable("exchange_rate_unavailable")
+        return 2.0
 
 
 class FakeClock:
@@ -114,18 +184,17 @@ class FakeTracker:
         self.error: DomainError | None = None
         self.asked: list[tuple[str, date, date]] = []
         self.steps = 8000
+        self.activities: list[Activity] = []
 
     async def check_key(self, api_key: str) -> None:
         if self.error:
             raise self.error
 
-    async def daily_summaries(
-        self, api_key: str, start: date, end: date
-    ) -> list[DailySummary]:
+    async def read(self, api_key: str, start: date, end: date) -> TrackerData:
         if self.error:
             raise self.error
         self.asked.append((api_key, start, end))
-        return [
+        days = [
             DailySummary(
                 date=start + timedelta(days=index),
                 source=self.id,
@@ -134,6 +203,87 @@ class FakeTracker:
             )
             for index in range((end - start).days)  # nothing yet for the last day
         ]
+        return TrackerData(days=days, activities=self.activities)
+
+
+class FakeWithings:
+    """An account with several people: the code names who gives access."""
+
+    id = "withings"
+    is_shared = True
+
+    def __init__(self) -> None:
+        self.error: DomainError | None = None
+        self.readings: list[Reading] = []
+        self.skipped = 0
+        self.renewed: list[str] = []
+        self.token = ""
+        """The last refresh token given: the only one that works."""
+        self.asked: list[tuple[str, date, datetime | None]] = []
+        self.revoked: list[str] = []
+
+    def reading(self, ref: str, moment: datetime, **values: float) -> None:
+        self.readings.append(
+            Reading(
+                source=self.id,
+                source_ref=ref,
+                person_ref="",
+                date_time=moment,
+                day=moment.date(),
+                values={Metric(name): value for name, value in values.items()},
+            )
+        )
+
+    def authorization_url(self, attempt: TrackerAttempt) -> str:
+        return f"https://{self.id}.example/fake?" + urlencode({"state": attempt.state})
+
+    async def exchange(self, code: str, code_verifier: str) -> TrackerAccess:
+        assert len(code_verifier) >= 43  # what PKCE asks for
+        if code == "forged":
+            raise InvalidState(f"{self.id}_connection_failed")
+        self.token = "refresh-0"
+        return TrackerAccess(f"user-{code}", "access", self.token)
+
+    async def renew(self, refresh_token: str) -> TrackerAccess:
+        self.renewed.append(refresh_token)
+        self.token = f"refresh-{len(self.renewed)}"
+        return TrackerAccess("ignored", "access", self.token)
+
+    async def last_weighing(self, access_token: str, oldest: date) -> Weighing | None:
+        return Weighing(T0, 70.5)
+
+    async def read(
+        self, access_token: str, oldest: date, updated_since: datetime | None
+    ) -> TrackerData:
+        if self.error:
+            raise self.error
+        self.asked.append((access_token, oldest, updated_since))
+        return TrackerData(readings=list(self.readings), skipped=self.skipped)
+
+    async def revoke(self, user_id: str, refresh_token: str) -> None:
+        assert refresh_token == self.token
+        self.revoked.append(user_id)
+
+
+class FakeOura(FakeWithings):
+    """A ring: one person per account, with days and activities."""
+
+    id = "oura"
+    is_shared = False
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.days: list[DailySummary] = []
+        self.activities: list[Activity] = []
+
+    async def last_weighing(self, access_token: str, oldest: date) -> Weighing | None:
+        raise AssertionError("nobody to confirm")
+
+    async def read(
+        self, access_token: str, oldest: date, updated_since: datetime | None
+    ) -> TrackerData:
+        await super().read(access_token, oldest, updated_since)
+        return TrackerData(days=list(self.days), activities=list(self.activities))
 
 
 class FakeCalendar:
@@ -181,6 +331,30 @@ class FakeReader:
     async def read(self, mime_type: DocumentType, files: list[bytes]) -> DocumentText:
         self.asked.append((mime_type, files))
         return DocumentText(self.text)
+
+
+class FakePictures:
+    """Images of documents, by twin and document."""
+
+    def __init__(self) -> None:
+        self.documents: dict[
+            tuple[str, str], tuple[DocumentType, dict[int, bytes]]
+        ] = {}
+        self.asked: list[list[int]] = []
+        self.fails = False
+
+    async def pictures(
+        self, twin_id: str, record_id: str, numbers: list[int]
+    ) -> tuple[DocumentType, dict[int, bytes]]:
+        self.asked.append(numbers)
+        if self.fails:
+            raise Unavailable("documents_unavailable")
+        if (twin_id, record_id) not in self.documents:
+            raise NotFound("not_found")
+        kind, files = self.documents[twin_id, record_id]
+        if kind is DocumentType.PDF:
+            return kind, files
+        return kind, {n: files[n] for n in numbers if n in files}
 
 
 class FakeEmbedder:
@@ -239,6 +413,59 @@ class FakeWriter:
         yield Written([0, 9], False)
 
 
+class FakeInvestigator:
+    """Answers every turn. The first one gets two options."""
+
+    model = "made-up/model"
+
+    def __init__(self) -> None:
+        self.created: list[tuple[str, str]] = []
+        self.fails = False
+        self.count = 0
+        self.summarized: list[str] = []
+
+    async def summarize(
+        self, twin_id: str, investigation_id: str, turns: list[Turn], turn_id: str
+    ) -> Summary:
+        self.summarized.append(turn_id)
+        return Summary("Knee: summary", "What was discussed.")
+
+    async def create(
+        self, twin_id: str, entry_id: str, question: str, language: Language
+    ) -> str:
+        self.created.append((question, language))
+        self.count += 1
+        return f"44444444-4444-4444-8444-{self.count:012}"
+
+    async def delete(self, twin_id: str, investigation_id: str) -> None:
+        raise AssertionError
+
+    async def answer(
+        self, twin_id: str, investigation_id: str, turns: list[Turn]
+    ) -> AsyncIterator[Progress | Answered]:
+        if self.fails:
+            raise Unavailable("agent_unavailable")
+        options = [
+            Option(name, "Explanation", [], [], "", [], [])
+            for name in ("Tendinopathy", "Meniscus")
+        ]
+        answered = []
+        for turn in turns:
+            if turn.answer is None:
+                yield ThoughtWritten(turn.id, "Thinking")
+                yield StepDone(turn.id, Step("read", tool="list_entries"))
+                yield AnswerWritten(turn.id, "Answer")
+                first = turn.parent_id is None
+                turn = replace(
+                    turn,
+                    answer="Answer",
+                    steps=[Step("thought", "Thinking")],
+                    options=options if first else [],
+                )
+            answered.append(turn)
+        yield Answered(answered)
+
+
 class FakeCategorizer:
     """Knows a few words, and records what it is asked."""
 
@@ -265,6 +492,11 @@ def make_app(
     embedder: FakeEmbedder | None = None,
     expander: FakeExpander | None = None,
     writer: FakeWriter | None = None,
+    investigator: Investigator | None = None,
+    withings: FakeWithings | None = None,
+    oura: FakeOura | None = None,
+    openrouter: FakeOpenRouter | None = None,
+    rates: FakeRates | None = None,
     **settings: Any,
 ) -> Any:
     overrides = Overrides(
@@ -272,13 +504,17 @@ def make_app(
         medications=[FakeMedications()],
         clock=clock or FakeClock(),
         trackers=[tracker or FakeTracker()],
+        oauth_trackers=[source for source in (withings, oura) if source] or None,
         calendar=calendar or FakeCalendar(),
         categorizer=categorizer or FakeCategorizer(),
         files=files,
         reader=reader,
-        embedder=embedder,
-        expander=expander,
+        embedder=embedder or FakeEmbedder(),
+        expander=expander or FakeExpander(),
         writer=writer,
+        investigator=investigator,
+        ai_provider=openrouter or FakeOpenRouter(),
+        rates=rates or FakeRates(),
     )
     return create_app(Settings(_env_file=None, **settings), overrides=overrides)
 
@@ -315,10 +551,22 @@ class Browser:
         }
         return self.call("POST", "/consents", json=body)
 
+    def save_key(self, key: str = AI_KEY) -> Response:
+        return self.call("PUT", "/ai/key", json={"api_key": key})
+
     def connect_calendar(self, code: str = "code") -> Response:
         started = self.call("POST", "/calendar/authorization").json()
         state = parse_qs(urlsplit(started["url"]).query)["state"][0]
         return self.call("PUT", "/calendar", json={"code": code, "state": state})
+
+    def connect_withings(self, code: str = "marie") -> Response:
+        return self.connect_oauth("withings", code)
+
+    def connect_oauth(self, source: str, code: str = "marie") -> Response:
+        path = f"/trackers/{source}/authorization"
+        started = self.call("POST", path).json()
+        state = parse_qs(urlsplit(started["url"]).query)["state"][0]
+        return self.call("PUT", path, json={"code": code, "state": state})
 
     def add(self, **entry: Any) -> Response:
         """Add an entry. Its name and its date, if not given, are filled in."""
@@ -339,6 +587,15 @@ def png(*chunks: tuple[bytes, bytes], size: int = 60) -> bytes:
     return b"\x89PNG\r\n\x1a\n" + b"".join(
         len(data).to_bytes(4) + name + data + b"\0" * 4 for name, data in parts
     )
+
+
+def picture(
+    width: int = 8, height: int = 8, kind: str = "PNG", shade: int = 0
+) -> bytes:
+    """An image that can be opened."""
+    output = io.BytesIO()
+    Image.new("L", (width, height), shade).save(output, kind)
+    return output.getvalue()
 
 
 SYMPTOM = {

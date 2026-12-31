@@ -4,20 +4,34 @@ every health query is scoped by twin id."""
 # system imports
 import json
 from collections.abc import Sequence
+from dataclasses import asdict
 from datetime import UTC, date, datetime, timedelta
 
 # third-party imports
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import (
+    ColumnElement,
+    ScalarSelect,
+    delete,
+    func,
+    select,
+    update,
+)
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 # local imports
+from app.adapters.outbound.constants import (
+    ACCOUNT_PURPOSE,
+)
 from app.adapters.outbound.encryption import MasterKeys, Sealed
 from app.adapters.outbound.health_repository import ConnectionSlot
 from app.adapters.outbound.postgres.tables import (
     accounts,
+    ai_usage,
     calendars,
     consents,
+    cook_contents,
+    cooks,
     document_chunks,
     export_tickets,
     rate_limits,
@@ -36,9 +50,22 @@ from app.domain.account import (
     Session,
     UnitSystem,
 )
+from app.domain.ai import Currency, Money, Tokens, month_of
+from app.domain.storage import DatabaseSizes
 
-ACCOUNT_PURPOSE = "account"
 _CONNECTION_TABLES = {"trackers": trackers, "calendars": calendars}
+
+
+def _bytes(
+    column: ColumnElement[bytes], condition: ColumnElement[bool]
+) -> ScalarSelect[int]:
+    """Total length of a column. Postgres knows it without reading the values."""
+    total = func.coalesce(func.sum(func.octet_length(column)), 0)
+    return select(total).where(condition).scalar_subquery()
+
+
+def _iso(moment: datetime | None) -> str | None:
+    return moment.isoformat() if moment else None
 
 
 class PostgresRecordStore:
@@ -64,6 +91,7 @@ class PostgresRecordStore:
     async def delete_twin(self, twin_id: str) -> None:
         async with self._engine.begin() as conn:  # records go with it (cascade)
             await conn.execute(delete(twins).where(twins.c.id == twin_id))
+            await conn.execute(delete(cooks).where(cooks.c.owner == twin_id))
 
     async def rows(self, twin_id: str) -> list[tuple[str, bytes]]:
         query = select(records.c.id, records.c.blob)
@@ -75,6 +103,26 @@ class PostgresRecordStore:
         query = select(func.count()).where(records.c.twin_id == twin_id)
         async with self._engine.connect() as conn:
             return (await conn.execute(query)).scalar_one()
+
+    async def sizes(self, twin_id: str) -> DatabaseSizes:
+        stored: ColumnElement[int] = _bytes(
+            records.c.blob, records.c.twin_id == twin_id
+        )
+        for table in _CONNECTION_TABLES.values():
+            stored += _bytes(table.c.blob, table.c.twin_id == twin_id)
+        chunks = document_chunks.c
+        owned = select(cooks.c.id).where(cooks.c.owner == twin_id)
+        graphs: ColumnElement[int] = _bytes(cooks.c.graph, cooks.c.owner == twin_id)
+        for table in cook_contents:
+            graphs += _bytes(table.c.data, table.c.cook.in_(owned))
+        query = select(
+            stored.label("records"),
+            _bytes(chunks.blob, chunks.twin_id == twin_id).label("search_index"),
+            graphs.label("investigations"),
+        )
+        async with self._engine.connect() as conn:
+            row = (await conn.execute(query)).one()
+        return DatabaseSizes(row.records, row.search_index, row.investigations)
 
     async def row(self, twin_id: str, record_id: str) -> bytes | None:
         query = select(records.c.blob).where(
@@ -107,6 +155,10 @@ class PostgresRecordStore:
         async with self._engine.begin() as conn:  # one transaction for all of it
             if (await conn.execute(statement)).rowcount != 1:
                 return False
+            # An investigation has the id of its cook graph.
+            await conn.execute(
+                delete(cooks).where(cooks.c.id == record_id, cooks.c.owner == twin_id)
+            )
             for updated_id, blob in updates.items():
                 await conn.execute(
                     update(records)
@@ -203,6 +255,11 @@ class PostgresIdentityRepository:
             "unit_system": account.unit_system.value,
             "birth_date": account.birth_date and account.birth_date.isoformat(),
             "calendar_address": account.calendar_address,
+            "currency": account.currency.value,
+            "ai_key": account.ai_key,
+            "ai_limit": account.ai_limit and asdict(account.ai_limit),
+            "created_at": _iso(account.created_at),
+            "last_sign_in_at": _iso(account.last_sign_in_at),
         }
         return self._master_keys.seal(
             ACCOUNT_PURPOSE, json.dumps(document).encode(), account.id
@@ -217,12 +274,20 @@ class PostgresIdentityRepository:
         body_model = BodyModel(document.pop("body_model", BodyModel.FEMALE))
         unit_system = UnitSystem(document.pop("unit_system", UnitSystem.METRIC))
         born = document.pop("birth_date", None)
+        currency = Currency(document.pop("currency", Currency.EUR))
+        limit = document.pop("ai_limit", None)
+        created = document.pop("created_at", None)
+        signed_in = document.pop("last_sign_in_at", None)
         return Account(
             id=account_id,
             language=language,
             body_model=body_model,
             unit_system=unit_system,
             birth_date=date.fromisoformat(born) if born else None,
+            currency=currency,
+            ai_limit=limit and Money(limit["amount"], Currency(limit["currency"])),
+            created_at=datetime.fromisoformat(created) if created else None,
+            last_sign_in_at=datetime.fromisoformat(signed_in) if signed_in else None,
             **document,
         )
 
@@ -237,6 +302,11 @@ class PostgresIdentityRepository:
         async with self._engine.connect() as conn:
             row = (await conn.execute(query)).one_or_none()
         return self._open(row.id, Sealed(row.key_version, row.sealed)) if row else None
+
+    async def all(self) -> list[Account]:
+        async with self._engine.connect() as conn:
+            rows = (await conn.execute(select(accounts))).all()
+        return [self._open(row.id, Sealed(row.key_version, row.sealed)) for row in rows]
 
     async def save(self, account: Account, subject_hash: bytes) -> Account:
         sealed = self._seal(account)
@@ -354,8 +424,38 @@ class PostgresIdentityRepository:
         async with self._engine.begin() as conn:
             return (await conn.execute(statement)).rowcount == 1
 
+    async def add_ai_tokens(self, account_id: str, month: date, tokens: Tokens) -> None:
+        table = ai_usage
+        statement = (
+            insert(table)
+            .values(
+                account_id=account_id,
+                month=month,
+                input_tokens=tokens.input,
+                output_tokens=tokens.output,
+            )
+            .on_conflict_do_update(
+                index_elements=["account_id", "month"],
+                set_={
+                    "input_tokens": table.c.input_tokens + tokens.input,
+                    "output_tokens": table.c.output_tokens + tokens.output,
+                },
+            )
+        )
+        async with self._engine.begin() as conn:
+            await conn.execute(statement)
+
+    async def ai_tokens(self, account_id: str, month: date) -> Tokens:
+        query = select(ai_usage.c.input_tokens, ai_usage.c.output_tokens).where(
+            ai_usage.c.account_id == account_id, ai_usage.c.month == month
+        )
+        async with self._engine.connect() as conn:
+            row = (await conn.execute(query)).one_or_none()
+        return Tokens(row.input_tokens, row.output_tokens) if row else Tokens()
+
     async def purge_expired(self, now: datetime) -> None:
         async with self._engine.begin() as conn:
+            await conn.execute(delete(ai_usage).where(ai_usage.c.month < month_of(now)))
             await conn.execute(delete(sessions).where(sessions.c.expires_at <= now))
             await conn.execute(
                 delete(export_tickets).where(export_tickets.c.expires_at <= now)

@@ -26,6 +26,7 @@ from app.domain.account import (
     Session,
     UnitSystem,
 )
+from app.domain.ai import Currency
 from app.domain.errors import (
     InvalidCredential,
     InvalidInput,
@@ -53,6 +54,7 @@ class AccountService:
         clock: Clock,
         secrets: Secrets,
         allowed_emails: frozenset[str],
+        admin_emails: frozenset[str],
         dev_login_enabled: bool,
     ) -> None:
         self._identities = identities
@@ -61,6 +63,7 @@ class AccountService:
         self._clock = clock
         self._secrets = secrets
         self._allowed_emails = allowed_emails
+        self._admin_emails = admin_emails
         self._dev_login_enabled = dev_login_enabled
 
     @property
@@ -113,6 +116,7 @@ class AccountService:
                 name=identity.name,
                 email=identity.email,
                 picture_url=identity.picture_url,
+                last_sign_in_at=now,
             )
             if known
             else Account(
@@ -122,6 +126,8 @@ class AccountService:
                 twin_id=self._secrets.new_id(),
                 is_dev=is_dev,
                 picture_url=identity.picture_url,
+                created_at=now,
+                last_sign_in_at=now,
             )
         )
         account = await self._identities.save(account, subject_hash)
@@ -178,6 +184,7 @@ class AccountService:
         language: Language | None = None,
         body_model: BodyModel | None = None,
         unit_system: UnitSystem | None = None,
+        currency: Currency | None = None,
         birth_date: date | None = None,
         clear_birth_date: bool = False,
     ) -> None:
@@ -193,6 +200,7 @@ class AccountService:
                 language=language or account.language,
                 body_model=body_model or account.body_model,
                 unit_system=unit_system or account.unit_system,
+                currency=currency or account.currency,
                 birth_date=None
                 if clear_birth_date
                 else birth_date or account.birth_date,
@@ -228,12 +236,20 @@ class AccountService:
         if not session.is_recent(self._clock.now()):
             raise NotAllowed("recent_sign_in_required")
 
-    async def delete_account(self, caller: SignedIn) -> None:
-        """Erase health data first: if the second step fails, the user can still sign
-        in and try again."""
-        self.require_recent_sign_in(caller.session)
-        await self._health.delete_twin(caller.account.twin_id)
-        await self._identities.delete(caller.account.id)
+    def is_admin(self, account: Account) -> bool:
+        """Whether the account manages the site. A development one never does: its name
+        proves nothing."""
+        return (
+            not account.is_dev
+            and account.email is not None
+            and account.email.casefold() in self._admin_emails
+        )
+
+    async def delete_account(self, account: Account) -> None:
+        """Erase health data first: if the second step fails, the account is still
+        there to try again."""
+        await self._health.delete_twin(account.twin_id)
+        await self._identities.delete(account.id)
 
     def _email_allowed(self, email: str | None) -> bool:
         """Deny by default: an empty allowlist lets nobody in."""

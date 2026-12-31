@@ -1,6 +1,6 @@
 # Documents
 
-Images, image sequences and PDF, linked to appointments and conditions. DICOM is not supported.
+Images, image sequences and PDF, linked to appointments and conditions. The DICOM images of a [disc](#importing-an-imaging-cd) are converted to PNG in the browser; DICOM files themselves are never sent nor stored.
 
 A medical test is not an entry of its own: it is an [appointment](database.md#appointment) whose category is `mri`, `ct_scan`, `blood_test`…, and its results are documents linked to it.
 
@@ -16,6 +16,7 @@ The original never leaves the device. Everything below happens in the browser (`
 | Chosen | Stored |
 | --- | --- |
 | PNG images | PNG |
+| Images of a disc (DICOM) | PNG, one sequence per series |
 | Other images | JPEG |
 | PDF | PDF whose pages are JPEG pictures, at 200 dpi. Its text can no longer be selected |
 
@@ -24,9 +25,27 @@ The recognition engine, its language files and the PDF reader are served by the 
 !!! warning "What anonymising does not do"
     A face, a tattoo, or the shape of a body on a scan can still identify someone. The name of the document is prefilled from the names of its files, without the details listed above when they are recognized. The user can change it before saving, and nothing is sent until then. The name and the description are then stored as they are in the form.
 
+## Importing an imaging CD
+
+**Import an imaging CD** reads the disc of an MRI, a CT scan, an X-ray or an ultrasound, with nothing to install. The code is in `frontend/src/features/documents/imaging`.
+
+1. **Choose.** The user picks the drive, or a folder with a copy of it (`webkitdirectory`). A page can only read what is picked, and cannot find a disc by itself.
+2. **Find.** DICOM files are recognised by their content, not their name, and grouped by series. The viewer and the index of the disc are ignored. Only the start of each file is read.
+3. **Keep.** The user unticks the series that are not needed. A series of more than 500 images becomes several documents.
+4. **Convert.** Each image is drawn with the contrast that the file asks for, then goes through the steps above. The name and birth date on the disc, which can differ from the account, are also searched for in the pictures. Nothing else is taken from the file but the kind of test, the names of the study and series, and the date, which prefill the form.
+
+These documents are announced with `has_text: false`: their images are **not sent to the AI** to read their text, so they are found by their name only. The health agent can still [look at them](investigations.md#looking-at-images) during a discussion.
+
+| Read | Not read: counted and told to the user |
+| --- | --- |
+| Uncompressed, RLE, JPEG 8 bits, JPEG lossless, JPEG-LS, JPEG 2000 | JPEG 12 bits, JPEG XL, HTJ2K, MPEG videos, deflated files |
+| 8 or 16 bits in shades of grey, 8 bits in colour (RGB, YBR) | Colour palettes, 1 or 32 bits |
+
+The decoders are WebAssembly or JavaScript served by the app. PNG has 8 bits and a fixed contrast: enough to look at the images, not for a radiologist to read them again. The user is told to keep the disc. Discs that are encrypted, or whose files lack the DICOM header, cannot be read.
+
 ## What the backend checks
 
-It cannot see what is written in a picture. It refuses any content that shows the steps above were skipped (`domain/file_check.py`): wrong type, Exif or comments in an image, text, fonts, forms or scripts in a PDF.
+It cannot see what is written in a picture. It refuses any content that shows the steps above were skipped (`domain/file_check.py`): wrong type, Exif or comments in an image, text, fonts, forms, scripts, compressed objects or encryption in a PDF, even if their names are escaped or cut between two parts.
 
 ## Storage
 
@@ -34,6 +53,7 @@ It cannot see what is written in a picture. It refuses any content that shows th
 - Where: a private Vercel Blob store if `BLOB_READ_WRITE_TOKEN` is set. Otherwise the local folder `backend/.documents`, or memory when there is no database. On Vercel without a token, documents are off and the app says so.
 - The parts have a random name, unrelated to the user. It is only in the encrypted record.
 - Limits: 500 images per sequence, 200 MB per document, 1 GB per user.
+- **Settings > Storage** shows the space used (`GET /storage`): the documents against their limit, counted from the sizes in their records, and what the database holds for the user (records and connections, search index, conversations of the investigations). The database only adds up the lengths of encrypted values: nothing more is stored to know this.
 - An upload that was never finished is not listed, and is deleted at the first upload made more than a day later.
 
 ## Selecting text in a PDF
@@ -49,8 +69,9 @@ All of this stays on the device and needs no consent. Recognition can make mista
 
 ## Reading the text
 
-So that documents can be searched by their content, Claude Sonnet (`AI_DOCUMENT_MODEL`), called through [OpenRouter](health-agent.md#openrouter), transcribes them. This needs `OPENROUTER_API_KEY` and the user's AI consent.
+So that documents can be searched by their content, Claude Sonnet (`AI_DOCUMENT_MODEL`), called through [OpenRouter](health-agent.md#openrouter), transcribes them. This needs the user's [API key](health-agent.md#the-key-of-each-user) and AI consent.
 
+- **Not for discs.** The images of an [imaging CD](#importing-an-imaging-cd) are not sent for this.
 - **When.** The page asks for it (`POST /documents/{id}/text`) once a document is saved, and does not wait. If that fails, or for documents saved earlier, the Documents page offers a button.
 - **What is sent.** The anonymised content only: no name, description, link or identifier. A PDF is cut into requests of 5 pages, images are sent 5 at a time.
 - **Limits.** The first 100 pages or images. An image over 7 MB is left out. The document then says that the search does not cover all of it. A document is read once.
@@ -92,4 +113,4 @@ If the related words or the vector of the search cannot be had, the other is sti
 
 - **Export:** the files are in the archive, next to the records.
 - **Deletion:** of a document, or of the account, deletes its files first.
-- **AI:** documents are sent to Claude to read their text, their text to Voyage AI, which may keep it, to embed it, and searches with the AI button, with excerpts of the documents found, to Claude and Voyage AI (above), without the user's name or email. Neither they nor their text are sent to the health agent.
+- **AI:** documents are sent to Claude to read their text, their text to Voyage AI, which may keep it, to embed it, and searches with the AI button, with excerpts of the documents found, to Claude and Voyage AI (above), without the user's name or email. During an [investigation](investigations.md), the health agent reads the text of the documents and looks at the images that it finds useful, through OpenRouter, with a model that has no provider with zero retention.

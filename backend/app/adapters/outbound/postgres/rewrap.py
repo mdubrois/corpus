@@ -15,10 +15,12 @@ import sys
 from sqlalchemy import select, update
 
 # local imports
+from app.adapters.outbound.constants import (
+    ACCOUNT_PURPOSE,
+    TWIN_KEY_PURPOSE,
+)
 from app.adapters.outbound.encryption import MasterKeys, Sealed
-from app.adapters.outbound.health_repository import TWIN_KEY_PURPOSE
 from app.adapters.outbound.postgres.connection import create_engine
-from app.adapters.outbound.postgres.stores import ACCOUNT_PURPOSE
 from app.adapters.outbound.postgres.tables import accounts, twins
 
 

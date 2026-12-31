@@ -13,22 +13,28 @@ from authlib.common.errors import AuthlibBaseError
 from authlib.integrations.httpx_client import AsyncOAuth2Client
 
 # local imports
+from app.adapters.outbound.constants import (
+    GOOGLE_AUTHORIZE_URL,
+    GOOGLE_ISSUERS,
+    GOOGLE_JWKS_TIMEOUT_SECONDS,
+    GOOGLE_JWKS_TTL_SECONDS,
+    GOOGLE_JWKS_URL,
+    GOOGLE_PICTURE_DOMAIN,
+    GOOGLE_PICTURE_MAX_BYTES,
+    GOOGLE_PICTURE_TIMEOUT_SECONDS,
+    GOOGLE_PICTURE_URL_MAX_LENGTH,
+    GOOGLE_SIGN_IN_SCOPE,
+    GOOGLE_SIGN_IN_TIMEOUT_SECONDS,
+    GOOGLE_TOKEN_URL,
+)
 from app.application.ports.identity import SignInAttempt
 from app.domain.account import ExternalIdentity, Picture
 from app.domain.errors import InvalidCredential
 
-_AUTHORIZE_URL = "https://accounts.google.com/o/oauth2/v2/auth"
-_TOKEN_URL = "https://oauth2.googleapis.com/token"  # a URL  # noqa: S105  # nosec B105
-_JWKS_URL = "https://www.googleapis.com/oauth2/v3/certs"
-_ISSUERS = ("accounts.google.com", "https://accounts.google.com")
-_JWKS_TTL_SECONDS = 3600
-_PICTURE_DOMAIN = ".googleusercontent.com"
-_PICTURE_MAX_BYTES = 512 * 1024
-
 
 def _is_picture_url(url: object) -> bool:
     """Only Google's image hosts, over HTTPS: the server is going to call this URL."""
-    if not isinstance(url, str) or len(url) > 2000:
+    if not isinstance(url, str) or len(url) > GOOGLE_PICTURE_URL_MAX_LENGTH:
         return False
     try:
         parts = urlsplit(url)
@@ -37,7 +43,7 @@ def _is_picture_url(url: object) -> bool:
         return False
     return (
         parts.scheme == "https"
-        and (parts.hostname or "").endswith(_PICTURE_DOMAIN)
+        and (parts.hostname or "").endswith(GOOGLE_PICTURE_DOMAIN)
         and port is None
         and parts.username is None
     )
@@ -75,14 +81,14 @@ class GoogleIdentityProvider:
             client_id=self._client_id,
             client_secret=self._client_secret,
             redirect_uri=self._redirect_uri,
-            scope="openid email profile",
+            scope=GOOGLE_SIGN_IN_SCOPE,
             code_challenge_method="S256",
-            timeout=10,
+            timeout=GOOGLE_SIGN_IN_TIMEOUT_SECONDS,
         )
 
     def authorization_url(self, attempt: SignInAttempt) -> str:
         url, _ = self._client().create_authorization_url(
-            _AUTHORIZE_URL,
+            GOOGLE_AUTHORIZE_URL,
             state=attempt.state,
             nonce=attempt.nonce,
             code_verifier=attempt.code_verifier,
@@ -94,7 +100,7 @@ class GoogleIdentityProvider:
         try:
             async with self._client() as client:
                 token = await client.fetch_token(
-                    _TOKEN_URL, code=code, code_verifier=attempt.code_verifier
+                    GOOGLE_TOKEN_URL, code=code, code_verifier=attempt.code_verifier
                 )
             return await self.verify(str(token.get("id_token", "")), attempt.nonce)
         except (AuthlibBaseError, httpx.HTTPError, jwt.PyJWTError) as error:
@@ -108,7 +114,7 @@ class GoogleIdentityProvider:
             key=key,
             algorithms=["RS256"],
             audience=self._client_id,
-            issuer=_ISSUERS,
+            issuer=GOOGLE_ISSUERS,
             options={"require": ["exp", "iat", "sub", "aud", "iss", "nonce"]},
         )
         if not hmac.compare_digest(str(claims["nonce"]), nonce):
@@ -131,14 +137,17 @@ class GoogleIdentityProvider:
         content = b""
         try:
             async with (
-                httpx.AsyncClient(timeout=5, transport=self._transport) as client,
+                httpx.AsyncClient(
+                    timeout=GOOGLE_PICTURE_TIMEOUT_SECONDS,
+                    transport=self._transport,
+                ) as client,
                 client.stream("GET", url) as response,
             ):
                 if response.status_code != httpx.codes.OK:
                     return None
                 async for chunk in response.aiter_bytes():
                     content += chunk
-                    if len(content) > _PICTURE_MAX_BYTES:
+                    if len(content) > GOOGLE_PICTURE_MAX_BYTES:
                         return None
         except httpx.HTTPError:
             return None
@@ -146,10 +155,10 @@ class GoogleIdentityProvider:
         return Picture(content, media_type) if media_type else None
 
     async def _signing_key(self, kid: str | None) -> Any:
-        expired = time.monotonic() - self._fetched_at > _JWKS_TTL_SECONDS
+        expired = time.monotonic() - self._fetched_at > GOOGLE_JWKS_TTL_SECONDS
         if expired or kid not in self._keys:
-            async with httpx.AsyncClient(timeout=5) as client:
-                response = await client.get(_JWKS_URL)
+            async with httpx.AsyncClient(timeout=GOOGLE_JWKS_TIMEOUT_SECONDS) as client:
+                response = await client.get(GOOGLE_JWKS_URL)
                 response.raise_for_status()
             jwks = jwt.PyJWKSet.from_dict(response.json())
             self._keys = {key.key_id: key for key in jwks.keys if key.key_id}

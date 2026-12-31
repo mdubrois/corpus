@@ -8,9 +8,8 @@ import { primary, subtle } from '../../shared/ui/styles';
 import { merge, type Box } from './anonymize/boxes';
 import { detect } from './anonymize/detect';
 import type { Identity } from './anonymize/identity';
-import { openSource, type Source } from './anonymize/source';
+import type { Source } from './anonymize/source';
 import BoxEditor from './BoxEditor';
-import { suggestedName } from './chosenFiles';
 import DocumentFields from './DocumentFields';
 import Pager from './Pager';
 import { uploadDocument } from './upload';
@@ -20,17 +19,27 @@ const NEW_BOX: Box = { x: 0.35, y: 0.45, width: 0.3, height: 0.1 };
 type Step =
   { name: 'opening' } | { name: 'detecting' | 'saving'; done: number } | { name: 'review' };
 
+/** A document to be. */
+export interface Draft {
+  open: () => Promise<Source>;
+  /** First values of the form. */
+  name: string;
+  description?: string;
+  /** What to look for and hide. */
+  identity: Identity;
+  /** Whether the AI may read it, to find it by its content. */
+  hasText: boolean;
+}
+
 /** One document to be: finds what identifies the user, shows it, then saves the result.
  * The original stays in this component. */
 export default function ReviewFile({
-  files,
-  identity,
+  draft,
   links,
   onSaved,
   onSkip,
 }: {
-  files: File[];
-  identity: Identity;
+  draft: Draft;
   links: Pick<DocumentUpdate, 'appointment_ids' | 'condition_ids'>;
   onSaved: (saved: DocumentEntry) => void;
   onSkip: () => void;
@@ -46,8 +55,8 @@ export default function ReviewFile({
   const [same, setSame] = useState(false);
   const [checked, setChecked] = useState(false);
   const [details, setDetails] = useState<DocumentUpdate>(() => ({
-    name: suggestedName(files, identity),
-    description: '',
+    name: draft.name,
+    description: draft.description ?? '',
     ...links,
   }));
   const lifetime = useRef<AbortSignal>(null);
@@ -58,14 +67,14 @@ export default function ReviewFile({
     lifetime.current = signal;
     let opened: Source | undefined;
     const prepare = async () => {
-      opened = await openSource(files);
+      opened = await draft.open();
       if (signal.aborted) return opened.close();
       setSource(opened);
       setStep({ name: 'detecting', done: 0 });
       let found: Box[][] = [];
       try {
         const onProgress = (done: number) => signal.aborted || setStep({ name: 'detecting', done });
-        found = await detect(opened, identity, onProgress, signal);
+        found = await detect(opened, draft.identity, onProgress, signal);
       } catch {
         if (!signal.aborted) setUndetected(true); // the user can still draw the boxes
       }
@@ -81,8 +90,7 @@ export default function ReviewFile({
       opened?.close();
     };
     // Read once: a session refreshed in the background must not start it all again.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [files]);
+  }, [draft]);
 
   const boxesOf = (index: number) => boxes[same ? 0 : index] ?? [];
   const change = (changed: Box[]) => {
@@ -115,6 +123,7 @@ export default function ReviewFile({
         anonymous,
         (done) => progress(0.5 + done / 2),
         signal,
+        draft.hasText,
       );
       if (!signal.aborted) onSaved(saved);
     } catch (failure) {

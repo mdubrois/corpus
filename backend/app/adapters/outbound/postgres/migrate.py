@@ -16,6 +16,9 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path
 
+from app.adapters.outbound.constants import (
+    POSTGRES_MIGRATION_LOCK_ID,
+)
 from app.adapters.outbound.postgres.connection import connect
 
 MIGRATIONS_DIR = Path(__file__).parent / "migrations"
@@ -29,7 +32,7 @@ async def migrate(dsn: str) -> list[str]:
             "version TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())"
         )
         # Serialise concurrent runs (two deploys at once).
-        await conn.execute("SELECT pg_advisory_lock(727274)")
+        await conn.execute(f"SELECT pg_advisory_lock({POSTGRES_MIGRATION_LOCK_ID})")
         try:
             done = {
                 r["version"]
@@ -45,7 +48,9 @@ async def migrate(dsn: str) -> list[str]:
                     )
                 applied_now.append(path.stem)
         finally:
-            await conn.execute("SELECT pg_advisory_unlock(727274)")
+            await conn.execute(
+                f"SELECT pg_advisory_unlock({POSTGRES_MIGRATION_LOCK_ID})"
+            )
     return applied_now
 
 

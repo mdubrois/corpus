@@ -12,10 +12,22 @@ from typing import Any
 # third-party imports
 from pydantic import BaseModel, Field
 
+from app.adapters.outbound.agent.openrouter import (
+    REFUSALS,
+    CurrentAccess,
+    claude_client,
+    record_claude,
+)
+
 # local imports
-from app.adapters.outbound.agent.openrouter import NO_COLLECTION, claude_client
+from app.adapters.outbound.constants import (
+    AI_MAX_RETRIES,
+    HEALTH_AGENT_MAX_TOKENS,
+    HEALTH_AGENT_TIMEOUT_SECONDS,
+    NO_COLLECTION,
+)
 from app.application.ports.health import AgentRequest
-from app.domain.errors import Unavailable
+from app.domain.errors import NotAllowed, Unavailable
 from app.domain.records import MAX_NAME, Activity, Analysis, Finding, RecordData
 
 logger = logging.getLogger(__name__)
@@ -72,6 +84,8 @@ def claude_errors() -> Iterator[None]:
     except anthropic.APIStatusError as error:
         # Status only: the message could quote the journal.
         logger.error("agent failed with status %s", error.status_code)
+        if code := REFUSALS.get(error.status_code):
+            raise NotAllowed(code) from error
         raise Unavailable("agent_unavailable") from error
     except anthropic.APIConnectionError as error:
         logger.error("agent unreachable")
@@ -91,20 +105,25 @@ def usable(response: Any) -> Any:
 
 class ClaudeHealthAgent:
     def __init__(
-        self, *, api_key: str, model: str, timeout_seconds: float = 90
+        self,
+        *,
+        access: CurrentAccess,
+        model: str,
+        timeout_seconds: float = HEALTH_AGENT_TIMEOUT_SECONDS,
     ) -> None:
-        self._api_key = api_key
+        self._access = access
         self._model = model
         self._timeout = timeout_seconds
 
     async def analyze(self, request: AgentRequest) -> Analysis:
+        access = self._access()
         with claude_errors():
             async with claude_client(
-                self._api_key, timeout=self._timeout, max_retries=1
+                access, timeout=self._timeout, max_retries=AI_MAX_RETRIES
             ) as client:
                 response = await client.messages.parse(
                     model=self._model,
-                    max_tokens=16000,
+                    max_tokens=HEALTH_AGENT_MAX_TOKENS,
                     system=_SYSTEM_PROMPT,
                     messages=[{"role": "user", "content": build_prompt(request)}],
                     output_format=_Answer,
@@ -112,6 +131,7 @@ class ClaudeHealthAgent:
                     # Claude Opus has no provider with zero retention.
                     extra_body=NO_COLLECTION,
                 )
+        await record_claude(access, response)
         answer: _Answer = usable(response)
         return Analysis(
             name=answer.title.strip()[:MAX_NAME],

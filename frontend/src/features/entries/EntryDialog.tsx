@@ -7,6 +7,7 @@ import type {
   BodyPin,
   Entry,
   Metric,
+  NoteDraft,
   Sport,
   Zone,
 } from '../../shared/api/types';
@@ -31,9 +32,12 @@ import {
 } from './entryForm';
 import { ConditionsPicker, LinkPicker } from './LinkFields';
 import { useSaveEntry } from './useEntries';
+import { activityTitle } from './useEntryText';
 
 const MAX_NAME = 200;
 const MAX_TEXT = 2000;
+/** A note can sum up a whole discussion. */
+const MAX_NOTE = 8000;
 const label = 'block text-sm font-bold';
 const field = `mt-1 ${control}`;
 
@@ -51,19 +55,27 @@ export default function EntryDialog({
   zone: initialZone,
   pin: initialPin,
   entry,
+  draft,
   onClose,
   onSaved,
 }: {
   zone?: Zone;
   pin?: BodyPin;
   entry?: Entry;
+  /** A note proposed from a discussion, to check before it is added. */
+  draft?: NoteDraft;
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {
   const { t } = useTranslation();
   const save = useSaveEntry();
   const { system, unitOf } = useUnits();
-  const [form, setForm] = useState(() => initialForm(entry, initialZone, system));
+  const imported = entry?.kind === 'activity' && entry.source ? entry : null;
+  const importedTitle = imported ? activityTitle(imported, t) : '';
+  const [form, setForm] = useState(() => {
+    const initial = initialForm(entry, initialZone, system, draft);
+    return { ...initial, name: initial.name || importedTitle };
+  });
   const set = (changes: Partial<EntryForm>) => setForm((current) => ({ ...current, ...changes }));
   const { kind } = form;
   const zone = formZone(form);
@@ -82,7 +94,7 @@ export default function EntryDialog({
     kind === 'symptom' && zone
       ? t(`zones.${zone}`)
       : kind === 'activity'
-        ? t(`sport.${form.sport}`)
+        ? importedTitle || t(`sport.${form.sport}`)
         : kind === 'measurement' && form.metric
           ? t(`metric.${form.metric}`)
           : kind === 'appointment' && form.appointmentCategory
@@ -93,13 +105,24 @@ export default function EntryDialog({
   const hasConditions =
     kind === 'symptom' || kind === 'note' || kind === 'medication' || kind === 'appointment';
 
+  const linkFields: NoteLink[] =
+    kind === 'note'
+      ? (Object.keys(noteLinks) as NoteLink[])
+      : kind === 'symptom'
+        ? ['activity_ids']
+        : [];
+
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
+    const request = toRequest(form, defaultName, { entry, pin, system });
+    // Left as it was, the title of an import is not a name that the user gave: it keeps
+    // following the source and the language of the app.
+    if (imported && request.name === importedTitle) request.name = '';
     save.mutate(
-      { id: entry?.id, entry: toRequest(form, defaultName, { entry, pin, system }) },
+      { id: entry?.id, entry: request },
       {
         onSuccess: () => {
-          onSaved(t(entry ? 'entry.updated' : 'entry.added'));
+          onSaved(t(entry ? 'entry.updated' : draft ? 'agent.noteSaved' : 'entry.added'));
           onClose();
         },
       },
@@ -107,9 +130,18 @@ export default function EntryDialog({
   };
 
   return (
-    <Dialog title={t(entry ? 'entry.edit' : 'entry.add')} onClose={onClose}>
+    <Dialog
+      title={t(entry ? 'entry.edit' : draft ? 'agent.reviewNote' : 'entry.add')}
+      onClose={onClose}
+      wide={Boolean(draft)}
+    >
       <form className="space-y-4" onSubmit={onSubmit}>
-        {!entry && (
+        {draft && (
+          <p className="text-sm text-muted">
+            {t('agent.reviewNoteText')} {t('agent.disclaimer')}
+          </p>
+        )}
+        {!entry && !draft && (
           <label className={label}>
             {t('entry.type')}
             <select
@@ -178,7 +210,8 @@ export default function EntryDialog({
           </label>
         )}
 
-        {kind === 'activity' && (
+        {imported && <p className="text-sm text-muted">{t('entry.importedActivity')}</p>}
+        {kind === 'activity' && !imported && (
           <label className={label}>
             {t('entry.sport')}
             <select
@@ -268,8 +301,8 @@ export default function EntryDialog({
           {t('entry.description')}
           <textarea
             className={`${field} py-2 font-normal`}
-            rows={kind === 'note' ? 5 : 3}
-            maxLength={MAX_TEXT}
+            rows={draft ? 14 : kind === 'note' ? 5 : 3}
+            maxLength={kind === 'note' ? MAX_NOTE : MAX_TEXT}
             value={form.description}
             onChange={(event) => set({ description: event.target.value })}
           />
@@ -293,7 +326,7 @@ export default function EntryDialog({
               onChange={(event) => set({ endDate: event.target.value })}
             />
           </div>
-        ) : kind === 'activity' ? (
+        ) : imported ? null : kind === 'activity' ? (
           <div className="grid gap-4 sm:grid-cols-2">
             <Field
               text={t('entry.startTime')}
@@ -349,10 +382,10 @@ export default function EntryDialog({
           />
         )}
 
-        {kind === 'note' && (
+        {linkFields.length > 0 && (
           <fieldset className="space-y-2">
             <legend className="mb-1 text-sm font-bold">{t('entry.links')}</legend>
-            {(Object.keys(noteLinks) as NoteLink[]).map((link) => (
+            {linkFields.map((link) => (
               <LinkPicker
                 key={link}
                 kind={noteLinks[link]}

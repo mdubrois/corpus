@@ -2,14 +2,14 @@ import { Upload } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { api } from '../../shared/api/endpoints';
 import Dialog from '../../shared/ui/Dialog';
 import { primary, subtle } from '../../shared/ui/styles';
 import { useSession } from '../auth/useSession';
-import { useRefreshTwin } from '../entries/useEntries';
-import { isImage, toDocuments } from './chosenFiles';
-import ReviewFile from './ReviewFile';
-import { useCanRead } from './useDocuments';
+import { openSource } from './anonymize/source';
+import { isImage, suggestedName, toDocuments } from './chosenFiles';
+import type { Draft } from './ReviewFile';
+import ReviewQueue from './ReviewQueue';
+import { identityOf } from './useDocuments';
 
 /** Choose files, then check and save them one document after the other. */
 export default function AddDocumentsDialog({
@@ -25,54 +25,32 @@ export default function AddDocumentsDialog({
 }) {
   const { t } = useTranslation();
   const { data: session } = useSession();
-  const refresh = useRefreshTwin();
-  const canRead = useCanRead();
   const [chosen, setChosen] = useState<File[]>([]);
   const [asSequence, setAsSequence] = useState(true);
-  const [queue, setQueue] = useState<File[][] | null>(null);
-  const [current, setCurrent] = useState(0);
-  const files = queue?.[current];
+  const [drafts, setDrafts] = useState<Draft[] | null>(null);
 
-  const next = () => {
-    if (queue && current + 1 < queue.length) setCurrent(current + 1);
-    else onClose();
-  };
   const start = (event: FormEvent) => {
     event.preventDefault();
-    if (chosen.length) setQueue(toDocuments(chosen, asSequence));
+    if (!chosen.length || !session) return;
+    const identity = identityOf(session);
+    setDrafts(
+      toDocuments(chosen, asSequence).map((files) => ({
+        open: () => openSource(files),
+        name: suggestedName(files, identity),
+        identity,
+        hasText: true,
+      })),
+    );
   };
 
-  if (files && session)
+  if (drafts)
     return (
-      <Dialog wide title={t('documents.reviewTitle')} onClose={onClose}>
-        {queue.length > 1 && (
-          <p className="mb-2 text-sm font-bold text-violet">
-            {t('documents.queue', { current: current + 1, total: queue.length })}
-          </p>
-        )}
-        <ReviewFile
-          key={current}
-          files={files}
-          identity={{
-            name: session.name,
-            email: session.email,
-            birthDate: session.birth_date,
-          }}
-          links={{ appointment_ids: appointmentIds, condition_ids: conditionIds }}
-          onSaved={({ id }) => {
-            void refresh();
-            // Not waited for. Should it fail, the Documents page offers to try again.
-            if (canRead)
-              void api
-                .readDocument(id)
-                .then(refresh)
-                .catch(() => {});
-            onSaved(t('documents.added'));
-            next();
-          }}
-          onSkip={next}
-        />
-      </Dialog>
+      <ReviewQueue
+        drafts={drafts}
+        links={{ appointment_ids: appointmentIds, condition_ids: conditionIds }}
+        onClose={onClose}
+        onSaved={onSaved}
+      />
     );
 
   return (

@@ -9,13 +9,15 @@ import anthropic
 import httpx2
 import pytest
 
-# local imports
 from app.adapters.outbound.agent.appointments import (
     ClaudeAppointmentCategorizer,
     SampleAppointmentCategorizer,
 )
 from app.domain.errors import Unavailable
 from app.domain.records import AppointmentCategory
+
+# local imports
+from tests.support import made_up_access
 
 
 class Api:
@@ -63,7 +65,9 @@ def api(monkeypatch: pytest.MonkeyPatch) -> Api:
     return Api(monkeypatch)
 
 
-CATEGORIZER = ClaudeAppointmentCategorizer(api_key="made-up", model="claude-haiku-5-5")
+CATEGORIZER = ClaudeAppointmentCategorizer(
+    access=made_up_access, model="claude-haiku-5-5"
+)
 
 
 async def test_many_titles_share_a_request(api: Api) -> None:

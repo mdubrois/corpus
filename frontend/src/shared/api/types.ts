@@ -7,6 +7,12 @@ export type Session = Schemas['SessionResponse'];
 export type Language = Schemas['Language'];
 export type BodyModel = Schemas['BodyModel'];
 export type UnitSystem = Schemas['UnitSystem'];
+export type Currency = Schemas['Currency'];
+export type AiSettings = Schemas['AiSettingsResponse'];
+export type AiUsage = Schemas['AiUsageResponse'];
+export type StorageUsage = Schemas['StorageResponse'];
+export type User = Schemas['UserResponse'];
+export type UserPage = Schemas['UserPageResponse'];
 export type ConsentPurpose = Schemas['ConsentPurpose'];
 export type EntryPage = Schemas['EntryPageResponse'];
 export type Entry = EntryPage['items'][number];
@@ -17,6 +23,14 @@ export type PlacedEntry = Extract<Entry, { kind: 'symptom' | 'condition' | 'note
   zone: Zone;
 };
 export type Analysis = Schemas['AnalysisResponse'];
+export type Investigation = Schemas['InvestigationResponse'];
+export type InvestigationSummary = Schemas['InvestigationSummaryResponse'];
+export type NoteDraft = Schemas['NoteDraftResponse'];
+export type Turn = Schemas['TurnResponse'];
+export type Step = Schemas['StepResponse'];
+export type Source = Schemas['SourceResponse'];
+/** One line of what the agent is doing. */
+export type ProgressLine = Schemas['ProgressLine'];
 export type EntryRequest =
   | Schemas['ConditionRequest']
   | Schemas['SymptomRequest']

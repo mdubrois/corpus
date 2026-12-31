@@ -10,17 +10,20 @@ from typing import Any
 import httpx
 
 # local imports
+from app.adapters.outbound.constants import (
+    FRANCE_MEDICATIONS_API_URL,
+    FRANCE_MEDICATIONS_ATTEMPTS,
+    FRANCE_MEDICATIONS_CACHE_ENTRIES,
+    FRANCE_MEDICATIONS_CACHE_SECONDS,
+    FRANCE_MEDICATIONS_MAX_QUERY_WORDS,
+    FRANCE_MEDICATIONS_MAX_RESULTS,
+    FRANCE_MEDICATIONS_MIN_QUERY_LENGTH,
+    FRANCE_MEDICATIONS_RETRY_DELAY_SECONDS,
+    FRANCE_MEDICATIONS_SOURCE_ID,
+    FRANCE_MEDICATIONS_TIMEOUT_SECONDS,
+)
 from app.domain.errors import InvalidInput, Unavailable
 from app.domain.medication import Medication, MedicationSource, Presentation
-
-_BASE_URL = "https://medicaments-api.giygas.dev"
-"""Hard-coded, and redirects are not followed: no other host can be reached."""
-_CACHE_SECONDS = 3600
-_CACHE_ENTRIES = 500
-_ATTEMPTS = 2
-_MAX_RESULTS = 40
-_MIN_QUERY, _MAX_WORDS = 3, 6
-_SOURCE_ID = "fr-bdpm"
 
 
 @dataclass
@@ -32,11 +35,11 @@ class _Cached:
 
 class FrenchMedicationProvider:
     source = MedicationSource(
-        id=_SOURCE_ID,
+        id=FRANCE_MEDICATIONS_SOURCE_ID,
         country="FR",
         name="Base de données publique des médicaments (ANSM), via Médicaments API",
         licence="Licence Ouverte / Etalab 2.0",
-        url=_BASE_URL,
+        url=FRANCE_MEDICATIONS_API_URL,
         language="fr",
         capabilities=frozenset({"search", "lookup_by_code", "presentations"}),
     )
@@ -47,9 +50,9 @@ class FrenchMedicationProvider:
 
     async def search(self, query: str) -> list[Medication]:
         words = query.split()
-        if len(" ".join(words)) < _MIN_QUERY:
+        if len(" ".join(words)) < FRANCE_MEDICATIONS_MIN_QUERY_LENGTH:
             raise InvalidInput("query_too_short")
-        search = " ".join(words[:_MAX_WORDS]).casefold()
+        search = " ".join(words[:FRANCE_MEDICATIONS_MAX_QUERY_WORDS]).casefold()
         payload = await self._fetch({"search": search})
         found = [self._to_medication(item) for item in payload or []]
 
@@ -58,10 +61,10 @@ class FrenchMedicationProvider:
             starts = medication.name.casefold().startswith(search)
             return (not starts, not medication.marketed)
 
-        return sorted(found, key=rank)[:_MAX_RESULTS]
+        return sorted(found, key=rank)[:FRANCE_MEDICATIONS_MAX_RESULTS]
 
     async def get(self, medication_id: str) -> Medication | None:
-        cis = medication_id.removeprefix(f"{_SOURCE_ID}:")
+        cis = medication_id.removeprefix(f"{FRANCE_MEDICATIONS_SOURCE_ID}:")
         if not (cis.isascii() and cis.isdigit() and len(cis) == 8):
             return None
         payload = await self._fetch({}, path=f"/{cis}")
@@ -85,7 +88,10 @@ class FrenchMedicationProvider:
         """
         key = f"{path}?{params}"
         cached = self._cache.get(key)
-        if cached and time.monotonic() - cached.fetched_at < _CACHE_SECONDS:
+        if (
+            cached
+            and time.monotonic() - cached.fetched_at < FRANCE_MEDICATIONS_CACHE_SECONDS
+        ):
             return cached.payload
         headers = {"If-None-Match": cached.etag} if cached and cached.etag else {}
         response = await self._get(f"/v1/medicaments{path}", params, headers)
@@ -98,7 +104,7 @@ class FrenchMedicationProvider:
             return cached.payload
         found = response.status_code == httpx.codes.OK
         payload = response.json() if found else None
-        if len(self._cache) >= _CACHE_ENTRIES:
+        if len(self._cache) >= FRANCE_MEDICATIONS_CACHE_ENTRIES:
             self._cache.pop(next(iter(self._cache)))
         self._cache[key] = _Cached(
             payload, response.headers.get("etag"), time.monotonic()
@@ -110,14 +116,16 @@ class FrenchMedicationProvider:
     ) -> httpx.Response | None:
         """None when the source is unreachable, overloaded or refuses the request."""
         async with httpx.AsyncClient(
-            base_url=_BASE_URL,
-            timeout=6,
+            base_url=FRANCE_MEDICATIONS_API_URL,
+            timeout=FRANCE_MEDICATIONS_TIMEOUT_SECONDS,
             follow_redirects=False,
             transport=self._transport,
         ) as client:
-            for attempt in range(_ATTEMPTS):
+            for attempt in range(FRANCE_MEDICATIONS_ATTEMPTS):
                 if attempt:
-                    await asyncio.sleep(0.3 * 2**attempt)
+                    await asyncio.sleep(
+                        FRANCE_MEDICATIONS_RETRY_DELAY_SECONDS * 2**attempt
+                    )
                 try:
                     response = await client.get(path, params=params, headers=headers)
                 except httpx.HTTPError:
@@ -137,7 +145,7 @@ class FrenchMedicationProvider:
             if part.get("natureComposant") == "SA"
         ]
         return Medication(
-            id=f"{_SOURCE_ID}:{item['cis']}",
+            id=f"{FRANCE_MEDICATIONS_SOURCE_ID}:{item['cis']}",
             name=item["elementPharmaceutique"],
             form=item.get("formePharmaceutique") or "",
             routes=item.get("voiesAdministration") or [],
@@ -155,7 +163,7 @@ class FrenchMedicationProvider:
                 for entry in item.get("presentation") or []
             ],
             marketed=item.get("etatComercialisation") == "Commercialisée",
-            source=_SOURCE_ID,
+            source=FRANCE_MEDICATIONS_SOURCE_ID,
             country="FR",
             language="fr",
         )

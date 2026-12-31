@@ -15,9 +15,12 @@ from typing import Any, Literal
 
 # local imports
 from app.domain.errors import InvalidInput, NotFound
+from app.domain.investigation import Turn
 
 MAX_NAME = 200
 MAX_TEXT = 2000
+MAX_NOTE = 8000
+"""A note can sum up a whole discussion with the health agent."""
 MAX_UNIT = 20
 MAX_LOCATION = 300
 MAX_LINKS = 50
@@ -390,6 +393,10 @@ class BodyZone(StrEnum):
 class Metric(StrEnum):
     RESTING_HEART_RATE = "resting_heart_rate"
     SLEEP_HOURS = "sleep_hours"
+    DEEP_SLEEP_HOURS = "deep_sleep_hours"
+    REM_SLEEP_HOURS = "rem_sleep_hours"
+    AWAKE_MINUTES = "awake_minutes"
+    SLEEP_SCORE = "sleep_score"
     STEPS = "steps"
     ACTIVE_CALORIES = "active_calories"
     INTENSITY_MINUTES = "intensity_minutes"
@@ -397,12 +404,49 @@ class Metric(StrEnum):
     BODY_BATTERY = "body_battery"
     RESPIRATION = "respiration"
     SPO2 = "spo2"
+    WEIGHT = "weight"
     HEIGHT = "height"
+    FAT_RATIO = "fat_ratio"
+    FAT_MASS = "fat_mass"
+    FAT_FREE_MASS = "fat_free_mass"
+    MUSCLE_MASS = "muscle_mass"
+    BONE_MASS = "bone_mass"
+    BODY_WATER = "body_water"
+    EXTRACELLULAR_WATER = "extracellular_water"
+    INTRACELLULAR_WATER = "intracellular_water"
+    VISCERAL_FAT = "visceral_fat"
+    BASAL_METABOLIC_RATE = "basal_metabolic_rate"
+    METABOLIC_AGE = "metabolic_age"
+    SYSTOLIC_PRESSURE = "systolic_pressure"
+    DIASTOLIC_PRESSURE = "diastolic_pressure"
+    PULSE = "pulse"
+    PULSE_WAVE_VELOCITY = "pulse_wave_velocity"
+    VASCULAR_AGE = "vascular_age"
+    NERVE_HEALTH_SCORE = "nerve_health_score"
+    NERVE_RESPONSE_SCORE = "nerve_response_score"
+    SKIN_CONDUCTANCE = "skin_conductance"
+    BODY_TEMPERATURE = "body_temperature"
+    SKIN_TEMPERATURE = "skin_temperature"
+    READINESS_SCORE = "readiness_score"
+    ACTIVITY_SCORE = "activity_score"
+    HRV = "hrv"
+    SLEEPING_HEART_RATE = "sleeping_heart_rate"
+    SLEEP_EFFICIENCY = "sleep_efficiency"
+    SLEEP_LATENCY = "sleep_latency"
+    TEMPERATURE_DEVIATION = "temperature_deviation"
+    STRESS_MINUTES = "stress_minutes"
+    RECOVERY_MINUTES = "recovery_minutes"
+    VO2_MAX = "vo2_max"
+    BREATHING_DISTURBANCE = "breathing_disturbance"
 
 
 METRIC_BOUNDS: dict[Metric, tuple[float, float]] = {
     Metric.RESTING_HEART_RATE: (20, 250),
     Metric.SLEEP_HOURS: (0, 24),
+    Metric.DEEP_SLEEP_HOURS: (0, 24),
+    Metric.REM_SLEEP_HOURS: (0, 24),
+    Metric.AWAKE_MINUTES: (0, 1440),
+    Metric.SLEEP_SCORE: (0, 100),
     Metric.STEPS: (0, 200_000),
     Metric.ACTIVE_CALORIES: (0, 50_000),
     Metric.INTENSITY_MINUTES: (0, 1440),
@@ -410,11 +454,48 @@ METRIC_BOUNDS: dict[Metric, tuple[float, float]] = {
     Metric.BODY_BATTERY: (0, 100),
     Metric.RESPIRATION: (1, 100),
     Metric.SPO2: (1, 100),
+    Metric.WEIGHT: (1, 500),
     Metric.HEIGHT: (30, 280),
+    Metric.FAT_RATIO: (1, 90),
+    Metric.FAT_MASS: (0.1, 400),
+    Metric.FAT_FREE_MASS: (1, 400),
+    Metric.MUSCLE_MASS: (1, 300),
+    Metric.BONE_MASS: (0.1, 50),
+    Metric.BODY_WATER: (1, 300),
+    Metric.EXTRACELLULAR_WATER: (0.1, 200),
+    Metric.INTRACELLULAR_WATER: (0.1, 200),
+    Metric.VISCERAL_FAT: (0, 100),
+    Metric.BASAL_METABOLIC_RATE: (200, 10_000),
+    Metric.METABOLIC_AGE: (1, 150),
+    Metric.SYSTOLIC_PRESSURE: (30, 350),
+    Metric.DIASTOLIC_PRESSURE: (10, 250),
+    Metric.PULSE: (20, 300),
+    Metric.PULSE_WAVE_VELOCITY: (1, 50),
+    Metric.VASCULAR_AGE: (1, 150),
+    Metric.NERVE_HEALTH_SCORE: (0, 200),
+    Metric.NERVE_RESPONSE_SCORE: (0, 200),
+    Metric.SKIN_CONDUCTANCE: (0, 500),
+    Metric.BODY_TEMPERATURE: (33, 45),
+    Metric.SKIN_TEMPERATURE: (20, 45),
+    Metric.READINESS_SCORE: (0, 100),
+    Metric.ACTIVITY_SCORE: (0, 100),
+    Metric.HRV: (1, 500),
+    Metric.SLEEPING_HEART_RATE: (20, 250),
+    Metric.SLEEP_EFFICIENCY: (0, 100),
+    Metric.SLEEP_LATENCY: (0, 1440),
+    Metric.TEMPERATURE_DEVIATION: (-10, 10),
+    Metric.STRESS_MINUTES: (0, 1440),
+    Metric.RECOVERY_MINUTES: (0, 1440),
+    Metric.VO2_MAX: (1, 100),
+    Metric.BREATHING_DISTURBANCE: (0, 100),
 }
 METRIC_UNITS: dict[Metric, str] = {
     Metric.RESTING_HEART_RATE: "bpm",
     Metric.SLEEP_HOURS: "h",
+    Metric.DEEP_SLEEP_HOURS: "h",
+    Metric.REM_SLEEP_HOURS: "h",
+    Metric.AWAKE_MINUTES: "min",
+    Metric.SLEEP_SCORE: "/100",
     Metric.STEPS: "steps",
     Metric.ACTIVE_CALORIES: "kcal",
     Metric.INTENSITY_MINUTES: "min",
@@ -422,11 +503,51 @@ METRIC_UNITS: dict[Metric, str] = {
     Metric.BODY_BATTERY: "/100",
     Metric.RESPIRATION: "/min",
     Metric.SPO2: "%",
+    Metric.WEIGHT: "kg",
     Metric.HEIGHT: "cm",
+    Metric.FAT_RATIO: "%",
+    Metric.FAT_MASS: "kg",
+    Metric.FAT_FREE_MASS: "kg",
+    Metric.MUSCLE_MASS: "kg",
+    Metric.BONE_MASS: "kg",
+    Metric.BODY_WATER: "kg",
+    Metric.EXTRACELLULAR_WATER: "kg",
+    Metric.INTRACELLULAR_WATER: "kg",
+    Metric.VISCERAL_FAT: "points",
+    Metric.BASAL_METABOLIC_RATE: "kcal",
+    Metric.METABOLIC_AGE: "years",
+    Metric.SYSTOLIC_PRESSURE: "mmHg",
+    Metric.DIASTOLIC_PRESSURE: "mmHg",
+    Metric.PULSE: "bpm",
+    Metric.PULSE_WAVE_VELOCITY: "m/s",
+    Metric.VASCULAR_AGE: "years",
+    Metric.NERVE_HEALTH_SCORE: "points",
+    Metric.NERVE_RESPONSE_SCORE: "points",
+    Metric.SKIN_CONDUCTANCE: "µS",
+    Metric.BODY_TEMPERATURE: "°C",
+    Metric.SKIN_TEMPERATURE: "°C",
+    Metric.READINESS_SCORE: "/100",
+    Metric.ACTIVITY_SCORE: "/100",
+    Metric.HRV: "ms",
+    Metric.SLEEPING_HEART_RATE: "bpm",
+    Metric.SLEEP_EFFICIENCY: "%",
+    Metric.SLEEP_LATENCY: "min",
+    Metric.TEMPERATURE_DEVIATION: "°C",
+    Metric.STRESS_MINUTES: "min",
+    Metric.RECOVERY_MINUTES: "min",
+    Metric.VO2_MAX: "ml/kg/min",
+    Metric.BREATHING_DISTURBANCE: "points",
 }
 
 
-DAY_TOTALS = {Metric.STEPS, Metric.ACTIVE_CALORIES, Metric.INTENSITY_MINUTES}
+DAY_TOTALS = {
+    Metric.STEPS,
+    Metric.ACTIVE_CALORIES,
+    Metric.INTENSITY_MINUTES,
+    Metric.ACTIVITY_SCORE,
+    Metric.STRESS_MINUTES,
+    Metric.RECOVERY_MINUTES,
+}
 """Metrics that grow all day long: only comparable once the day is over."""
 
 
@@ -440,8 +561,32 @@ class Sport(StrEnum):
     STRENGTH = "strength"
     YOGA = "yoga"
     PILATES = "pilates"
+    CARDIO = "cardio"
+    ROWING = "rowing"
+    CLIMBING = "climbing"
+    WINTER_SPORTS = "winter_sports"
+    RACKET_SPORTS = "racket_sports"
+    TEAM_SPORTS = "team_sports"
+    MARTIAL_ARTS = "martial_arts"
+    GOLF = "golf"
+    BREATHWORK = "breathwork"
+    MULTISPORT = "multisport"
     OTHER = "other"
 
+
+Mood = Literal["bad", "worse", "same", "good", "great"]
+"""How the user felt after a session, from the source."""
+StressLevel = Literal["restored", "normal", "stressful"]
+ResilienceLevel = Literal["limited", "adequate", "solid", "strong", "exceptional"]
+BedtimeAdvice = Literal[
+    "improve_efficiency",
+    "earlier_bedtime",
+    "later_bedtime",
+    "earlier_wake_up_time",
+    "later_wake_up_time",
+    "follow_optimal_bedtime",
+]
+BiologicalSex = Literal["male", "female"]
 
 Vector = tuple[float, float, float]
 
@@ -499,6 +644,8 @@ class Symptom:
     pin: BodyPin | None = None
     """Set when placed on the 3D body; the zone is then the closest one."""
     condition_ids: list[str] = field(default_factory=list)
+    activity_ids: list[str] = field(default_factory=list)
+    """Those it appeared in, or is related to."""
     kind: Literal["symptom"] = "symptom"
 
     def __post_init__(self) -> None:
@@ -522,10 +669,19 @@ class Note:
     analysis_ids: list[str] = field(default_factory=list)
     """Analyses the note is about."""
     appointment_ids: list[str] = field(default_factory=list)
+    symptom_ids: list[str] = field(default_factory=list)
+    document_ids: list[str] = field(default_factory=list)
+    investigation_ids: list[str] = field(default_factory=list)
+    """Discussions with the health agent that the note sums up."""
+    turn_id: str | None = None
+    """Last turn summed up, in that discussion. Set on a note made from a discussion,
+    and kept when the discussion is deleted."""
     kind: Literal["note"] = "note"
 
     def __post_init__(self) -> None:
-        _check_text(self.name, self.description)
+        _check_text(self.name)
+        if len(self.description) > MAX_NOTE:
+            raise InvalidInput("text_too_long")
         _check_place(self.zone, self.pin)
 
 
@@ -595,7 +751,9 @@ class FoodSupplement:
 
 @dataclass(frozen=True, kw_only=True)
 class Activity:
-    """One session of sport or wellness."""
+    """One session of sport or wellness, typed by the user or imported. An imported one
+    has no name until the user gives it one: its sport and ``source_title`` are shown
+    instead, so that the sport follows the language of the app."""
 
     name: str
     sport: Sport
@@ -604,14 +762,49 @@ class Activity:
     description: str = ""
     distance_m: float | None = None
     calories_kcal: float | None = None
+    source: str | None = None
+    """Tracker it was imported from. None if typed by the user."""
+    source_ref: str | None = None
+    """Keyed hash of its id there."""
+    source_title: str = ""
+    """Its title there, which often starts with a place."""
+    source_url: str | None = None
+    """Its page there, which can be public and name the user: only shown to them, and
+    never given to the health agent nor put in an export."""
+    # Below: only given by a source, which leaves out what it does not know.
+    duration_s: float | None = None
+    """Without the pauses."""
+    average_speed_mps: float | None = None
+    max_speed_mps: float | None = None
+    elevation_gain_m: float | None = None
+    average_heart_rate_bpm: int | None = None
+    max_heart_rate_bpm: int | None = None
+    heart_rate_zones_s: list[int] | None = None
+    """Seconds in each of the five zones, from the easiest."""
+    vo2_max: float | None = None
+    aerobic_effect: float | None = None
+    anaerobic_effect: float | None = None
+    """Both from 0 to 5."""
+    training_load: float | None = None
+    moderate_minutes: int | None = None
+    vigorous_minutes: int | None = None
+    body_battery_change: int | None = None
+    average_hrv_ms: int | None = None
+    mood: Mood | None = None
     kind: Literal["activity"] = "activity"
 
     def __post_init__(self) -> None:
         _check_text(self.name, self.description)
+        _check_text(self.source_title)
         _check_period(self.start_time, self.end_time)
         for value in (self.distance_m, self.calories_kcal):
             if value is not None and not (isfinite(value) and value >= 0):
                 raise InvalidInput("invalid_input")
+
+    def with_texts_of(self, other: "Activity") -> "Activity":
+        """On an imported activity, the texts belong to the user and the rest to the
+        source."""
+        return replace(self, name=other.name, description=other.description)
 
 
 class AppointmentCategory(StrEnum):
@@ -777,6 +970,25 @@ class Analysis:
     kind: Literal["analysis"] = "analysis"
 
 
+@dataclass(frozen=True, kw_only=True)
+class Investigation:
+    """A discussion with the health agent about an entry, as the user
+    sees it. What the agent needs to go on is kept apart, under the same id."""
+
+    name: str
+    """That of the entry when it started."""
+    about: Literal["symptom", "condition", "appointment"]
+    date_time: datetime
+    symptom_ids: list[str]
+    condition_ids: list[str]
+    model: str
+    turns: list[Turn]
+    """In the order they were asked."""
+    appointment_ids: list[str] = field(default_factory=list)
+    """One id in one of the three lists, or none once this entry is deleted."""
+    kind: Literal["investigation"] = "investigation"
+
+
 # ------------------------------------------------- daily summaries (trackers)
 #
 # Our names and units, not those of a source. A value the source does not give is None,
@@ -820,6 +1032,10 @@ class DailyIntensityMinutes:
 class DailyStress:
     average: int | None = None
     max: int | None = None
+    high_s: int | None = None
+    recovery_s: int | None = None
+    """Time spent in high stress and in high recovery, for a source without levels."""
+    level: StressLevel | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -843,6 +1059,105 @@ class DailyRespiration:
 class DailySpo2:
     average_pct: int | None = None
     min_pct: int | None = None
+    breathing_disturbance_index: int | None = None
+    """From 0 to 100."""
+
+
+@dataclass(frozen=True, kw_only=True)
+class DailySleep:
+    """The night that ended on that day."""
+
+    start_time: datetime | None = None
+    end_time: datetime | None = None
+    duration_s: int | None = None
+    """Asleep: without the time awake, nor the naps."""
+    deep_s: int | None = None
+    light_s: int | None = None
+    rem_s: int | None = None
+    awake_s: int | None = None
+    awake_count: int | None = None
+    nap_s: int | None = None
+    score: int | None = None
+    """From 0 to 100."""
+    efficiency_pct: int | None = None
+    latency_s: int | None = None
+    """Time taken to fall asleep."""
+    average_heart_rate_bpm: int | None = None
+    average_hrv_ms: int | None = None
+    restless_periods: int | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class DailyWeight:
+    """Last weighing of the day."""
+
+    weight_kg: float | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class DailyBedtime:
+    """When the source advises to go to bed, in seconds from midnight, local time. A
+    negative one is before midnight."""
+
+    advice: BedtimeAdvice | None = None
+    earliest_s: int | None = None
+    latest_s: int | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class DailyReadiness:
+    """How well the body has recovered."""
+
+    score: int | None = None
+    temperature_deviation_c: float | None = None
+    """Difference with the usual temperature of the person."""
+    temperature_trend_c: float | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class DailyResilience:
+    """How well the body copes with stress over the last weeks."""
+
+    level: ResilienceLevel | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class DailyMovement:
+    score: int | None = None
+    sedentary_s: int | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class DailyCardio:
+    """Estimates of the source, not measurements of a medical device."""
+
+    vo2_max: float | None = None
+    vascular_age: int | None = None
+    pulse_wave_velocity_mps: float | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class DailyProfile:
+    """What the user declared to the source, as it was on that day. Never a metric: a
+    weight typed long ago is not a weighing."""
+
+    age: int | None = None
+    height_cm: float | None = None
+    weight_kg: float | None = None
+    biological_sex: BiologicalSex | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class DailyTag:
+    """What the user noted in the source, such as a coffee or a headache."""
+
+    name: str
+    """Their own words or, if ``code`` is set, empty."""
+    code: str = ""
+    """Of the source, for one of its tags."""
+    comment: str = ""
+    start_time: datetime | None = None
+    end_time: datetime | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -861,6 +1176,19 @@ class DailySummary:
     body_battery: DailyBodyBattery | None = None
     respiration: DailyRespiration | None = None
     spo2: DailySpo2 | None = None
+    sleep: DailySleep | None = None
+    weight: DailyWeight | None = None
+    bedtime: DailyBedtime | None = None
+    readiness: DailyReadiness | None = None
+    resilience: DailyResilience | None = None
+    movement: DailyMovement | None = None
+    cardio: DailyCardio | None = None
+    profile: DailyProfile | None = None
+    tags: list[DailyTag] = field(default_factory=list)
+    rest_mode: bool = False
+    """The user told the source that they were ill or needed rest."""
+    person_ref: str | None = None
+    """Same as in ``Reading``. None from a source connected with a key."""
     kind: Literal["daily_summary"] = "daily_summary"
 
     @property
@@ -869,6 +1197,10 @@ class DailySummary:
         minutes = self.intensity_minutes
         battery = self.body_battery
         breaths = self.respiration
+        sleep = self.sleep or DailySleep()
+        stress = self.stress or DailyStress()
+        readiness = self.readiness or DailyReadiness()
+        cardio = self.cardio or DailyCardio()
         values: dict[Metric, float | None] = {
             Metric.STEPS: self.steps.count if self.steps else None,
             Metric.RESTING_HEART_RATE: self.heart_rate.resting_bpm
@@ -880,12 +1212,56 @@ class DailySummary:
             Metric.INTENSITY_MINUTES: (minutes.moderate or 0) + (minutes.vigorous or 0)
             if minutes
             else None,
-            Metric.STRESS: self.stress.average if self.stress else None,
+            Metric.STRESS: stress.average,
+            Metric.STRESS_MINUTES: _divided(stress.high_s, 60),
+            Metric.RECOVERY_MINUTES: _divided(stress.recovery_s, 60),
             Metric.BODY_BATTERY: battery.max if battery else None,
             Metric.RESPIRATION: breaths.average if breaths else None,
             Metric.SPO2: self.spo2.average_pct if self.spo2 else None,
+            Metric.BREATHING_DISTURBANCE: self.spo2.breathing_disturbance_index
+            if self.spo2
+            else None,
+            Metric.SLEEP_HOURS: _divided(sleep.duration_s, 3600),
+            Metric.DEEP_SLEEP_HOURS: _divided(sleep.deep_s, 3600),
+            Metric.REM_SLEEP_HOURS: _divided(sleep.rem_s, 3600),
+            Metric.AWAKE_MINUTES: _divided(sleep.awake_s, 60),
+            Metric.SLEEP_SCORE: sleep.score,
+            Metric.SLEEP_EFFICIENCY: sleep.efficiency_pct,
+            Metric.SLEEP_LATENCY: _divided(sleep.latency_s, 60),
+            Metric.SLEEPING_HEART_RATE: sleep.average_heart_rate_bpm,
+            Metric.HRV: sleep.average_hrv_ms,
+            Metric.WEIGHT: self.weight.weight_kg if self.weight else None,
+            Metric.READINESS_SCORE: readiness.score,
+            Metric.TEMPERATURE_DEVIATION: readiness.temperature_deviation_c,
+            Metric.ACTIVITY_SCORE: self.movement.score if self.movement else None,
+            Metric.VO2_MAX: cardio.vo2_max,
+            Metric.VASCULAR_AGE: cardio.vascular_age,
+            Metric.PULSE_WAVE_VELOCITY: cardio.pulse_wave_velocity_mps,
         }
         return {metric: v for metric, v in values.items() if v is not None}
+
+
+def _divided(seconds: int | None, unit: int) -> float | None:
+    return None if seconds is None else round(seconds / unit, 2)
+
+
+@dataclass(frozen=True, kw_only=True)
+class Reading:
+    """What a device of the user measured at once: a weighing with the body composition,
+    a blood pressure, a temperature... One record per measurement."""
+
+    source: str
+    source_ref: str
+    """Keyed hash of the id in the source."""
+    person_ref: str
+    """Keyed hash of the person in the source: an account there can have several, and
+    two people must never end up in one twin."""
+    date_time: datetime
+    day: date
+    """The user's local day, compared with the days of the other sources."""
+    values: dict[Metric, float]
+    """In the units of ``METRIC_UNITS``."""
+    kind: Literal["reading"] = "reading"
 
 
 UserEntry = (
@@ -898,14 +1274,14 @@ UserEntry = (
     | Activity
     | Appointment
 )
-"""What a user can write. Analyses are written by the agent only, daily summaries by
-imports only, and documents with their content."""
+"""What a user can write. Analyses and investigations are written by the agent
+only, daily summaries and readings by imports only, and documents with their content."""
 
-RecordData = UserEntry | Document | Analysis | DailySummary
+RecordData = UserEntry | Document | Analysis | Investigation | DailySummary | Reading
 
 AGENT = "agent"
-"""Author of analyses. Imported records have their source as author, and everything
-else the owner's twin id."""
+"""Author of analyses and investigations. Imported records have their source as author,
+and everything else the owner's twin id."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -954,8 +1330,11 @@ class HealthRecord:
 
     def is_named(self, words: str) -> bool:
         """Whether the name has all these words, or parts of words. Case and accents
-        do not count. For a document, the words written in it count too."""
+        do not count. For a document, the words written in it count too, and for an
+        activity, those of its title in the source."""
         name = getattr(self.data, "name", "")
+        if isinstance(self.data, Activity):
+            name = f"{name}\n{self.data.source_title}"
         if isinstance(self.data, Document) and self.data.text:
             name = f"{name}\n{self.data.text}"
         name = fold(name)
@@ -965,8 +1344,8 @@ class HealthRecord:
     def is_imported(self) -> bool:
         """Whether it comes from a connector: its source has the last word."""
         data = self.data
-        return isinstance(data, DailySummary) or (
-            isinstance(data, Appointment) and data.source is not None
+        return isinstance(data, DailySummary | Reading) or (
+            isinstance(data, Activity | Appointment) and data.source is not None
         )
 
     def concerns(self, since: datetime) -> bool:
@@ -1019,6 +1398,8 @@ LINK_KINDS = {
     "activity_ids": "activity",
     "appointment_ids": "appointment",
     "analysis_ids": "analysis",
+    "document_ids": "document",
+    "investigation_ids": "investigation",
 }
 """Fields that hold links, and the kind of record each one must point to."""
 
@@ -1068,9 +1449,10 @@ def without_links_to(
 
 
 def check_entry(data: UserEntry | Document, now: datetime) -> None:
-    """Rules for what a user writes: a name, and no date in the future except for
-    appointments and planned ends."""
-    if not data.name.strip():
+    """Rules for what a user writes: a name, except for an imported activity, and no
+    date in the future except for appointments and planned ends."""
+    imported = isinstance(data, Activity) and data.source is not None
+    if not data.name.strip() and not imported:
         raise InvalidInput("empty_name")
     if isinstance(data, Document):
         return

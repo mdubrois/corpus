@@ -11,4 +11,4 @@ fi
 cd "$(dirname "$0")/.."
 # Keep the virtualenv out of the directory Vercel bundles.
 UV_PROJECT_ENVIRONMENT="${TMPDIR:-/tmp}/corpus-migrate-venv" \
-    uv run --frozen --no-dev --python 3.13 python -m app.adapters.outbound.postgres.migrate
+    uv run --frozen --no-dev --python 3.14 python -m app.adapters.outbound.postgres.migrate

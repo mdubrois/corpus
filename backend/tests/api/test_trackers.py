@@ -4,6 +4,7 @@
 import io
 import logging
 import zipfile
+from dataclasses import replace
 from datetime import date, timedelta
 from typing import Any
 
@@ -12,6 +13,8 @@ import pytest
 
 # local imports
 from app.domain.errors import InvalidState, Unavailable
+from app.domain.records import Activity, Sport
+from app.domain.tracker import TrackerConnection
 from tests.support import (
     SYMPTOM,
     T0,
@@ -23,8 +26,27 @@ from tests.support import (
 )
 
 PATH = "/trackers/garmin"
-DISCONNECTED = {"connected": False, "key_ending": None, "last_synced_at": None}
+DISCONNECTED = {
+    "connected": False,
+    "key_ending": None,
+    "last_synced_at": None,
+    "needs_confirmation": False,
+    "last_weighing": None,
+    "skipped": 0,
+}
 TODAY = T0.date()
+RUN = Activity(
+    name="",
+    sport=Sport.RUNNING,
+    start_time=T0 - timedelta(hours=2),
+    end_time=T0 - timedelta(hours=1),
+    source="garmin",
+    source_ref="garmin-id-555",
+    source_title="Village Running with Marie",
+    source_url="https://connect.garmin.com/app/activity/garmin-id-555",
+    distance_m=10_000,
+    average_heart_rate_bpm=150,
+)
 
 
 @pytest.fixture
@@ -60,9 +82,9 @@ def test_only_the_end_of_the_key_is_ever_shown(browser: Browser) -> None:
     assert browser.call("GET", PATH).json() == DISCONNECTED
     connected = connect(browser)
     assert connected.json() == {
+        **DISCONNECTED,
         "connected": True,
         "key_ending": TRACKER_KEY[-3:],
-        "last_synced_at": None,
     }
     assert browser.call("GET", PATH).json() == connected.json()
 
@@ -193,15 +215,105 @@ def test_an_imported_day_is_read_only(browser: Browser) -> None:
     assert browser.call("PUT", path, json=change).status_code == 409
 
 
-def test_imported_days_are_not_sent_to_the_agent(browser: Browser) -> None:
+def activities(browser: Browser) -> list[Any]:
+    params = {"kind": "activity"}
+    items: list[Any] = browser.call("GET", "/entries", params=params).json()["items"]
+    return items
+
+
+def test_activities_are_imported_once_and_updated(
+    browser: Browser, tracker: FakeTracker
+) -> None:
+    tracker.activities = [RUN]
+    connect(browser)
+    browser.call("POST", f"{PATH}/sync")
+    [first] = activities(browser)
+    assert (first["sport"], first["source"], first["name"]) == ("running", "garmin", "")
+    assert first["average_heart_rate_bpm"] == 150
+    assert "source_ref" not in first
+    assert first["source_title"] == "Village Running with"  # the user is Marie
+    assert first["source_url"] == RUN.source_url
+    tracker.activities = [
+        replace(RUN, distance_m=11_000),
+        replace(RUN, source_ref="garmin-id-556", sport=Sport.YOGA),
+    ]
+    browser.call("POST", f"{PATH}/sync")
+    found = {item["sport"]: item for item in activities(browser)}
+    assert set(found) == {"running", "yoga"}
+    assert found["running"]["id"] == first["id"]
+    assert found["running"]["distance_m"] == 11_000
+
+
+def test_only_the_texts_of_an_imported_activity_can_change(
+    browser: Browser, tracker: FakeTracker
+) -> None:
+    tracker.activities = [RUN]
+    connect(browser)
+    browser.call("POST", f"{PATH}/sync")
+    path = f"/entries/{activities(browser)[0]['id']}"
+    body = {
+        "kind": "activity",
+        "name": "Morning run",
+        "description": "Knee hurt",
+        "sport": "yoga",
+        "start_time": T0.isoformat(),
+        "end_time": T0.isoformat(),
+    }
+    changed = browser.call("PUT", path, json=body).json()
+    assert (changed["name"], changed["description"]) == ("Morning run", "Knee hurt")
+    assert (changed["sport"], changed["distance_m"]) == ("running", 10_000)
+    tracker.activities = [replace(RUN, distance_m=12_000)]
+    browser.call("POST", f"{PATH}/sync")
+    [synced] = activities(browser)
+    assert (synced["name"], synced["distance_m"]) == ("Morning run", 12_000)
+    unnamed = browser.call("PUT", path, json={**body, "name": ""}).json()
+    assert (unnamed["name"], unnamed["source_title"]) == ("", "Village Running with")
+    typed = browser.call("POST", "/entries", json={**body, "name": ""})
+    assert typed.json()["error"]["code"] == "empty_name"
+    refused = browser.call("DELETE", path)
+    assert refused.json()["error"]["code"] == "imported_entry"
+
+
+def test_a_symptom_can_be_linked_to_an_imported_activity(
+    browser: Browser, tracker: FakeTracker
+) -> None:
+    tracker.activities = [RUN]
+    connect(browser)
+    browser.call("POST", f"{PATH}/sync")
+    run = activities(browser)[0]["id"]
+    body = {**SYMPTOM, "date_time": T0.isoformat(), "activity_ids": [run, run]}
+    symptom = browser.call("POST", "/entries", json=body).json()
+    assert symptom["activity_ids"] == [run]
+    wrong = browser.call(
+        "POST", "/entries", json={**body, "activity_ids": [symptom["id"]]}
+    )
+    assert wrong.json()["error"]["code"] == "linked_item_not_found"
+
+
+def test_a_connection_from_before_activities_reads_the_year_again() -> None:
+    before = TrackerConnection(
+        api_key=TRACKER_KEY, synced_through=TODAY, last_synced_at=T0
+    )
+    assert before.days_to_sync(T0)[0] == TODAY - timedelta(days=365)
+    assert before.synced(T0).days_to_sync(T0)[0] == TODAY - timedelta(days=7)
+
+
+def test_imported_data_is_not_sent_for_an_analysis(
+    browser: Browser, tracker: FakeTracker
+) -> None:
+    tracker.activities = [RUN]
     connect(browser)
     browser.call("POST", f"{PATH}/sync")
     browser.consent("ai_analysis")
+    assert browser.call("GET", "/entries").json()["total"] == 1  # the activity
     response = browser.call("POST", "/analyses", json={"language": "en"})
     assert response.json()["error"]["code"] == "nothing_to_analyze"
 
 
-def test_the_export_has_the_days_and_not_the_key(browser: Browser) -> None:
+def test_the_export_has_the_import_and_not_the_key(
+    browser: Browser, tracker: FakeTracker
+) -> None:
+    tracker.activities = [RUN]
     connect(browser)
     browser.call("POST", f"{PATH}/sync")
     url = browser.call("POST", "/exports").json()["url"].removeprefix("/api")
@@ -209,6 +321,9 @@ def test_the_export_has_the_days_and_not_the_key(browser: Browser) -> None:
     content = "".join(archive.read(name).decode() for name in archive.namelist())
     assert "daily_summary.csv" in archive.namelist()
     assert date(2025, 6, 1).isoformat() in content
+    assert "activity.csv" in archive.namelist()
+    assert "garmin-id-555" not in content  # neither the id nor the page
+    assert "Village Running" in content
     assert TRACKER_KEY not in content
 
 

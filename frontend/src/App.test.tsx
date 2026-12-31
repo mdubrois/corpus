@@ -10,12 +10,21 @@ import {
   garminOn,
   importedAppointment,
   makeSession,
+  ouraDay,
+  ouraOff,
+  ouraOn,
+  reading,
   symptom,
+  typedActivity,
+  withingsAsks,
+  withingsOff,
+  withingsOn,
 } from '../tests/fixtures';
 import { renderWithProviders } from '../tests/render';
 import { AppRoutes } from './App';
 import { ApiError } from './shared/api/client';
 import { api } from './shared/api/endpoints';
+import { entryDate } from './features/entries/entryDate';
 import type { BodyPin, Entry, Zone } from './shared/api/types';
 
 interface SceneProps {
@@ -51,6 +60,12 @@ vi.mock('./shared/api/endpoints', () => ({
     signOut: vi.fn(),
     savePreferences: vi.fn(),
     recordConsent: vi.fn(),
+    ai: vi.fn(),
+    aiUsage: vi.fn(),
+    saveAiKey: vi.fn(),
+    deleteAiKey: vi.fn(),
+    saveAiLimit: vi.fn(),
+    storage: vi.fn(),
     requestExport: vi.fn(),
     deleteAccount: vi.fn(),
     entries: vi.fn(),
@@ -67,11 +82,25 @@ vi.mock('./shared/api/endpoints', () => ({
     metrics: vi.fn(),
     medicationSources: vi.fn(),
     searchMedications: vi.fn(),
-    analyze: vi.fn(),
+    investigations: vi.fn(),
+    investigation: vi.fn(),
     garmin: vi.fn(),
     connectGarmin: vi.fn(),
     disconnectGarmin: vi.fn(),
     syncGarmin: vi.fn(),
+    oura: vi.fn(),
+    authorizeOura: vi.fn(),
+    connectOura: vi.fn(),
+    disconnectOura: vi.fn(),
+    deleteOuraData: vi.fn(),
+    syncOura: vi.fn(),
+    withings: vi.fn(),
+    authorizeWithings: vi.fn(),
+    connectWithings: vi.fn(),
+    confirmWithings: vi.fn(),
+    disconnectWithings: vi.fn(),
+    deleteWithingsData: vi.fn(),
+    syncWithings: vi.fn(),
     hideAppointment: vi.fn(),
     correctAppointment: vi.fn(),
     calendar: vi.fn(),
@@ -93,7 +122,10 @@ beforeEach(() => {
   mocked.metrics.mockResolvedValue([]);
   mocked.medicationSources.mockResolvedValue([]);
   mocked.garmin.mockResolvedValue(garminOff);
+  mocked.oura.mockResolvedValue(ouraOff);
+  mocked.withings.mockResolvedValue(withingsOff);
   mocked.calendar.mockResolvedValue(calendarOff);
+  mocked.investigations.mockResolvedValue([]);
 });
 
 describe('signed out', () => {
@@ -129,7 +161,7 @@ describe('consent', () => {
     );
     open('/');
     await userEvent.click(await screen.findByRole('button', { name: 'J’accepte' }));
-    expect(mocked.recordConsent).toHaveBeenCalledWith('health_storage', true, '2026-12-25.1');
+    expect(mocked.recordConsent).toHaveBeenCalledWith('health_storage', true, '2026-12-31.1');
     expect(mocked.entries).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Ajouter une entrée' })).toBeNull();
   });
@@ -142,7 +174,7 @@ describe('home', () => {
     mocked.metrics.mockResolvedValue([
       {
         metric: 'resting_heart_rate',
-        points: [{ occurred_at: new Date().toISOString(), value: 62 }],
+        points: [{ occurred_at: new Date().toISOString(), value: 62, source: null }],
         average: 62,
         change: null,
       },
@@ -280,6 +312,10 @@ describe('signed in', () => {
       medication_ids: [],
       food_supplement_ids: [],
       analysis_ids: [],
+      symptom_ids: [],
+      document_ids: [],
+      investigation_ids: [],
+      turn_id: null,
       appointment_ids: [],
     };
     const note = { ...base, ...links, kind: 'note', name: 'Bleu', date_time: at } as const;
@@ -393,6 +429,7 @@ describe('signed in', () => {
           end_time: '2026-01-11T10:30:00Z',
           distance_m: 32500,
           calories_kcal: null,
+          ...typedActivity,
         },
       ],
     });
@@ -455,54 +492,44 @@ describe('signed in', () => {
     );
   });
 
-  it('asks for the AI consent before any analysis', async () => {
-    open('/agent');
-    expect(await screen.findByText(/sont envoyés à un modèle Claude/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Analyser/ })).toBeNull();
-  });
-
   it('shows sources, doubts, urgency and the disclaimer of an analysis', async () => {
-    mocked.entries.mockImplementation((kind) =>
-      Promise.resolve(
-        kind === 'analysis'
-          ? {
-              total: 1,
-              items: [
-                {
-                  id: '00000000-0000-4000-8000-000000000002',
-                  created_at: '2026-01-15T13:00:00Z',
-                  updated_at: '2026-01-15T13:00:00Z',
-                  kind: 'analysis',
-                  name: 'Genou à surveiller',
-                  date_time: '2026-01-15T13:00:00Z',
-                  description: 'Résumé',
-                  findings: [
-                    {
-                      title: 'Genou',
-                      explanation: 'Revient après la marche',
-                      uncertainty: 'peu de données',
-                      evidence: [symptom.id],
-                    },
-                  ],
-                  questions: ['Faut-il un examen ?'],
-                  urgent: true,
-                  urgent_reason: 'Douleur forte',
-                  is_sample: false,
-                  condition_id: null,
-                  symptom_ids: [symptom.id],
-                  measurement_ids: [],
-                  appointment_ids: [],
-                  medication_ids: [],
-                  food_supplement_ids: [],
-                  note_ids: [],
-                  activity_ids: [],
-                },
-              ],
-            }
-          : { items: [symptom], total: 1 },
-      ),
-    );
-    open('/agent');
+    mocked.entries.mockResolvedValue({
+      total: 2,
+      items: [
+        symptom,
+        {
+          id: '00000000-0000-4000-8000-000000000002',
+          created_at: '2026-01-15T13:00:00Z',
+          updated_at: '2026-01-15T13:00:00Z',
+          kind: 'analysis',
+          name: 'Genou à surveiller',
+          date_time: '2026-01-15T13:00:00Z',
+          description: 'Résumé',
+          findings: [
+            {
+              title: 'Genou',
+              explanation: 'Revient après la marche',
+              uncertainty: 'peu de données',
+              evidence: [symptom.id],
+            },
+          ],
+          questions: ['Faut-il un examen ?'],
+          urgent: true,
+          urgent_reason: 'Douleur forte',
+          is_sample: false,
+          condition_id: null,
+          symptom_ids: [symptom.id],
+          measurement_ids: [],
+          appointment_ids: [],
+          medication_ids: [],
+          food_supplement_ids: [],
+          note_ids: [],
+          activity_ids: [],
+        },
+      ],
+    });
+    open('/timeline');
+    await userEvent.click(await screen.findByRole('button', { name: 'Genou à surveiller' }));
     expect(
       await screen.findByText(/S’appuie sur 1 entrée : Genou gauche \(face antérieure\)/),
     ).toBeInTheDocument();
@@ -557,6 +584,88 @@ describe('signed in', () => {
     await userEvent.selectOptions(units, 'Impérial (pouces)');
     expect(mocked.savePreferences).toHaveBeenCalledWith({ unit_system: 'imperial' });
     await waitFor(() => expect(units).toHaveValue('imperial'));
+  });
+
+  it('saves the currency chosen in the settings', async () => {
+    mocked.savePreferences.mockResolvedValue();
+    open('/timeline?settings=user');
+    const currency = await screen.findByLabelText('Devise');
+    expect(currency).toHaveValue('EUR');
+    await userEvent.selectOptions(currency, 'USD');
+    expect(mocked.savePreferences).toHaveBeenCalledWith({ currency: 'USD' });
+    await waitFor(() => expect(currency).toHaveValue('USD'));
+  });
+
+  it('saves an OpenRouter key, then shows what the month costs', async () => {
+    mocked.ai.mockResolvedValueOnce({ key_ending: null, limit: null });
+    mocked.ai.mockResolvedValue({ key_ending: 'xyz', limit: { amount: 20, currency: 'EUR' } });
+    mocked.aiUsage.mockResolvedValue({
+      month: '2026-01-01',
+      currency: 'EUR',
+      spent: 5,
+      limit: 20,
+      input_tokens: 12345,
+      output_tokens: 678,
+    });
+    mocked.saveAiKey.mockResolvedValue();
+    open('/timeline?settings=ai');
+    const field = await screen.findByLabelText('Clé d’API OpenRouter');
+    expect(field).toHaveAttribute('type', 'password');
+    expect(mocked.aiUsage).not.toHaveBeenCalled();
+    await userEvent.type(field, 'made-up-openrouter-key');
+    await userEvent.click(screen.getAllByRole('button', { name: 'Enregistrer' })[0]!);
+    expect(await screen.findByText('Clé utilisée : …xyz')).toBeInTheDocument();
+    expect(mocked.saveAiKey.mock.calls[0]?.[0]).toBe('made-up-openrouter-key');
+    expect(await screen.findByText(/^5,00\s€$/)).toBeInTheDocument();
+    expect(screen.getByText(/^12\s345$/)).toBeInTheDocument();
+    expect(screen.getByText(/^25\s% de la limite de 20,00\s€$/)).toBeInTheDocument();
+  });
+
+  it('shows the space that the data takes', async () => {
+    const usage = {
+      total: 600 * 1024 ** 2,
+      documents: 512 * 1024 ** 2,
+      documents_limit: 1024 ** 3,
+      records: 80 * 1024 ** 2,
+      search_index: 8 * 1024 ** 2,
+      investigations: 0,
+    };
+    mocked.storage.mockResolvedValueOnce(usage);
+    open('/timeline?settings=storage');
+    expect(await screen.findByText(/^600\sMo$/)).toBeInTheDocument();
+    expect(screen.getByText(/^0\sko$/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/^Documents : 512\sMo utilisés sur 1\sGo \(50\s%\)$/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/est plein/)).toBeNull();
+  });
+
+  it('says when the space for documents is full', async () => {
+    mocked.storage.mockResolvedValueOnce({
+      total: 1024 ** 3,
+      documents: 1024 ** 3,
+      documents_limit: 1024 ** 3,
+      records: 0,
+      search_index: 0,
+      investigations: 0,
+    });
+    open('/timeline?settings=storage');
+    expect(await screen.findByText(/est plein/)).toBeInTheDocument();
+  });
+
+  it('sets and removes the monthly limit of the AI', async () => {
+    mocked.ai.mockResolvedValue({ key_ending: null, limit: { amount: 20, currency: 'USD' } });
+    mocked.saveAiLimit.mockResolvedValue();
+    open('/timeline?settings=ai');
+    // Typed in dollars: it is not offered as if it were euros.
+    const field = await screen.findByLabelText('Prix maximum par mois (EUR)');
+    expect(field).toHaveValue(null);
+    expect(screen.getByText(/Limite actuelle : 20,00\s\$US/)).toBeInTheDocument();
+    await userEvent.type(field, '12.5');
+    await userEvent.click(screen.getAllByRole('button', { name: 'Enregistrer' })[1]!);
+    expect(mocked.saveAiLimit.mock.calls[0]?.[0]).toBe(12.5);
+    await userEvent.click(await screen.findByRole('button', { name: 'Retirer la limite' }));
+    expect(mocked.saveAiLimit.mock.calls[1]?.[0]).toBeNull();
   });
 
   it.each([
@@ -695,6 +804,136 @@ describe('signed in', () => {
     await userEvent.click(within(confirm).getByRole('button', { name: 'Se déconnecter' }));
     await screen.findByRole('link', { name: 'Continuer avec Google' });
     expect(queryClient.getQueriesData({ queryKey: ['entries'] })).toEqual([]);
+  });
+});
+
+describe('oura', () => {
+  it('syncs by itself once the access is given', async () => {
+    mocked.connectOura.mockResolvedValue(ouraOn);
+    mocked.oura.mockResolvedValue(ouraOn);
+    mocked.syncOura.mockResolvedValue(ouraOn);
+    open('/oura?code=made-up&state=abc');
+    const dialog = within(await screen.findByRole('dialog', { name: 'Paramètres' }));
+    expect(await dialog.findByText('Connecté, en lecture seule')).toBeInTheDocument();
+    expect(mocked.connectOura.mock.calls).toEqual([['made-up', 'abc']]);
+    await waitFor(() => expect(mocked.syncOura).toHaveBeenCalledTimes(1));
+  });
+
+  it('explains a failed sync', async () => {
+    mocked.oura.mockResolvedValue(ouraOn);
+    mocked.syncOura.mockRejectedValue(new ApiError(409, 'oura_access_incomplete'));
+    open('/');
+    const title = 'La synchronisation avec Oura a échoué';
+    const popup = within(await screen.findByRole('dialog', { name: title }));
+    expect(popup.getByRole('alert')).toHaveTextContent('abonnement Oura');
+  });
+
+  it('deletes the data only after a confirmation', async () => {
+    mocked.deleteOuraData.mockResolvedValue();
+    open('/timeline?settings=connectors');
+    const name = 'Supprimer les données Oura';
+    await userEvent.click(await screen.findByRole('button', { name }));
+    expect(mocked.deleteOuraData).not.toHaveBeenCalled();
+    const confirm = screen.getByRole('dialog', { name: `${name} ?` });
+    await userEvent.click(within(confirm).getByRole('button', { name }));
+    await waitFor(() => expect(mocked.deleteOuraData).toHaveBeenCalledTimes(1));
+  });
+
+  it('shows everything about a day', async () => {
+    mocked.entries.mockResolvedValue({ items: [ouraDay], total: 1 });
+    open('/timeline');
+    await userEvent.click(await screen.findByRole('button', { name: /Oura/ }));
+    const details = within(await screen.findByRole('dialog', { name: /Oura/ }));
+    for (const text of ['77 /100', 'Solide', 'Coffee', 'Activé', 'Se coucher plus tôt'])
+      expect(details.getByText(text)).toBeInTheDocument();
+    expect(details.getByText(/22:30.*00:30/)).toBeInTheDocument();
+    expect(details.getByText('40 ans · Femme · 175 cm · 70,5 kg')).toBeInTheDocument();
+  });
+});
+
+describe('withings', () => {
+  const connectors = async () => {
+    open('/timeline?settings=connectors');
+    return within(await screen.findByRole('dialog', { name: 'Paramètres' }));
+  };
+
+  it('asks whose data it is before the first import', async () => {
+    mocked.connectWithings.mockResolvedValue(withingsAsks);
+    mocked.withings.mockResolvedValue(withingsAsks);
+    open('/withings?code=made-up&state=abc');
+    const dialog = within(await screen.findByRole('dialog', { name: 'Paramètres' }));
+    expect(await dialog.findByText('Est-ce bien vous ?')).toBeInTheDocument();
+    expect(dialog.getByText(/70,5 kg, le 14 janvier 2026/)).toBeInTheDocument();
+    expect(mocked.connectWithings.mock.calls).toEqual([['made-up', 'abc']]);
+    expect(mocked.syncWithings).not.toHaveBeenCalled();
+
+    mocked.confirmWithings.mockResolvedValue(withingsOn);
+    mocked.withings.mockResolvedValue(withingsOn);
+    mocked.syncWithings.mockResolvedValue(withingsOn);
+    await userEvent.click(dialog.getByRole('button', { name: 'Oui, importer mes données' }));
+    await waitFor(() => expect(mocked.syncWithings).toHaveBeenCalledTimes(1));
+    expect(await dialog.findByText('Connecté, en lecture seule')).toBeInTheDocument();
+  });
+
+  it('disconnects when it is someone else', async () => {
+    mocked.withings.mockResolvedValue(withingsAsks);
+    mocked.disconnectWithings.mockResolvedValue();
+    const dialog = await connectors();
+    const refuse = await dialog.findByRole('button', { name: 'Non, déconnecter' });
+    mocked.withings.mockResolvedValue(withingsOff);
+    await userEvent.click(refuse);
+    expect(await dialog.findByRole('button', { name: 'Connecter Withings' })).toBeEnabled();
+    expect(mocked.syncWithings).not.toHaveBeenCalled();
+  });
+
+  it('syncs on arrival, and says what was left out', async () => {
+    const partial = { ...withingsOn, skipped: 2 };
+    mocked.withings.mockResolvedValue(partial);
+    mocked.syncWithings.mockResolvedValue(partial);
+    const dialog = await connectors();
+    await waitFor(() => expect(mocked.syncWithings).toHaveBeenCalledTimes(1));
+    expect(await dialog.findByText(/^2 mesures/)).toBeInTheDocument();
+  });
+
+  it('explains a failed sync', async () => {
+    mocked.withings.mockResolvedValue(withingsOn);
+    mocked.syncWithings.mockRejectedValue(new ApiError(409, 'withings_access_expired'));
+    open('/');
+    const title = 'La synchronisation avec Withings a échoué';
+    const popup = within(await screen.findByRole('dialog', { name: title }));
+    expect(popup.getByRole('alert')).toHaveTextContent('ne donne plus accès');
+  });
+
+  it('refuses another person', async () => {
+    mocked.connectWithings.mockRejectedValue(new ApiError(409, 'tracker_other_person'));
+    open('/withings?code=made-up&state=abc');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ce n’est pas la personne');
+  });
+
+  it('says so when the access was refused', async () => {
+    open('/withings?error=access_denied&state=abc');
+    expect(await screen.findByRole('alert')).toHaveTextContent('n’a pas donné accès');
+    expect(mocked.connectWithings).not.toHaveBeenCalled();
+  });
+
+  it('deletes the data only after a confirmation', async () => {
+    mocked.deleteWithingsData.mockResolvedValue();
+    const dialog = await connectors();
+    const name = 'Supprimer les données Withings';
+    await userEvent.click(await dialog.findByRole('button', { name }));
+    expect(mocked.deleteWithingsData).not.toHaveBeenCalled();
+    const confirm = screen.getByRole('dialog', { name: `${name} ?` });
+    await userEvent.click(within(confirm).getByRole('button', { name }));
+    await waitFor(() => expect(mocked.deleteWithingsData).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(confirm).not.toBeInTheDocument());
+  });
+
+  it('shows a reading in the timeline', async () => {
+    mocked.entries.mockResolvedValue({ items: [reading], total: 1 });
+    open('/timeline');
+    expect(await screen.findByText('Mesure · Withings')).toBeInTheDocument();
+    const detail = 'Tension systolique 121 mmHg · Tension diastolique 80 mmHg';
+    expect(screen.getByText(detail)).toBeInTheDocument();
   });
 });
 
@@ -932,7 +1171,7 @@ describe('google calendar', () => {
   });
 });
 
-describe('appointments', () => {
+describe('calendar', () => {
   const at = (id: string, name: string, days: number): Entry => ({
     ...importedAppointment,
     id,
@@ -940,18 +1179,29 @@ describe('appointments', () => {
     date_time: new Date(Date.now() + days * 86_400_000).toISOString(),
   });
 
+  /** Answers a search with the entries of its range of dates. */
+  const serve = (entries: Entry[]) =>
+    mocked.searchEntries.mockImplementation(({ start, end }) => {
+      const items = entries.filter((entry) => {
+        const time = Date.parse(entryDate(entry));
+        return time >= Date.parse(start!) && time <= Date.parse(end!);
+      });
+      return Promise.resolve({ items, total: items.length });
+    });
+
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-01-15T12:00:00Z') });
     const items = [at('a1', 'Dentiste', 5), at('a2', 'Bilan sanguin', -5), at('a3', 'IRM', 30)];
-    mocked.entries.mockResolvedValue({ items, total: items.length });
+    serve(items);
   });
   afterEach(() => {
+    localStorage.removeItem('corpus.calendarView');
     vi.useRealTimers();
   });
 
   it('shows the month, then the chosen day, with past and upcoming apart', async () => {
     open('/');
-    await userEvent.click(await screen.findByRole('link', { name: 'Rendez-vous' }));
+    await userEvent.click(await screen.findByRole('link', { name: 'Calendrier' }));
     const list = within(await screen.findByRole('region', { name: 'janvier 2026' }));
     await list.findByRole('button', { name: 'Dentiste' });
     expect(list.getAllByRole('heading', { level: 3 }).map((item) => item.textContent)).toEqual([
@@ -959,10 +1209,10 @@ describe('appointments', () => {
       'Passés',
     ]);
     expect(list.queryByRole('button', { name: 'IRM' })).toBeNull();
-    expect(mocked.entries).toHaveBeenCalledWith('appointment', 100, 0, false);
+    expect(mocked.searchEntries.mock.lastCall?.[0]).toMatchObject({ kind: null, name: '' });
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'samedi 10 janvier 2026 · 1 rendez-vous' }),
+      screen.getByRole('button', { name: 'samedi 10 janvier 2026 · 1 événement' }),
     );
     expect(list.getByRole('button', { name: 'Bilan sanguin' })).toBeInTheDocument();
     expect(list.queryByRole('button', { name: 'Dentiste' })).toBeNull();
@@ -976,9 +1226,45 @@ describe('appointments', () => {
     const february = within(screen.getByRole('region', { name: 'février 2026' }));
     expect(await february.findByRole('button', { name: 'IRM' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Mois suivant' }));
-    expect(screen.getByText('Aucun rendez-vous ce mois-ci.')).toBeInTheDocument();
+    expect(await screen.findByText('Aucun événement ce mois-ci.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Aujourd’hui' }));
     expect(screen.getByRole('region', { name: 'janvier 2026' })).toBeInTheDocument();
+  });
+
+  it('shows the week and 3 days, opens an appointment and remembers the view', async () => {
+    open('/appointments');
+    await userEvent.click(await screen.findByRole('button', { name: 'Semaine' }));
+    expect(screen.getByRole('region', { name: '12–18 janv. 2026' })).toBeInTheDocument();
+    expect(await screen.findByText('Aucun événement sur ces jours.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Semaine suivante' }));
+    const event = /^Dentiste · mardi 20 janvier 2026 · /;
+    await userEvent.click(await screen.findByRole('button', { name: event }));
+    expect(screen.getByRole('dialog', { name: 'Dentiste' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Fermer' }));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Aujourd’hui' }));
+    await userEvent.click(screen.getByRole('button', { name: '3 jours' }));
+    expect(screen.getByRole('region', { name: '15–17 janv. 2026' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '3 jours suivants' }));
+    expect(await screen.findByRole('button', { name: event })).toBeInTheDocument();
+    expect(localStorage.getItem('corpus.calendarView')).toBe('threeDays');
+  });
+
+  it('shows every event of the timeline, and filters them by type', async () => {
+    serve([
+      { ...symptom, name: 'Gêne', date_time: '2026-01-14T09:00:00Z' },
+      at('a1', 'Dentiste', 0),
+    ]);
+    open('/appointments');
+    const list = within(await screen.findByRole('region', { name: 'janvier 2026' }));
+    expect(await list.findByRole('button', { name: 'Gêne' })).toBeInTheDocument();
+    expect(list.getByRole('button', { name: 'Dentiste' })).toBeInTheDocument();
+
+    await userEvent.selectOptions(screen.getByLabelText('Type d’entrée'), 'symptom');
+    await waitFor(() =>
+      expect(mocked.searchEntries.mock.lastCall?.[0]).toMatchObject({ kind: 'symptom' }),
+    );
+    expect(screen.queryByLabelText('Afficher les rendez-vous masqués')).toBeNull();
   });
 });
 
@@ -1122,7 +1408,102 @@ it('shows every known value of an imported day', async () => {
   await userEvent.click(await screen.findByRole('button', { name: /^Bilan quotidien/ }));
   const dialog = within(screen.getByRole('dialog'));
   expect(dialog.getByText('au repos 55 · min 50 · max 140 bpm')).toBeInTheDocument();
+  expect(dialog.getByText('profond 90 · léger 270 · paradoxal 90 min')).toBeInTheDocument();
+  expect(dialog.getByText('70,5 kg')).toBeInTheDocument();
   expect(dialog.queryByText('Stress')).toBeNull(); // not given by the watch
+});
+
+it('shows an imported activity by its sport and title, and only lets its texts change', async () => {
+  const activity: Entry = {
+    ...typedActivity,
+    id: 'a1',
+    created_at: null,
+    updated_at: null,
+    kind: 'activity',
+    name: '',
+    description: '',
+    sport: 'running',
+    start_time: '2026-01-11T09:00:00Z',
+    end_time: '2026-01-11T10:00:00Z',
+    distance_m: 10000,
+    calories_kcal: 938,
+    source: 'garmin',
+    source_title: 'Deauville Jogging',
+    source_url: 'https://connect.garmin.com/app/activity/555',
+    average_heart_rate_bpm: 150,
+    max_heart_rate_bpm: 172,
+    average_speed_mps: 2.5,
+    heart_rate_zones_s: [60, 0, 3000, 480, 0],
+  };
+  mocked.entries.mockResolvedValue({ items: [activity], total: 1 });
+  mocked.updateEntry.mockResolvedValue(activity);
+  open('/timeline');
+  expect(await screen.findByText('60 min · 10 km · 150 bpm · 938 kcal')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /^Supprimer :/ })).toBeNull();
+
+  const title = 'Course à pied - Deauville Jogging';
+  expect(
+    screen.getByRole('link', { name: `Ouvrir dans Garmin Connect : ${title}` }),
+  ).toHaveAttribute('href', activity.source_url);
+
+  await userEvent.click(screen.getByRole('button', { name: title }));
+  const details = within(screen.getByRole('dialog'));
+  expect(details.getByText('moyenne 150 · max 172 bpm')).toBeInTheDocument();
+  expect(details.getByText('moyenne 9 km/h')).toBeInTheDocument();
+  await userEvent.click(details.getByRole('button', { name: 'Fermer' }));
+
+  // Saved as it is, the proposed title stays the one of Garmin. Changed, it is a name.
+  for (const [typed, name] of [
+    [title, ''],
+    ['Footing', 'Footing'],
+  ] as const) {
+    await userEvent.click(screen.getByRole('button', { name: `Modifier : ${title}` }));
+    const form = within(screen.getByRole('dialog'));
+    expect(form.queryByLabelText('Sport')).toBeNull();
+    const field = form.getByLabelText('Nom');
+    expect(field).toHaveValue(title);
+    await userEvent.clear(field);
+    await userEvent.type(field, typed);
+    await userEvent.click(form.getByRole('button', { name: 'Enregistrer' }));
+    expect(mocked.updateEntry).toHaveBeenLastCalledWith(
+      'a1',
+      expect.objectContaining({ kind: 'activity', name }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  }
+});
+
+it('links a symptom to an activity', async () => {
+  const run: Entry = {
+    ...typedActivity,
+    id: 'a1',
+    created_at: null,
+    updated_at: null,
+    kind: 'activity',
+    name: 'Footing',
+    description: '',
+    sport: 'running',
+    start_time: '2026-01-11T09:00:00Z',
+    end_time: '2026-01-11T10:00:00Z',
+    distance_m: null,
+    calories_kcal: null,
+  };
+  const linked = { ...symptom, name: 'Genou', activity_ids: ['a0'] } as Entry;
+  mocked.entries.mockImplementation((kind) => {
+    const items = [linked, run].filter((entry) => !kind || entry.kind === kind);
+    return Promise.resolve({ items, total: items.length });
+  });
+  mocked.updateEntry.mockResolvedValue(linked);
+  open('/timeline');
+  await userEvent.click(await screen.findByRole('button', { name: 'Modifier : Genou' }));
+  const form = within(screen.getByRole('dialog'));
+  await userEvent.click(form.getByText(/^Activité · 1/));
+  await userEvent.click(await form.findByRole('checkbox', { name: /Footing/ }));
+  await userEvent.click(form.getByRole('button', { name: 'Enregistrer' }));
+  expect(mocked.updateEntry).toHaveBeenCalledWith(
+    linked.id,
+    expect.objectContaining({ kind: 'symptom', activity_ids: ['a0', 'a1'] }),
+  );
 });
 
 it('links a medication to several conditions', async () => {
@@ -1194,4 +1575,44 @@ it('edits the type of a medical appointment', async () => {
     't1',
     { kind: 'appointment', name: 'Bilan', category: 'mri' },
   ]);
+});
+
+describe('menu and metric detail', () => {
+  afterEach(() => localStorage.removeItem('corpus.sidebar'));
+
+  it('collapses the menu with its button or Ctrl+B, and remembers it', async () => {
+    open('/metrics');
+    const button = await screen.findByRole('button', { name: 'Réduire le menu' });
+    await userEvent.click(button);
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(localStorage.getItem('corpus.sidebar')).toBe('collapsed');
+    fireEvent.keyDown(document.body, { key: 'b', ctrlKey: true });
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('expands a metric to show its chart in detail', async () => {
+    const at = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+    mocked.metrics.mockResolvedValue([
+      {
+        metric: 'resting_heart_rate',
+        points: [
+          { occurred_at: at(3), value: 58, source: null },
+          { occurred_at: at(1), value: 64, source: null },
+        ],
+        average: 61,
+        change: 6,
+      },
+    ]);
+    open('/metrics');
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Agrandir : Fréquence au repos' }),
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Fréquence au repos' });
+    expect(within(dialog).getByText('Minimum').nextSibling).toHaveTextContent('58');
+    expect(within(dialog).getByText('Maximum').nextSibling).toHaveTextContent('64');
+    await userEvent.selectOptions(within(dialog).getByLabelText('Période'), 'month');
+    await waitFor(() => expect(mocked.metrics).toHaveBeenCalledWith(30));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Fermer' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
 });

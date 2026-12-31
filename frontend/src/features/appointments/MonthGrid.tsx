@@ -1,12 +1,13 @@
 import { useTranslation } from 'react-i18next';
 
+import type { Entry } from '../../shared/api/types';
 import { firstWeekday, formatDay, todayInput } from '../../shared/i18n/format';
 import { useEntryText } from '../entries/useEntryText';
-import { isUpcoming, weeksOf, type Appointment } from './month';
+import { isUpcoming, weeksOf } from './month';
 
-const SHOWN = 2; // appointments named in a day; the others are counted
+const SHOWN = 2; // entries named in a day; the others are counted
 
-/** The days of a month. Those with appointments can be chosen. */
+/** The days of a month. Those with entries can be chosen. */
 export default function MonthGrid({
   month,
   byDay,
@@ -14,7 +15,7 @@ export default function MonthGrid({
   onSelect,
 }: {
   month: string;
-  byDay: Map<string, Appointment[]>;
+  byDay: Map<string, Entry[]>;
   selected: string | null;
   onSelect: (day: string) => void;
 }) {
@@ -24,12 +25,16 @@ export default function MonthGrid({
   const today = todayInput();
 
   return (
-    <table className="mt-4 w-full table-fixed border-separate border-spacing-1">
+    <table className="h-full w-full table-fixed border-separate border-spacing-1">
       <caption className="sr-only">{formatDay(month, { month: 'long', year: 'numeric' })}</caption>
       <thead>
-        <tr>
+        <tr className="h-6">
           {weeks[0]?.map((day) => (
-            <th key={day} scope="col" className="pb-1 text-xs font-bold text-muted">
+            <th
+              key={day}
+              scope="col"
+              className="text-xs font-bold text-muted sm:ps-1.5 sm:text-start"
+            >
               <span aria-hidden="true">{formatDay(day, { weekday: 'short' })}</span>
               <span className="sr-only">{formatDay(day, { weekday: 'long' })}</span>
             </th>
@@ -38,51 +43,53 @@ export default function MonthGrid({
       </thead>
       <tbody>
         {weeks.map((week) => (
-          <tr key={week[0]}>
+          <tr key={week[0]} style={{ height: `${100 / weeks.length}%` }}>
             {week.map((day) => {
-              const appointments = byDay.get(day) ?? [];
+              const entries = byDay.get(day) ?? [];
               const number = (
                 <span
-                  className={`grid size-7 shrink-0 place-items-center rounded-full text-sm ${day === today ? 'bg-(--action) font-bold text-on-action' : day.startsWith(month) ? '' : 'text-muted'}`}
+                  className={`grid size-6 shrink-0 place-items-center rounded-full text-sm ${day === today ? 'bg-(--action) font-bold text-on-action' : day.startsWith(month) ? '' : 'text-muted'}`}
                 >
                   {formatDay(day, { day: 'numeric' })}
                 </span>
               );
               const cell =
-                'flex h-14 w-full flex-col items-center gap-1 rounded-xl p-1 sm:h-24 sm:items-stretch';
+                'absolute inset-0 flex flex-col items-center gap-0.5 overflow-hidden rounded-xl p-1 sm:items-stretch';
               return (
                 <td
                   key={day}
                   aria-current={day === today ? 'date' : undefined}
-                  className="p-0 align-top"
+                  className="relative h-14 p-0"
                 >
-                  {appointments.length === 0 ? (
+                  {entries.length === 0 ? (
                     <div className={cell}>{number}</div>
                   ) : (
                     <button
                       type="button"
                       className={`glass-layer text-start hover:text-violet ${cell} ${day === selected ? 'ring-2 ring-violet' : ''}`}
                       aria-pressed={day === selected}
-                      aria-label={`${formatDay(day, { dateStyle: 'full' })} · ${t('appointments.count', { count: appointments.length })}`}
+                      aria-label={`${formatDay(day, { dateStyle: 'full' })} · ${t('appointments.count', { count: entries.length })}`}
                       onClick={() => onSelect(day)}
                     >
-                      {number}
-                      <span className="text-xs font-bold text-violet sm:hidden">
-                        {appointments.length}
+                      <span className="flex items-center justify-between">
+                        {number}
+                        {entries.length > SHOWN && (
+                          <span className="hidden px-1.5 text-xs text-muted sm:block">
+                            +{entries.length - SHOWN}
+                          </span>
+                        )}
                       </span>
-                      {appointments.slice(0, SHOWN).map((appointment) => (
+                      <span className="text-xs font-bold text-violet sm:hidden">
+                        {entries.length}
+                      </span>
+                      {entries.slice(0, SHOWN).map((entry) => (
                         <span
-                          key={appointment.id}
-                          className={`hidden truncate rounded-md px-1.5 text-xs sm:block ${isUpcoming(appointment) ? 'bg-lavender font-bold text-violet' : 'text-muted'}`}
+                          key={entry.id}
+                          className={`hidden shrink-0 truncate rounded-md px-1.5 text-xs sm:block ${isUpcoming(entry) ? 'bg-lavender font-bold text-violet' : 'text-muted'}`}
                         >
-                          {entryText(appointment).title}
+                          {entryText(entry).title}
                         </span>
                       ))}
-                      {appointments.length > SHOWN && (
-                        <span className="hidden px-1.5 text-xs text-muted sm:block">
-                          +{appointments.length - SHOWN}
-                        </span>
-                      )}
                     </button>
                   )}
                 </td>

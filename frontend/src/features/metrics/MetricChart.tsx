@@ -13,6 +13,8 @@ export default function MetricChart({
   color,
   label,
   formatValue,
+  sourceName,
+  height,
 }: {
   points: Point[];
   from: Date;
@@ -20,6 +22,9 @@ export default function MetricChart({
   color: string;
   label: string;
   formatValue: (value: number) => string;
+  /** Name of the tracker a point comes from. Typed points have none. */
+  sourceName?: (source: NonNullable<Point['source']>) => string;
+  height?: string;
 }) {
   const [active, setActive] = useState<number | null>(null);
   const coords = placePoints(points, from, to);
@@ -31,6 +36,7 @@ export default function MetricChart({
 
   const date = formatDate(point.occurred_at, { day: 'numeric', month: 'short' });
   const value = formatValue(point.value);
+  const source = point.source && sourceName?.(point.source);
   const left = `${(coord.x / CHART_WIDTH) * 100}%`;
   const top = `${(coord.y / CHART_HEIGHT) * 100}%`;
 
@@ -62,7 +68,7 @@ export default function MetricChart({
       aria-valuemin={0}
       aria-valuemax={last}
       aria-valuenow={current}
-      aria-valuetext={`${date} · ${value}`}
+      aria-valuetext={[date, value, source].filter(Boolean).join(' · ')}
       className="relative touch-pan-y rounded-md"
       onPointerDown={follow}
       onPointerMove={follow}
@@ -73,7 +79,7 @@ export default function MetricChart({
       onBlur={() => setActive(null)}
       onKeyDown={move}
     >
-      <Sparkline points={points} from={from} to={to} color={color} detailed />
+      <Sparkline points={points} from={from} to={to} color={color} height={height} detailed />
       {active !== null && (
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
           <span className="absolute inset-y-0 w-px bg-line" style={{ left }} />
@@ -89,6 +95,7 @@ export default function MetricChart({
             {date}
             {' · '}
             <strong className="text-ink">{value}</strong>
+            {source && ` · ${source}`}
           </span>
         </div>
       )}

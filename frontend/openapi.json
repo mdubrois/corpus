@@ -799,7 +799,7 @@
           "account"
         ],
         "summary": "Save Preferences",
-        "description": "Remember the language, body model, units and birth date of the caller.",
+        "description": "Remember what the caller chose, and their birth date.",
         "operationId": "save_preferences_api_preferences_put",
         "parameters": [
           {
@@ -935,6 +935,111 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/storage": {
+      "get": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Storage",
+        "description": "The space that the data of the caller takes.",
+        "operationId": "storage_api_storage_get",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "default": "",
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageResponse"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -1323,6 +1428,527 @@
         }
       }
     },
+    "/api/ai": {
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Ai Settings",
+        "operationId": "ai_settings_api_ai_get",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "default": "",
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiSettingsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/ai/key": {
+      "put": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Save Ai Key",
+        "description": "Check a key with OpenRouter, then keep it encrypted.",
+        "operationId": "save_ai_key_api_ai_key_put",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "default": "",
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiKeyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Delete Ai Key",
+        "description": "Forget the key. It still works at OpenRouter, until it is deleted there.",
+        "operationId": "delete_ai_key_api_ai_key_delete",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "default": "",
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/ai/limit": {
+      "put": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Save Ai Limit",
+        "description": "The most to spend in a month, in the currency of the caller.",
+        "operationId": "save_ai_limit_api_ai_limit_put",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "default": "",
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiLimitRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/ai/usage": {
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Ai Usage",
+        "description": "What the AI used this month.",
+        "operationId": "ai_usage_api_ai_usage_get",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "default": "",
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiUsageResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
     "/api/entries": {
       "get": {
         "tags": [
@@ -1350,7 +1976,8 @@
                     "appointment",
                     "document",
                     "analysis",
-                    "daily_summary"
+                    "daily_summary",
+                    "reading"
                   ],
                   "type": "string"
                 },
@@ -1597,6 +2224,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/DailySummaryResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ReadingResponse"
                     }
                   ],
                   "discriminator": {
@@ -1612,7 +2242,8 @@
                       "appointment": "#/components/schemas/AppointmentResponse",
                       "document": "#/components/schemas/DocumentResponse",
                       "analysis": "#/components/schemas/AnalysisResponse",
-                      "daily_summary": "#/components/schemas/DailySummaryResponse"
+                      "daily_summary": "#/components/schemas/DailySummaryResponse",
+                      "reading": "#/components/schemas/ReadingResponse"
                     }
                   },
                   "title": "Response Add Entry Api Entries Post"
@@ -1926,6 +2557,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/DailySummaryResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ReadingResponse"
                     }
                   ],
                   "discriminator": {
@@ -1941,7 +2575,8 @@
                       "appointment": "#/components/schemas/AppointmentResponse",
                       "document": "#/components/schemas/DocumentResponse",
                       "analysis": "#/components/schemas/AnalysisResponse",
-                      "daily_summary": "#/components/schemas/DailySummaryResponse"
+                      "daily_summary": "#/components/schemas/DailySummaryResponse",
+                      "reading": "#/components/schemas/ReadingResponse"
                     }
                   },
                   "title": "Response Update Entry Api Entries  Entry Id  Put"
@@ -3897,6 +4532,958 @@
         }
       }
     },
+    "/api/investigations": {
+      "get": {
+        "tags": [
+          "investigations"
+        ],
+        "summary": "List Investigations",
+        "description": "The last changed first.",
+        "operationId": "list_investigations_api_investigations_get",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "default": "",
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InvestigationSummaryResponse"
+                  },
+                  "title": "Response List Investigations Api Investigations Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "investigations"
+        ],
+        "summary": "Start Investigation",
+        "description": "Start from a symptom, a condition or an appointment. Then ask for the answers.",
+        "operationId": "start_investigation_api_investigations_post",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "default": "",
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvestigationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvestigationResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/investigations/{investigation_id}": {
+      "get": {
+        "tags": [
+          "investigations"
+        ],
+        "summary": "Read Investigation",
+        "operationId": "read_investigation_api_investigations__investigation_id__get",
+        "parameters": [
+          {
+            "name": "investigation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Investigation Id"
+            }
+          },
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "default": "",
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvestigationResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/investigations/{investigation_id}/branches": {
+      "post": {
+        "tags": [
+          "investigations"
+        ],
+        "summary": "Explore Options",
+        "description": "Open one branch per option. Then ask for the answers.",
+        "operationId": "explore_options_api_investigations__investigation_id__branches_post",
+        "parameters": [
+          {
+            "name": "investigation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Investigation Id"
+            }
+          },
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "default": "",
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExploreRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvestigationResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/investigations/{investigation_id}/merges": {
+      "post": {
+        "tags": [
+          "investigations"
+        ],
+        "summary": "Merge Branch",
+        "description": "Set a branch aside and tell others that it is no longer relevant. Then ask for\nthe answers.",
+        "operationId": "merge_branch_api_investigations__investigation_id__merges_post",
+        "parameters": [
+          {
+            "name": "investigation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Investigation Id"
+            }
+          },
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "default": "",
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvestigationResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/investigations/{investigation_id}/questions": {
+      "post": {
+        "tags": [
+          "investigations"
+        ],
+        "summary": "Ask Question",
+        "description": "Ask after a turn: another branch if it already has a follow-up. Then ask for the\nanswers.",
+        "operationId": "ask_question_api_investigations__investigation_id__questions_post",
+        "parameters": [
+          {
+            "name": "investigation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Investigation Id"
+            }
+          },
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "default": "",
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuestionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvestigationResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/investigations/{investigation_id}/note-draft": {
+      "post": {
+        "tags": [
+          "investigations"
+        ],
+        "summary": "Draft Note",
+        "description": "Sum up a branch as a note to check. Saves nothing.",
+        "operationId": "draft_note_api_investigations__investigation_id__note_draft_post",
+        "parameters": [
+          {
+            "name": "investigation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Investigation Id"
+            }
+          },
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "default": "",
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteDraftRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteDraftResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/investigations/{investigation_id}/answers": {
+      "post": {
+        "tags": [
+          "investigations"
+        ],
+        "summary": "Answer Investigation",
+        "description": "Answer every question that has no answer, and tell the reasoning as it goes. The\nlast line has the investigation as it was saved. Closing the connection stops it.",
+        "operationId": "answer_investigation_api_investigations__investigation_id__answers_post",
+        "parameters": [
+          {
+            "name": "investigation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Investigation Id"
+            }
+          },
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "default": "",
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "type": "string",
+                  "$ref": "#/components/schemas/ProgressLine"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
     "/api/trackers/{source}": {
       "get": {
         "tags": [
@@ -3910,7 +5497,11 @@
             "in": "path",
             "required": true,
             "schema": {
-              "const": "garmin",
+              "enum": [
+                "garmin",
+                "oura",
+                "withings"
+              ],
               "type": "string",
               "title": "Source"
             }
@@ -4138,7 +5729,7 @@
           "trackers"
         ],
         "summary": "Disconnect Tracker",
-        "description": "Forget the key. The days already imported stay.",
+        "description": "Forget the key or the access. What was already imported stays.",
         "operationId": "disconnect_tracker_api_trackers__source__delete",
         "parameters": [
           {
@@ -4146,7 +5737,484 @@
             "in": "path",
             "required": true,
             "schema": {
-              "const": "garmin",
+              "enum": [
+                "garmin",
+                "oura",
+                "withings"
+              ],
+              "type": "string",
+              "title": "Source"
+            }
+          },
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "default": "",
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/trackers/{source}/authorization": {
+      "post": {
+        "tags": [
+          "trackers"
+        ],
+        "summary": "Authorize Tracker",
+        "description": "Start the connection: the browser then goes to the source with this address.",
+        "operationId": "authorize_tracker_api_trackers__source__authorization_post",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "oura",
+                "withings"
+              ],
+              "type": "string",
+              "title": "Source"
+            }
+          },
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "default": "",
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackerAuthorizationResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "trackers"
+        ],
+        "summary": "Finish Tracker Authorization",
+        "description": "Finish the connection with what the source gave to the browser.",
+        "operationId": "finish_tracker_authorization_api_trackers__source__authorization_put",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "oura",
+                "withings"
+              ],
+              "type": "string",
+              "title": "Source"
+            }
+          },
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "default": "",
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinishTrackerRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackerStatusResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/trackers/{source}/confirmation": {
+      "post": {
+        "tags": [
+          "trackers"
+        ],
+        "summary": "Confirm Tracker",
+        "description": "The user says that the person who gave access is them: imports can start.",
+        "operationId": "confirm_tracker_api_trackers__source__confirmation_post",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "oura",
+                "withings"
+              ],
+              "type": "string",
+              "title": "Source"
+            }
+          },
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "default": "",
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackerStatusResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/trackers/{source}/data": {
+      "delete": {
+        "tags": [
+          "trackers"
+        ],
+        "summary": "Delete Tracker Data",
+        "description": "Delete everything imported, for instance if it was of someone else. Disconnects\ntoo: the next sync would bring it back.",
+        "operationId": "delete_tracker_data_api_trackers__source__data_delete",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "oura",
+                "withings"
+              ],
               "type": "string",
               "title": "Source"
             }
@@ -4246,7 +6314,7 @@
           "trackers"
         ],
         "summary": "Sync Tracker",
-        "description": "Import the days that are new or still changing; the last year the first time.",
+        "description": "Import what is new or still changing; the last year the first time.",
         "operationId": "sync_tracker_api_trackers__source__sync_post",
         "parameters": [
           {
@@ -4254,7 +6322,11 @@
             "in": "path",
             "required": true,
             "schema": {
-              "const": "garmin",
+              "enum": [
+                "garmin",
+                "oura",
+                "withings"
+              ],
               "type": "string",
               "title": "Source"
             }
@@ -4877,6 +6949,243 @@
           }
         }
       }
+    },
+    "/api/admin/users": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Users",
+        "description": "The accounts, last signed in first, with the space that their data takes.",
+        "operationId": "users_api_admin_users_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "default": "",
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPageResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/admin/users/{user_id}": {
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Delete User",
+        "description": "Erase the account of a user and all their data. Needs a recent sign-in.",
+        "operationId": "delete_user_api_admin_users__user_id__delete",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            }
+          },
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "default": "",
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4886,8 +7195,9 @@
           "name": {
             "type": "string",
             "maxLength": 200,
-            "minLength": 1,
-            "title": "Name"
+            "title": "Name",
+            "description": "Only an imported one can have none.",
+            "default": ""
           },
           "description": {
             "type": "string",
@@ -4943,7 +7253,6 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "name",
           "kind",
           "sport",
           "start_time",
@@ -5031,6 +7340,228 @@
               }
             ],
             "title": "Calories Kcal"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "garmin",
+                  "oura",
+                  "withings"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source",
+            "description": "Set if imported: only its name and description can be changed."
+          },
+          "source_title": {
+            "type": "string",
+            "title": "Source Title",
+            "description": "Its title there; empty if none."
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url",
+            "description": "Its page there, if imported."
+          },
+          "duration_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration S",
+            "description": "Without the pauses."
+          },
+          "average_speed_mps": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Speed Mps"
+          },
+          "max_speed_mps": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Speed Mps"
+          },
+          "elevation_gain_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elevation Gain M"
+          },
+          "average_heart_rate_bpm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Heart Rate Bpm"
+          },
+          "max_heart_rate_bpm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Heart Rate Bpm"
+          },
+          "heart_rate_zones_s": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heart Rate Zones S",
+            "description": "Seconds in each of the five zones, from the easiest."
+          },
+          "vo2_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vo2 Max"
+          },
+          "aerobic_effect": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aerobic Effect"
+          },
+          "anaerobic_effect": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anaerobic Effect"
+          },
+          "training_load": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Training Load"
+          },
+          "moderate_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moderate Minutes"
+          },
+          "vigorous_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vigorous Minutes"
+          },
+          "body_battery_change": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Battery Change"
+          },
+          "average_hrv_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Hrv Ms"
+          },
+          "mood": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "bad",
+                  "worse",
+                  "same",
+                  "good",
+                  "great"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mood"
           }
         },
         "type": "object",
@@ -5045,9 +7576,150 @@
           "start_time",
           "end_time",
           "distance_m",
-          "calories_kcal"
+          "calories_kcal",
+          "source",
+          "source_title",
+          "source_url",
+          "duration_s",
+          "average_speed_mps",
+          "max_speed_mps",
+          "elevation_gain_m",
+          "average_heart_rate_bpm",
+          "max_heart_rate_bpm",
+          "heart_rate_zones_s",
+          "vo2_max",
+          "aerobic_effect",
+          "anaerobic_effect",
+          "training_load",
+          "moderate_minutes",
+          "vigorous_minutes",
+          "body_battery_change",
+          "average_hrv_ms",
+          "mood"
         ],
         "title": "ActivityResponse"
+      },
+      "AiKeyRequest": {
+        "properties": {
+          "api_key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{20,200}$",
+            "title": "Api Key",
+            "description": "OpenRouter API key. Never returned."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "api_key"
+        ],
+        "title": "AiKeyRequest"
+      },
+      "AiLimitRequest": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100000.0,
+                "minimum": 0.01
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "amount"
+        ],
+        "title": "AiLimitRequest",
+        "description": "A null amount removes the limit."
+      },
+      "AiSettingsResponse": {
+        "properties": {
+          "key_ending": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Ending",
+            "description": "Last characters. Null without a key."
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoneyResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Most to spend in a month, in the currency it was typed in."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key_ending",
+          "limit"
+        ],
+        "title": "AiSettingsResponse"
+      },
+      "AiUsageResponse": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "format": "date",
+            "title": "Month"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "spent": {
+            "type": "number",
+            "title": "Spent",
+            "description": "By everything that used the key."
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit",
+            "description": "In the same currency."
+          },
+          "input_tokens": {
+            "type": "integer",
+            "title": "Input Tokens",
+            "description": "Counted by this app only."
+          },
+          "output_tokens": {
+            "type": "integer",
+            "title": "Output Tokens"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "currency",
+          "spent",
+          "limit",
+          "input_tokens",
+          "output_tokens"
+        ],
+        "title": "AiUsageResponse",
+        "description": "Since the start of the month, in UTC."
       },
       "AnalysisRequest": {
         "properties": {
@@ -6361,6 +9033,68 @@
         ],
         "title": "ConsentsResponse"
       },
+      "Currency": {
+        "type": "string",
+        "enum": [
+          "EUR",
+          "USD"
+        ],
+        "title": "Currency",
+        "description": "Currency of the prices shown and typed. Euro until the user picks another."
+      },
+      "DailyBedtimeResponse": {
+        "properties": {
+          "advice": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "improve_efficiency",
+                  "earlier_bedtime",
+                  "later_bedtime",
+                  "earlier_wake_up_time",
+                  "later_wake_up_time",
+                  "follow_optimal_bedtime"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Advice"
+          },
+          "earliest_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earliest S",
+            "description": "From midnight; negative if before."
+          },
+          "latest_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest S"
+          }
+        },
+        "type": "object",
+        "required": [
+          "advice",
+          "earliest_s",
+          "latest_s"
+        ],
+        "title": "DailyBedtimeResponse"
+      },
       "DailyBodyBatteryResponse": {
         "properties": {
           "min": {
@@ -6448,6 +9182,50 @@
           "active_kcal"
         ],
         "title": "DailyCaloriesResponse"
+      },
+      "DailyCardioResponse": {
+        "properties": {
+          "vo2_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vo2 Max"
+          },
+          "vascular_age": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vascular Age"
+          },
+          "pulse_wave_velocity_mps": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pulse Wave Velocity Mps"
+          }
+        },
+        "type": "object",
+        "required": [
+          "vo2_max",
+          "vascular_age",
+          "pulse_wave_velocity_mps"
+        ],
+        "title": "DailyCardioResponse"
       },
       "DailyFloorsResponse": {
         "properties": {
@@ -6557,6 +9335,169 @@
         ],
         "title": "DailyIntensityMinutesResponse"
       },
+      "DailyMovementResponse": {
+        "properties": {
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "sedentary_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sedentary S"
+          }
+        },
+        "type": "object",
+        "required": [
+          "score",
+          "sedentary_s"
+        ],
+        "title": "DailyMovementResponse"
+      },
+      "DailyProfileResponse": {
+        "properties": {
+          "age": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age"
+          },
+          "height_cm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height Cm"
+          },
+          "weight_kg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Kg"
+          },
+          "biological_sex": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "male",
+                  "female"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Biological Sex"
+          }
+        },
+        "type": "object",
+        "required": [
+          "age",
+          "height_cm",
+          "weight_kg",
+          "biological_sex"
+        ],
+        "title": "DailyProfileResponse"
+      },
+      "DailyReadinessResponse": {
+        "properties": {
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "temperature_deviation_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature Deviation C"
+          },
+          "temperature_trend_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature Trend C"
+          }
+        },
+        "type": "object",
+        "required": [
+          "score",
+          "temperature_deviation_c",
+          "temperature_trend_c"
+        ],
+        "title": "DailyReadinessResponse"
+      },
+      "DailyResilienceResponse": {
+        "properties": {
+          "level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "limited",
+                  "adequate",
+                  "solid",
+                  "strong",
+                  "exceptional"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          }
+        },
+        "type": "object",
+        "required": [
+          "level"
+        ],
+        "title": "DailyResilienceResponse"
+      },
       "DailyRespirationResponse": {
         "properties": {
           "average": {
@@ -6601,6 +9542,196 @@
         ],
         "title": "DailyRespirationResponse"
       },
+      "DailySleepResponse": {
+        "properties": {
+          "start_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Time"
+          },
+          "end_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Time"
+          },
+          "duration_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration S"
+          },
+          "deep_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deep S"
+          },
+          "light_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Light S"
+          },
+          "rem_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rem S"
+          },
+          "awake_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Awake S"
+          },
+          "awake_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Awake Count"
+          },
+          "nap_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nap S"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "efficiency_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Efficiency Pct"
+          },
+          "latency_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency S"
+          },
+          "average_heart_rate_bpm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Heart Rate Bpm"
+          },
+          "average_hrv_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Hrv Ms"
+          },
+          "restless_periods": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restless Periods"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start_time",
+          "end_time",
+          "duration_s",
+          "deep_s",
+          "light_s",
+          "rem_s",
+          "awake_s",
+          "awake_count",
+          "nap_s",
+          "score",
+          "efficiency_pct",
+          "latency_s",
+          "average_heart_rate_bpm",
+          "average_hrv_ms",
+          "restless_periods"
+        ],
+        "title": "DailySleepResponse"
+      },
       "DailySpo2Response": {
         "properties": {
           "average_pct": {
@@ -6624,12 +9755,24 @@
               }
             ],
             "title": "Min Pct"
+          },
+          "breathing_disturbance_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Breathing Disturbance Index"
           }
         },
         "type": "object",
         "required": [
           "average_pct",
-          "min_pct"
+          "min_pct",
+          "breathing_disturbance_index"
         ],
         "title": "DailySpo2Response"
       },
@@ -6688,12 +9831,55 @@
               }
             ],
             "title": "Max"
+          },
+          "high_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High S",
+            "description": "Time in high stress."
+          },
+          "recovery_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recovery S",
+            "description": "Time in high recovery."
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "restored",
+                  "normal",
+                  "stressful"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
           }
         },
         "type": "object",
         "required": [
           "average",
-          "max"
+          "max",
+          "high_s",
+          "recovery_s",
+          "level"
         ],
         "title": "DailyStressResponse"
       },
@@ -6740,7 +9926,11 @@
           },
           "source": {
             "type": "string",
-            "const": "garmin",
+            "enum": [
+              "garmin",
+              "oura",
+              "withings"
+            ],
             "title": "Source"
           },
           "steps": {
@@ -6832,6 +10022,99 @@
                 "type": "null"
               }
             ]
+          },
+          "sleep": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DailySleepResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The night that ended on that day."
+          },
+          "weight": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DailyWeightResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bedtime": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DailyBedtimeResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "readiness": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DailyReadinessResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "resilience": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DailyResilienceResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "movement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DailyMovementResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cardio": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DailyCardioResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DailyProfileResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the user declared to the source."
+          },
+          "tags": {
+            "items": {
+              "$ref": "#/components/schemas/DailyTagResponse"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "rest_mode": {
+            "type": "boolean",
+            "title": "Rest Mode"
           }
         },
         "type": "object",
@@ -6850,10 +10133,90 @@
           "stress",
           "body_battery",
           "respiration",
-          "spo2"
+          "spo2",
+          "sleep",
+          "weight",
+          "bedtime",
+          "readiness",
+          "resilience",
+          "movement",
+          "cardio",
+          "profile",
+          "tags",
+          "rest_mode"
         ],
         "title": "DailySummaryResponse",
         "description": "One day imported from a tracker. Read-only."
+      },
+      "DailyTagResponse": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Empty for a tag of the source, which has a code."
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "comment": {
+            "type": "string",
+            "title": "Comment"
+          },
+          "start_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Time"
+          },
+          "end_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Time"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "code",
+          "comment",
+          "start_time",
+          "end_time"
+        ],
+        "title": "DailyTagResponse"
+      },
+      "DailyWeightResponse": {
+        "properties": {
+          "weight_kg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Kg"
+          }
+        },
+        "type": "object",
+        "required": [
+          "weight_kg"
+        ],
+        "title": "DailyWeightResponse"
       },
       "DevSignInRequest": {
         "properties": {
@@ -6982,6 +10345,12 @@
             "minItems": 1,
             "title": "Sizes",
             "description": "Bytes of each file; several for an image sequence."
+          },
+          "has_text": {
+            "type": "boolean",
+            "title": "Has Text",
+            "description": "False for the images of a scan: they are not sent to be read.",
+            "default": true
           }
         },
         "additionalProperties": false,
@@ -7267,6 +10636,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/DailySummaryResponse"
+                },
+                {
+                  "$ref": "#/components/schemas/ReadingResponse"
                 }
               ],
               "discriminator": {
@@ -7282,6 +10654,7 @@
                   "measurement": "#/components/schemas/MeasurementResponse",
                   "medication": "#/components/schemas/MedicationEntryResponse",
                   "note": "#/components/schemas/NoteResponse",
+                  "reading": "#/components/schemas/ReadingResponse",
                   "symptom": "#/components/schemas/SymptomResponse"
                 }
               }
@@ -7318,7 +10691,8 @@
                   "appointment",
                   "document",
                   "analysis",
-                  "daily_summary"
+                  "daily_summary",
+                  "reading"
                 ]
               },
               {
@@ -7423,6 +10797,34 @@
         ],
         "title": "ErrorResponse"
       },
+      "ExploreRequest": {
+        "properties": {
+          "turn_id": {
+            "type": "string",
+            "pattern": "^turn_[0-9]{1,3}$",
+            "title": "Turn Id"
+          },
+          "options": {
+            "items": {
+              "type": "integer",
+              "maximum": 50.0,
+              "minimum": 0.0
+            },
+            "type": "array",
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Options",
+            "description": "Positions in the options of the turn."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "turn_id",
+          "options"
+        ],
+        "title": "ExploreRequest"
+      },
       "ExportResponse": {
         "properties": {
           "url": {
@@ -7468,6 +10870,29 @@
           "evidence"
         ],
         "title": "FindingResponse"
+      },
+      "FinishTrackerRequest": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Code"
+          },
+          "state": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "State"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "state"
+        ],
+        "title": "FinishTrackerRequest",
+        "description": "What the source added to the address of the page. In the body, not in the URL."
       },
       "FoodSupplementRequest": {
         "properties": {
@@ -7618,6 +11043,155 @@
           "hidden"
         ],
         "title": "HiddenRequest"
+      },
+      "InvestigationLine": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "done",
+            "title": "Type",
+            "default": "done"
+          },
+          "investigation": {
+            "$ref": "#/components/schemas/InvestigationResponse",
+            "description": "As it was saved."
+          }
+        },
+        "type": "object",
+        "required": [
+          "investigation"
+        ],
+        "title": "InvestigationLine"
+      },
+      "InvestigationRequest": {
+        "properties": {
+          "entry_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Entry Id",
+            "description": "A symptom, a condition or an appointment."
+          },
+          "question": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Question"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "entry_id",
+          "question"
+        ],
+        "title": "InvestigationRequest"
+      },
+      "InvestigationResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "about": {
+            "type": "string",
+            "enum": [
+              "symptom",
+              "condition",
+              "appointment"
+            ],
+            "title": "About"
+          },
+          "date_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Date Time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/TurnResponse"
+            },
+            "type": "array",
+            "title": "Turns",
+            "description": "In the order they were asked."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "about",
+          "date_time",
+          "updated_at",
+          "turns"
+        ],
+        "title": "InvestigationResponse"
+      },
+      "InvestigationSummaryResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Of the entry it started from."
+          },
+          "about": {
+            "type": "string",
+            "enum": [
+              "symptom",
+              "condition",
+              "appointment"
+            ],
+            "title": "About"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "date_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Date Time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "turn_count": {
+            "type": "integer",
+            "title": "Turn Count"
+          },
+          "urgent": {
+            "type": "boolean",
+            "title": "Urgent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "about",
+          "question",
+          "date_time",
+          "updated_at",
+          "turn_count",
+          "urgent"
+        ],
+        "title": "InvestigationSummaryResponse"
       },
       "Language": {
         "type": "string",
@@ -8086,11 +11660,43 @@
         ],
         "title": "MedicationSourceResponse"
       },
+      "MergeRequest": {
+        "properties": {
+          "turn_id": {
+            "type": "string",
+            "pattern": "^turn_[0-9]{1,3}$",
+            "title": "Turn Id",
+            "description": "Where the branch to set aside starts."
+          },
+          "into": {
+            "items": {
+              "type": "string",
+              "pattern": "^turn_[0-9]{1,3}$"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Into",
+            "description": "Last turn of each branch to tell about it."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "turn_id",
+          "into"
+        ],
+        "title": "MergeRequest"
+      },
       "Metric": {
         "type": "string",
         "enum": [
           "resting_heart_rate",
           "sleep_hours",
+          "deep_sleep_hours",
+          "rem_sleep_hours",
+          "awake_minutes",
+          "sleep_score",
           "steps",
           "active_calories",
           "intensity_minutes",
@@ -8098,7 +11704,40 @@
           "body_battery",
           "respiration",
           "spo2",
-          "height"
+          "weight",
+          "height",
+          "fat_ratio",
+          "fat_mass",
+          "fat_free_mass",
+          "muscle_mass",
+          "bone_mass",
+          "body_water",
+          "extracellular_water",
+          "intracellular_water",
+          "visceral_fat",
+          "basal_metabolic_rate",
+          "metabolic_age",
+          "systolic_pressure",
+          "diastolic_pressure",
+          "pulse",
+          "pulse_wave_velocity",
+          "vascular_age",
+          "nerve_health_score",
+          "nerve_response_score",
+          "skin_conductance",
+          "body_temperature",
+          "skin_temperature",
+          "readiness_score",
+          "activity_score",
+          "hrv",
+          "sleeping_heart_rate",
+          "sleep_efficiency",
+          "sleep_latency",
+          "temperature_deviation",
+          "stress_minutes",
+          "recovery_minutes",
+          "vo2_max",
+          "breathing_disturbance"
         ],
         "title": "Metric"
       },
@@ -8112,12 +11751,30 @@
           "value": {
             "type": "number",
             "title": "Value"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "garmin",
+                  "oura",
+                  "withings"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source",
+            "description": "None if typed."
           }
         },
         "type": "object",
         "required": [
           "occurred_at",
-          "value"
+          "value",
+          "source"
         ],
         "title": "MetricPointResponse"
       },
@@ -8165,6 +11822,155 @@
         ],
         "title": "MetricSeriesResponse"
       },
+      "MoneyResponse": {
+        "properties": {
+          "amount": {
+            "type": "number",
+            "title": "Amount"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount",
+          "currency"
+        ],
+        "title": "MoneyResponse"
+      },
+      "NoteDraftRequest": {
+        "properties": {
+          "turn_id": {
+            "type": "string",
+            "pattern": "^turn_[0-9]{1,3}$",
+            "title": "Turn Id",
+            "description": "Last turn of the branch to sum up."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "turn_id"
+        ],
+        "title": "NoteDraftRequest"
+      },
+      "NoteDraftResponse": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "date_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Date Time"
+          },
+          "condition_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Condition Ids"
+          },
+          "symptom_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Symptom Ids"
+          },
+          "appointment_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Appointment Ids"
+          },
+          "document_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Document Ids"
+          },
+          "activity_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Activity Ids"
+          },
+          "medication_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Medication Ids"
+          },
+          "food_supplement_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Food Supplement Ids"
+          },
+          "investigation_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Investigation Ids"
+          },
+          "turn_id": {
+            "type": "string",
+            "title": "Turn Id"
+          },
+          "note_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note Id",
+            "description": "Note that this branch already has: update it, do not add one."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "description",
+          "date_time",
+          "condition_ids",
+          "symptom_ids",
+          "appointment_ids",
+          "document_ids",
+          "activity_ids",
+          "medication_ids",
+          "food_supplement_ids",
+          "investigation_ids",
+          "turn_id",
+          "note_id"
+        ],
+        "title": "NoteDraftResponse",
+        "description": "A note proposed from a discussion. Not saved: add it as an entry once checked."
+      },
       "NoteRequest": {
         "properties": {
           "name": {
@@ -8175,7 +11981,7 @@
           },
           "description": {
             "type": "string",
-            "maxLength": 2000,
+            "maxLength": 8000,
             "title": "Description",
             "default": ""
           },
@@ -8269,6 +12075,48 @@
             "maxItems": 50,
             "title": "Appointment Ids",
             "default": []
+          },
+          "symptom_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Symptom Ids",
+            "default": []
+          },
+          "document_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Document Ids",
+            "default": []
+          },
+          "investigation_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Investigation Ids",
+            "default": []
+          },
+          "turn_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^turn_[0-9]{1,3}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn Id"
           }
         },
         "additionalProperties": false,
@@ -8398,6 +12246,43 @@
             },
             "type": "array",
             "title": "Appointment Ids"
+          },
+          "symptom_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Symptom Ids"
+          },
+          "document_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Document Ids"
+          },
+          "investigation_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Investigation Ids",
+            "description": "Discussions it sums up."
+          },
+          "turn_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn Id",
+            "description": "Set if made from a discussion: its last turn."
           }
         },
         "type": "object",
@@ -8414,9 +12299,68 @@
           "medication_ids",
           "food_supplement_ids",
           "analysis_ids",
-          "appointment_ids"
+          "appointment_ids",
+          "symptom_ids",
+          "document_ids",
+          "investigation_ids"
         ],
         "title": "NoteResponse"
+      },
+      "OptionResponse": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation"
+          },
+          "supporting": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Supporting"
+          },
+          "against": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Against"
+          },
+          "uncertainty": {
+            "type": "string",
+            "title": "Uncertainty"
+          },
+          "evidence": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Evidence"
+          },
+          "questions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Questions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "explanation",
+          "supporting",
+          "against",
+          "uncertainty",
+          "evidence",
+          "questions"
+        ],
+        "title": "OptionResponse"
       },
       "PreferencesRequest": {
         "properties": {
@@ -8450,6 +12394,16 @@
               }
             ]
           },
+          "currency": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Currency"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "birth_date": {
             "anyOf": [
               {
@@ -8467,6 +12421,124 @@
         "type": "object",
         "title": "PreferencesRequest",
         "description": "What to change. A field left out keeps its saved value; one is needed.\nA null birth date erases it."
+      },
+      "ProgressLine": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/ThoughtLine"
+          },
+          {
+            "$ref": "#/components/schemas/StepLine"
+          },
+          {
+            "$ref": "#/components/schemas/TurnTextLine"
+          },
+          {
+            "$ref": "#/components/schemas/InvestigationLine"
+          },
+          {
+            "$ref": "#/components/schemas/AnswerErrorEvent"
+          }
+        ],
+        "title": "ProgressLine",
+        "description": "One line of what the agent is doing, sent as it happens."
+      },
+      "QuestionRequest": {
+        "properties": {
+          "turn_id": {
+            "type": "string",
+            "pattern": "^turn_[0-9]{1,3}$",
+            "title": "Turn Id",
+            "description": "The turn that the question follows."
+          },
+          "question": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Question"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "turn_id",
+          "question"
+        ],
+        "title": "QuestionRequest"
+      },
+      "ReadingResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "kind": {
+            "type": "string",
+            "const": "reading",
+            "title": "Kind"
+          },
+          "date_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Date Time"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "garmin",
+              "oura",
+              "withings"
+            ],
+            "title": "Source"
+          },
+          "values": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/Metric"
+            },
+            "type": "object",
+            "title": "Values"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "created_at",
+          "updated_at",
+          "kind",
+          "date_time",
+          "source",
+          "values"
+        ],
+        "title": "ReadingResponse",
+        "description": "What a device measured at once, imported from a tracker. Read-only."
       },
       "SessionResponse": {
         "properties": {
@@ -8498,6 +12570,9 @@
           },
           "unit_system": {
             "$ref": "#/components/schemas/UnitSystem"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
           },
           "birth_date": {
             "anyOf": [
@@ -8535,12 +12610,23 @@
               "sample",
               "disabled"
             ],
-            "title": "Agent"
+            "title": "Agent",
+            "description": "claude once the user has saved an API key. Without one: made-up answers in local development, else nothing."
           },
           "documents_enabled": {
             "type": "boolean",
             "title": "Documents Enabled",
             "description": "Whether files can be stored."
+          },
+          "investigations_enabled": {
+            "type": "boolean",
+            "title": "Investigations Enabled",
+            "description": "Whether discussions with the agent are available."
+          },
+          "is_admin": {
+            "type": "boolean",
+            "title": "Is Admin",
+            "description": "Whether the /admin routes are open to them."
           }
         },
         "type": "object",
@@ -8551,15 +12637,59 @@
           "language",
           "body_model",
           "unit_system",
+          "currency",
           "birth_date",
           "csrf_token",
           "recent_sign_in",
           "consent_version",
           "consents",
           "agent",
-          "documents_enabled"
+          "documents_enabled",
+          "investigations_enabled",
+          "is_admin"
         ],
         "title": "SessionResponse"
+      },
+      "SourceResponse": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "For read_metrics, the code of the metric."
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id",
+            "description": "The entry that was read."
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url",
+            "description": "The web page that was read."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "id",
+          "url"
+        ],
+        "title": "SourceResponse"
       },
       "Sport": {
         "type": "string",
@@ -8573,9 +12703,124 @@
           "strength",
           "yoga",
           "pilates",
+          "cardio",
+          "rowing",
+          "climbing",
+          "winter_sports",
+          "racket_sports",
+          "team_sports",
+          "martial_arts",
+          "golf",
+          "breathwork",
+          "multisport",
           "other"
         ],
         "title": "Sport"
+      },
+      "StepLine": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "step",
+            "title": "Type",
+            "default": "step"
+          },
+          "turn_id": {
+            "type": "string",
+            "title": "Turn Id"
+          },
+          "step": {
+            "$ref": "#/components/schemas/StepResponse"
+          }
+        },
+        "type": "object",
+        "required": [
+          "turn_id",
+          "step"
+        ],
+        "title": "StepLine"
+      },
+      "StepResponse": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "thought",
+              "read",
+              "search"
+            ],
+            "title": "Kind"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "The thought."
+          },
+          "tool": {
+            "type": "string",
+            "title": "Tool",
+            "description": "What read the journal."
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceResponse"
+            },
+            "type": "array",
+            "title": "Sources"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "text",
+          "tool",
+          "sources"
+        ],
+        "title": "StepResponse"
+      },
+      "StorageResponse": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "documents": {
+            "type": "integer",
+            "title": "Documents",
+            "description": "Documents and imaging."
+          },
+          "documents_limit": {
+            "type": "integer",
+            "title": "Documents Limit",
+            "description": "Most that the documents can take."
+          },
+          "records": {
+            "type": "integer",
+            "title": "Records",
+            "description": "Entries, imported data and connections."
+          },
+          "search_index": {
+            "type": "integer",
+            "title": "Search Index",
+            "description": "To search the text of documents."
+          },
+          "investigations": {
+            "type": "integer",
+            "title": "Investigations",
+            "description": "What the agent keeps of them."
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "documents",
+          "documents_limit",
+          "records",
+          "search_index",
+          "investigations"
+        ],
+        "title": "StorageResponse",
+        "description": "Space taken by the data of the caller, in bytes."
       },
       "SymptomRequest": {
         "properties": {
@@ -8628,6 +12873,16 @@
             "type": "array",
             "maxItems": 50,
             "title": "Condition Ids",
+            "default": []
+          },
+          "activity_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Activity Ids",
             "default": []
           }
         },
@@ -8717,6 +12972,14 @@
             },
             "type": "array",
             "title": "Condition Ids"
+          },
+          "activity_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Activity Ids"
           }
         },
         "type": "object",
@@ -8730,9 +12993,49 @@
           "date_time",
           "zone",
           "severity",
-          "condition_ids"
+          "condition_ids",
+          "activity_ids"
         ],
         "title": "SymptomResponse"
+      },
+      "ThoughtLine": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "thought",
+            "title": "Type",
+            "default": "thought"
+          },
+          "turn_id": {
+            "type": "string",
+            "title": "Turn Id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "The next piece of a thought."
+          }
+        },
+        "type": "object",
+        "required": [
+          "turn_id",
+          "text"
+        ],
+        "title": "ThoughtLine"
+      },
+      "TrackerAuthorizationResponse": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "Address of the source where the user gives access."
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "TrackerAuthorizationResponse"
       },
       "TrackerStatusResponse": {
         "properties": {
@@ -8763,15 +13066,160 @@
               }
             ],
             "title": "Last Synced At"
+          },
+          "needs_confirmation": {
+            "type": "boolean",
+            "title": "Needs Confirmation",
+            "description": "The user must first say that the person who gave access is them."
+          },
+          "last_weighing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WeighingResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Helps to answer. Null once they have, or if there is none."
+          },
+          "skipped": {
+            "type": "integer",
+            "title": "Skipped",
+            "description": "Measurements of the last sync that may be of someone else."
           }
         },
         "type": "object",
         "required": [
           "connected",
           "key_ending",
-          "last_synced_at"
+          "last_synced_at",
+          "needs_confirmation",
+          "last_weighing",
+          "skipped"
         ],
         "title": "TrackerStatusResponse"
+      },
+      "TurnResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question",
+            "description": "Empty for an option or a merge."
+          },
+          "option": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Option",
+            "description": "Option of its parent that it looks into."
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer",
+            "description": "Null: not answered yet, or it failed."
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepResponse"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/OptionResponse"
+            },
+            "type": "array",
+            "title": "Options"
+          },
+          "urgent": {
+            "type": "boolean",
+            "title": "Urgent"
+          },
+          "urgent_reason": {
+            "type": "string",
+            "title": "Urgent Reason"
+          },
+          "merged_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Merged Id",
+            "description": "First turn of the branch set aside that it takes into account."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "parent_id",
+          "question",
+          "option",
+          "answer",
+          "steps",
+          "options",
+          "urgent",
+          "urgent_reason",
+          "merged_id"
+        ],
+        "title": "TurnResponse"
+      },
+      "TurnTextLine": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "text",
+            "title": "Type",
+            "default": "text"
+          },
+          "turn_id": {
+            "type": "string",
+            "title": "Turn Id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "The next piece of the answer."
+          }
+        },
+        "type": "object",
+        "required": [
+          "turn_id",
+          "text"
+        ],
+        "title": "TurnTextLine"
       },
       "UnitSystem": {
         "type": "string",
@@ -8781,6 +13229,134 @@
         ],
         "title": "UnitSystem",
         "description": "How measurements are shown and typed. They are always stored in metric units."
+      },
+      "UserPageResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UserResponse"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "UserPageResponse"
+      },
+      "UserResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "is_admin": {
+            "type": "boolean",
+            "title": "Is Admin"
+          },
+          "is_self": {
+            "type": "boolean",
+            "title": "Is Self",
+            "description": "The caller, who cannot be deleted here."
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At",
+            "description": "First consent for older accounts. Null if there is none."
+          },
+          "last_sign_in_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Sign In At",
+            "description": "Null until the next sign-in of older accounts."
+          },
+          "document_count": {
+            "type": "integer",
+            "title": "Document Count"
+          },
+          "documents": {
+            "type": "integer",
+            "title": "Documents",
+            "description": "Documents and imaging, in bytes."
+          },
+          "storage": {
+            "type": "integer",
+            "title": "Storage",
+            "description": "All their data, documents included, in bytes."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "email",
+          "is_admin",
+          "is_self",
+          "created_at",
+          "last_sign_in_at",
+          "document_count",
+          "documents",
+          "storage"
+        ],
+        "title": "UserResponse",
+        "description": "An account, for an admin. Totals only: nothing of what the health data says."
+      },
+      "WeighingResponse": {
+        "properties": {
+          "date_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Date Time"
+          },
+          "weight_kg": {
+            "type": "number",
+            "title": "Weight Kg"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date_time",
+          "weight_kg"
+        ],
+        "title": "WeighingResponse"
       }
     }
   }

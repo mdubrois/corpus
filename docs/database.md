@@ -1,6 +1,6 @@
 # Database Schema
 
-corpus uses one PostgreSQL database with three schemas, plus one table for the migration runner.
+corpus uses one PostgreSQL database with four schemas, plus one table for the migration runner.
 
 | Schema | Table | Holds |
 | --- | --- | --- |
@@ -12,10 +12,12 @@ corpus uses one PostgreSQL database with three schemas, plus one table for the m
 | `health` | [`records`](#healthrecords) | Every health record, encrypted |
 | `health` | [`trackers`](#healthtrackers) | Tracker keys and sync state, encrypted |
 | `health` | [`calendars`](#healthcalendars) | Calendar access and sync state, encrypted |
+| `health` | [`document_chunks`](#healthdocument_chunks) | Parts of the text of documents, for the search, encrypted |
+| `dotty` | [`cooks` and ten others](#dotty) | Graphs of the investigations, encrypted |
 | `ops` | [`rate_limits`](#opsrate_limits) | Request counters |
 | `public` | [`schema_migrations`](#publicschema_migrations) | Migrations already applied |
 
-The schema is defined by the SQL files in `backend/app/adapters/outbound/postgres/migrations/`. `tables.py`, next to them, describes the same tables for queries only: it does not list constraints or indexes. This page reflects migration `0003_calendars`; update it with each new migration.
+The schema is defined by the SQL files in `backend/app/adapters/outbound/postgres/migrations/`. `tables.py`, next to them, describes the same tables for queries only: it does not list constraints or indexes. This page reflects migration `0005_dotty`; update it with each new migration.
 
 What a health record contains once decrypted is described in [Health data model](#health-data-model).
 
@@ -26,9 +28,12 @@ erDiagram
     "identity.accounts" ||--o{ "identity.sessions" : "account_id"
     "identity.accounts" ||--o{ "identity.consents" : "account_id"
     "identity.accounts" ||--o{ "identity.export_tickets" : "account_id"
+    "identity.accounts" ||--o{ "identity.ai_usage" : "account_id"
     "health.twins" ||--o{ "health.records" : "twin_id"
     "health.twins" ||--o| "health.trackers" : "twin_id"
     "health.twins" ||--o| "health.calendars" : "twin_id"
+    "health.twins" ||--o{ "health.document_chunks" : "twin_id"
+    "health.records" ||--o{ "health.document_chunks" : "document_id"
 
     "identity.accounts" {
         uuid id PK
@@ -55,6 +60,12 @@ erDiagram
         bytea ticket_hash PK
         uuid account_id FK
         timestamptz expires_at
+    }
+    "identity.ai_usage" {
+        uuid account_id PK
+        date month PK
+        bigint input_tokens
+        bigint output_tokens
     }
     "health.twins" {
         uuid id PK
@@ -101,7 +112,7 @@ One row per user.
 | `key_version` | `INTEGER` | Not null | Version of the master key that encrypted `sealed` |
 | `sealed` | `BYTEA` | Not null | Encrypted JSON, see below |
 
-`sealed` contains `name`, `email`, `twin_id`, `is_dev`, `picture_url`, `language`, `body_model` (`female` or `male`, the figure shown on the body map), `unit_system` (`metric` or `imperial`, for display only) and `birth_date` (ISO date or null; a direct identifier, so it is neither exported with health data nor sent to the AI). It also contains `calendar_address`, the address of the connected [calendar](calendar.md) or null, set by an import. The language, body model, units and birth date are chosen in the settings and saved with `PUT /preferences`; a missing value in an older record reads as the default.
+`sealed` contains `name`, `email`, `twin_id`, `is_dev`, `picture_url`, `language`, `body_model` (`female` or `male`, the figure shown on the body map), `unit_system` (`metric` or `imperial`, for display only) and `birth_date` (ISO date or null; a direct identifier, so it is neither exported with health data nor sent to the AI). It also contains `calendar_address`, the address of the connected [calendar](calendar.md) or null, set by an import. The language, body model, units and birth date are chosen in the settings and saved with `PUT /preferences`; a missing value in an older record reads as the default. For the [AI](health-agent.md#the-key-of-each-user), it has `currency` (`EUR` or `USD`), `ai_key` (the OpenRouter key, or null) and `ai_limit` (`amount` and `currency`, or null). `created_at` and `last_sign_in_at` are shown to the [admins](deployment.md#admins), and missing in accounts not used since they exist.
 
 ### `identity.sessions`
 
@@ -146,6 +157,19 @@ One row per export link not used yet.
 
 Downloading deletes the row, which makes the link single-use. Expired rows are purged with the expired sessions.
 
+### `identity.ai_usage`
+
+Tokens used by the AI, one row per account and month. The price is not here: OpenRouter tells it.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `account_id` | `UUID` | Primary key with `month`, references `identity.accounts (id)`, on delete cascade | Whose key was used |
+| `month` | `DATE` | Primary key with `account_id` | First day of the month, in UTC |
+| `input_tokens` | `BIGINT` | Not null | Sent to the models |
+| `output_tokens` | `BIGINT` | Not null | Written by the models |
+
+Rows are readable, because totals of a month say nothing of someone's health. Those of past months are purged with the expired sessions.
+
 ## Health
 
 ### `health.twins`
@@ -183,7 +207,7 @@ At most one row per twin, for all its trackers.
 | `twin_id` | `UUID` | Primary key, references `health.twins (id)`, on delete cascade | The twin it belongs to |
 | `blob` | `BYTEA` | Not null | The connections, encrypted with the twin's data key |
 
-Once decrypted, `blob` is JSON with, for each source, `api_key`, `synced_through` (last day imported) and `last_synced_at`. There is deliberately no readable date: compared with `identity.sessions`, it could tell which account owns the twin.
+Once decrypted, `blob` is JSON with, for each source, `api_key`, `synced_through` (last day imported), `last_synced_at` and `import_version` (which kinds of data were imported). For Oura and Withings, `api_key` holds the refresh token, and there are also `user_id` (the person there), `confirmed`, `last_weighing` (until the user confirms) and `skipped`. There is deliberately no readable date: compared with `identity.sessions`, it could tell which account owns the twin.
 
 A sync replaces `blob` only if it is still the one it read, in the same transaction as the imported records. This is what prevents two imports at once, without a lock.
 
@@ -192,6 +216,33 @@ A sync replaces `blob` only if it is still the one it read, in the same transact
 At most one row per twin. Same columns and same rules as [`health.trackers`](#healthtrackers).
 
 Once decrypted, `blob` is `null` after a disconnection, or JSON with `refresh_token`, `last_synced_at` and `ignored` (keyed hashes of the titles that are not about health or a trip). See [Google Calendar](calendar.md).
+
+### `health.document_chunks`
+
+Parts of the text read in a document, with what the [search](documents.md#finding-a-document) needs. Defined in `0004`.
+
+| Column | Type | Constraints | Notes |
+| --- | --- | --- | --- |
+| `id` | `UUID` | Primary key | Random id |
+| `twin_id` | `UUID` | Not null, references `health.twins (id)`, on delete cascade | The twin it belongs to |
+| `document_id` | `UUID` | Not null, references `health.records (id)`, on delete cascade | The document it comes from |
+| `blob` | `BYTEA` | Not null | The chunk, encrypted with the twin's data key |
+
+## Dotty
+
+The tables of [Dotty](https://github.com/mdubrois/dotty), which holds the graph of each [investigation](investigations.md#storage). The app only reads and writes them through Dotty, except to erase them and to measure their size.
+
+`dotty.cooks` has one row per investigation:
+
+| Column | Type | Constraints | Notes |
+| --- | --- | --- | --- |
+| `id` | `UUID` | Primary key | The id of the investigation in `health.records` |
+| `owner` | `TEXT` | Index | The twin id. No foreign key: Dotty owns this table |
+| `revision` | `BIGINT` | Not null | Counts the changes |
+| `lease_token`, `lease_expires_at` | `UUID`, `TIMESTAMPTZ` | | Set while it is being cooked, so that only one process does |
+| `graph` | `BYTEA` | Not null | The graph, encrypted |
+
+`records`, `cache`, `started`, `insertions`, `logs`, `messages`, `large_values`, `runs` and `events` hold its content, encrypted, and go with it (cascade). `schema_version` holds one number.
 
 ## Operations
 
@@ -225,6 +276,8 @@ Created by the migration runner (`migrate.py`), not by a migration file. It has 
 | --- | --- | --- |
 | `accounts.sealed`, `twins.wrapped_key` | AES-256-GCM | Derived from the master key, a different one for each column |
 | `records.blob`, `trackers.blob`, `calendars.blob` | AES-256-GCM | The twin's data key |
+| `document_chunks.blob` | AES-256-GCM | The twin's data key |
+| `graph` and `data` in the schema `dotty` | AES-256-GCM, by Dotty | Derived from the twin's data key |
 | `accounts.subject_hash` | HMAC-SHA-256 | Identity index key |
 | `sessions.token_hash`, `export_tickets.ticket_hash`, `rate_limits.key` | HMAC-SHA-256 | Session secret |
 
@@ -236,8 +289,8 @@ Created by the migration runner (`migrate.py`), not by a migration file. It has 
 
 Deleting an account takes two steps, health data first:
 
-1. Delete the `health.twins` row. Its records, tracker and calendar connections go with it (cascade), and so does the only copy of their key in the live database.
-2. Delete the `identity.accounts` row. Its sessions, consents and export tickets go with it (cascade).
+1. Delete the `health.twins` row. Its records, tracker and calendar connections go with it (cascade), and so does the only copy of their key in the live database. The rows of `dotty.cooks` of this owner are deleted in the same transaction.
+2. Delete the `identity.accounts` row. Its sessions, consents, export tickets and counts of tokens go with it (cascade).
 
 `ops.rate_limits` is not linked to accounts: its rows expire on their own. See the [data inventory](data-inventory.md) for the purpose and retention of each field.
 
@@ -253,14 +306,15 @@ The digital twin holds these types of data. They are defined in `backend/app/dom
 | Measurement | `measurement` | Implemented |
 | Medication | `medication` | Implemented |
 | Food supplement | `food_supplement` | Implemented |
-| Activity (sport, yoga) | `activity` | Implemented when typed by the user; Garmin import planned |
+| Activity (sport, yoga) | `activity` | Implemented, except hiding an imported one |
 | Appointment | `appointment` | Implemented |
 | Analysis | `analysis` | Implemented |
 | Document | `document` | Implemented |
 | Daily summary (Garmin) | `daily_summary` | Implemented, except hiding a day |
+| Reading (Withings) | `reading` | Implemented |
 
 !!! warning "Not implemented yet"
-    `hidden` on daily summaries, `daily_summary_ids`, and, on activities, `source`, `source_ref`, `hidden` and the metrics other than `distance_m` and `calories_kcal`. The API refuses these fields for now.
+    `hidden` on daily summaries and activities, and `daily_summary_ids`. The API refuses these fields for now.
 
 ### Storage
 
@@ -278,7 +332,7 @@ Every item has these fields.
 | `twin_id` | UUID | Column `twin_id` | The user identifier: the pseudonymous id of the owner |
 | `created_at` | Timestamp with time zone | `blob` | When the item was created |
 | `updated_at` | Timestamp with time zone | `blob` | When it was last changed; equals `created_at` at first |
-| `created_by` | Text | `blob` | Who created it: the owner's `twin_id`, `agent`, or the source of imported data (`garmin`, `google_calendar`) |
+| `created_by` | Text | `blob` | Who created it: the owner's `twin_id`, `agent`, or the source of imported data (`garmin`, `oura`, `withings`, `google_calendar`) |
 | `updated_by` | Text | `blob` | Who last changed it, same values |
 
 The server sets all six; a request that contains one is rejected. The API returns `id`, `created_at` and `updated_at`; the authors are only in the database and in the export.
@@ -300,12 +354,16 @@ flowchart LR
     analysis --> activity
     analysis --> appointment
     analysis <--> note
+    investigation --> symptom
+    investigation --> condition
+    investigation --> appointment
     note --> condition
     note --> medication
     note --> food_supplement
     note --> appointment
     note --> activity
     symptom --> condition
+    symptom --> activity
     medication --> condition
     appointment --> condition
     document --> appointment
@@ -336,6 +394,7 @@ flowchart LR
 | `date_time` | Timestamp | Yes | |
 | `severity` | Integer, 0 to 10 | Yes | |
 | `condition_ids` | List of conditions | List | |
+| `activity_ids` | List of activities | List | Typed or imported ones |
 | `zone`, `pin` | As today | As today | Kept: the body view needs them |
 
 #### Note
@@ -369,12 +428,13 @@ A single value typed by the user, such as a temperature. Tracker data goes to th
 
 #### Daily summary
 
-One day of tracker data from one source, imported by the backend (see [Trackers](trackers.md)). Garmin is the first source. It has no `name` or `description`: the date and the source identify it.
+One day of tracker data from one source, imported by the backend (see [Trackers](trackers.md)). Garmin and Oura give some. It has no `name` or `description`: the date and the source identify it.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `date` | Date | Yes | The user's local day, as given by the source |
-| `source` | Text | Yes | `garmin` |
+| `source` | Text | Yes | `garmin` or `oura` |
+| `person_ref` | Text | No | For Oura: same as in a [reading](#reading). Left out of the API and of exports |
 | `hidden` | Boolean | Yes | `false` at first, `true` once the user hides the day |
 
 Then one optional section per metric. A section or a value that the source does not provide is left out, never set to zero.
@@ -390,6 +450,24 @@ Then one optional section per metric. A section or a value that the source does 
 | `body_battery` | `min`, `max`, `charged`, `drained` | `bodyBattery` |
 | `respiration` | `average`, `min`, `max` (breaths per minute) | `respiration` |
 | `spo2` | `average_pct`, `min_pct` | `pulseOx` |
+| `sleep` | `start_time`, `end_time`, `duration_s` (asleep), `deep_s`, `light_s`, `rem_s`, `awake_s`, `awake_count`, `nap_s`, `score` (0 to 100): the night that ended on that day | Sleep summaries: `sleepStartTimestampGMT`, `sleepTimeSeconds`, `deepSleepSeconds`, `sleepScores.overall`… |
+| `weight` | `weight_kg`, last weighing of the day | Weight range: `dailyWeightSummaries[].latestWeight.weight`, in grams |
+
+Only from [Oura](trackers.md#oura-connector), which also fills `steps`, `calories`, `heart_rate`, `intensity_minutes`, `respiration`, `spo2` and `sleep`:
+
+| Section | Values |
+| --- | --- |
+| `sleep` | Also `efficiency_pct`, `latency_s`, `average_heart_rate_bpm`, `average_hrv_ms`, `restless_periods` |
+| `stress` | Also `high_s`, `recovery_s`, `level` |
+| `spo2` | Also `breathing_disturbance_index` |
+| `bedtime` | `advice`, `earliest_s`, `latest_s` (from midnight, negative if before) |
+| `readiness` | `score`, `temperature_deviation_c`, `temperature_trend_c` |
+| `resilience` | `level` |
+| `movement` | `score`, `sedentary_s` |
+| `cardio` | `vo2_max`, `vascular_age`, `pulse_wave_velocity_mps` |
+| `profile` | `age`, `height_cm`, `weight_kg`, `biological_sex`, as declared at the source |
+| `tags` | List of `name`, `code`, `comment`, `start_time`, `end_time` |
+| `rest_mode` | `true` during a rest mode period |
 
 Example with made-up values:
 
@@ -406,13 +484,28 @@ Example with made-up values:
 ```
 
 - **One record per date and source.** Importing a day again updates its record, because values change until the day ends. The backend finds it after decrypting the records, so an import is saved only if no other one was saved in the meantime (see [`health.trackers`](#healthtrackers)).
-- **Our names and units, not those of the source**, so that another source can fill the same sections. Each section has its own validated schema. Adding one, such as sleep or HRV, needs no SQL migration.
+- **Our names and units, not those of the source**, so that another source can fill the same sections. Each section has its own validated schema. Adding one, such as HRV, needs no SQL migration.
 - **Do not assume that `resting_bpm` is at least `min_bpm`**: Garmin computes them differently.
 - **Never store** the raw Garmin answer, nor its profile id, device ids, feedback codes or algorithm versions.
 - **Summaries only.** Minute-by-minute values would make every read slower. If they are needed later, they go in a separate record, loaded only when a day is opened.
 - **Read-only for the user**, who cannot delete a day. Hiding a day and showing it again is planned.
 - **Planned: a hidden day keeps its record and its values.** It is left out of charts, the timeline and what the agent receives, and imports skip it, so it does not come back. It stays in the export, with its flag, and is erased with the account. The app must say "hide", not "delete", because the data is kept.
 - **The first import covers the last year**, about 365 records.
+
+#### Reading
+
+What a device measured at once, imported from [Withings](trackers.md#withings-connector): a weighing with the body composition, a blood pressure, a temperature. Read-only.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `date_time` | Date and time | Yes | When it was measured |
+| `day` | Date | Yes | The user's local day, to compare with other sources |
+| `source` | Text | Yes | `withings` |
+| `source_ref` | Text | Yes | Keyed hash of the id in the source, to recognise it at the next import |
+| `person_ref` | Text | Yes | Keyed hash of the person in the source, so that two people never mix. Left out of the API and of exports |
+| `values` | Value by metric | Yes | In the units of `METRIC_UNITS` |
+
+**Never store** the ids of the devices, nor the raw answer.
 
 #### Medication
 
@@ -438,7 +531,7 @@ Example with made-up values:
 | `condition_ids` | List of conditions | List | |
 | `file_id` | UUID | Set by the server | Random name of the content in the file storage. Never returned nor exported |
 | `ready` | Boolean | Set by the server | `false` until all the content has arrived; the document is then not listed |
-| `text` | Text | Set by the server | What the AI read in the content, to [search it](documents.md#reading-the-text). Null until read. Never returned by the API; in the export |
+| `text` | Text | Set by the server | What the AI read in the content, to [search it](documents.md#reading-the-text). Null until read, empty for the images of a disc, which are not read. Never returned by the API; in the export |
 | `indexed_with` | Text | Set by the server | Embedding model of the chunks of the text, for the [search](documents.md#finding-a-document). Empty: not indexed |
 | `text_partial` | Boolean | Set by the server | Part of the content could not be read |
 
@@ -459,17 +552,19 @@ The links are on the document, not on the appointment: an appointment imported f
 
 #### Activity
 
-One sport or wellness session, typed by the user or imported from Garmin. One record per session, so a day can have several.
+One sport or wellness session, typed by the user or imported from Garmin or Oura. One record per session, so a day can have several.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `name` | Text | Yes | For an import, the translated name of the sport at first |
+| `name` | Text | Yes | For an import, empty until the user writes one: the app shows the sport, in the current language, then `source_title`, as in `Running - Village Morning run` |
 | `description` | Text | No | Empty for an import, until the user writes one |
-| `sport` | Text | Yes | Our own code: `running`, `cycling`, `open_water_swimming`, `yoga`… or `other` |
+| `sport` | Text | Yes | Our own code: `running`, `cycling`, `open_water_swimming`, `yoga`, `racket_sports`… or `other` |
 | `start_time` | Timestamp | Yes | With the local offset, to know the user's day |
 | `end_time` | Timestamp | Yes | |
 | `source` | Text | No | `garmin`; empty if typed by the user |
 | `source_ref` | Text | No | Keyed hash of the Garmin activity id, to recognise the activity at the next import |
+| `source_title` | Text | No | Garmin's `activityName`, without the words of the user's name. It often starts with a place, so the health agent does not get it |
+| `source_url` | Text | No | Page of the activity on Garmin, which can be public. Not given to the health agent, and left out of exports |
 | `hidden` | Boolean | Yes | Same rules as a hidden [daily summary](#daily-summary); for imported activities only |
 
 Then the metrics, all optional. One that the source does not provide is left out, never set to zero.
@@ -489,10 +584,10 @@ Then the metrics, all optional. One that the source does not provide is left out
 | `moderate_minutes`, `vigorous_minutes` | Minutes | `moderateIntensityMinutes`, `vigorousIntensityMinutes` |
 | `body_battery_change` | Points, often negative | `differenceBodyBattery` |
 
-- **Import by day.** Importing a day again adds its new activities and updates the metrics of the known ones, matched by `source` and `source_ref`. It never overwrites the `name` or `description`, which belong to the user.
+- **Import by day.** Importing a day again adds its new activities and updates the metrics of the known ones, matched by `source` and `source_ref`. It never overwrites the `name` or `description`, which belong to the user: they are all that the user can change. An activity deleted in Garmin stays here.
 - **Metrics depend on the sport.** In the Garmin sample, only the run has a VO2 max, and the open water swim has no elevation.
 - **Do not add activities to the daily summary:** its steps, calories and intensity minutes are expected to include them already.
-- **Never store** the owner's name, pictures or ids, GPS positions or place names. Garmin's `activityName` is not imported, because it can contain a place.
+- **Never store** the owner's name, pictures or ids, GPS positions, or the place fields of Garmin.
 - **Left out as too detailed:** laps and splits, power, cadence, stride and stroke details, temperature.
 
 #### Appointment
@@ -533,6 +628,19 @@ An answer of the [health agent](health-agent.md). Its links are the data it reli
 | `activity_ids` | List of activities | List | |
 | `findings`, `questions`, `urgent`, `urgent_reason`, `model`, `is_sample` | As today | As today | Kept: the agent must explain, cite, state uncertainty and flag urgency |
 
+#### Investigation
+
+A discussion with the health agent about a symptom, a condition or an appointment: see [Investigations](investigations.md). The agent writes it. It is left out of lists of entries unless asked for by kind.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | Text | Yes | That of the entry when it started |
+| `about` | Text | Yes | `symptom`, `condition` or `appointment` |
+| `date_time` | Timestamp | Yes | When it started |
+| `symptom_ids`, `condition_ids`, `appointment_ids` | Lists | List | One id in one of the three, or none once this entry is deleted |
+| `model` | Text | Yes | |
+| `turns` | List of turns | List | Id, id of the parent turn, question or option, reasoning steps with what they read, answer (empty until answered), options with their evidence, urgency, `merged_id` (first turn of the branch set aside, for a merge) |
+
 ### Link rules
 
 - A link must point to an existing item of the right type in the same twin. Otherwise the request gets the same 404 (`linked_item_not_found`) whether the item is missing, is of another type or belongs to someone else.
@@ -545,12 +653,12 @@ An answer of the [health agent](health-agent.md). Its links are the data it reli
 
 ### Health agent
 
-The agent receives the entries of the last 90 days, plus the conditions, medications and food supplements that were still going on during that time, up to 300 entries. Appointments (medical tests included), documents, daily summaries and earlier analyses are not sent. Ids and links are replaced with short references, dates have no time, and authors are left out.
+The agent receives the entries of the last 90 days, plus the conditions, medications and food supplements that were still going on during that time, up to 300 entries. Appointments (medical tests included), documents, everything imported from Garmin, Oura or Withings and earlier analyses are not sent. An [investigation](investigations.md) reads more. Ids and links are replaced with short references, dates have no time, and authors are left out.
 
-### To do with Garmin
+### To do with trackers
 
-- **Consent:** the current text covers what the user types, documents and Garmin daily summaries. Update it, and `CONSENT_TEXT_VERSION`, before storing other Garmin data, or sending documents or Garmin data to the agent.
-- **Limit of 5,000 records per twin:** daily summaries add 365 records a year per source, plus one per activity. Raise the limit if long histories are imported.
+- **Consent:** the current text covers what the user types, documents, and Garmin daily summaries, sleep, weight and activities, Oura days, workouts and sessions, and Withings measurements. Update it, and `CONSENT_TEXT_VERSION`, before storing other tracker data, or sending documents or tracker data for a one-off analysis.
+- **Limit of 5,000 records per twin:** daily summaries add 365 records a year per source, plus one per activity and per Withings reading. Raise the limit if long histories are imported.
 
 ### To decide
 

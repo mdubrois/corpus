@@ -7,10 +7,19 @@ import type {
   DocumentEntry,
   DocumentSearch,
   DocumentUpdate,
+  Session,
 } from '../../shared/api/types';
 import { useSession } from '../auth/useSession';
 import { allEntries, useRefreshTwin } from '../entries/useEntries';
+import type { Identity } from './anonymize/identity';
 import { downloadDocument } from './upload';
+
+/** What the account says about the user, to find and hide it. */
+export const identityOf = (session: Session): Identity => ({
+  name: session.name,
+  email: session.email,
+  birthDate: session.birth_date,
+});
 
 /** Every document, most recent first. */
 export function useDocuments() {

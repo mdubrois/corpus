@@ -155,7 +155,7 @@ export interface paths {
     get?: never;
     /**
      * Save Preferences
-     * @description Remember the language, body model, units and birth date of the caller.
+     * @description Remember what the caller chose, and their birth date.
      */
     put: operations['save_preferences_api_preferences_put'];
     post?: never;
@@ -179,6 +179,26 @@ export interface paths {
      * @description Give or withdraw a consent. Each decision is kept with its date and text.
      */
     post: operations['record_consent_api_consents_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/storage': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Storage
+     * @description The space that the data of the caller takes.
+     */
+    get: operations['storage_api_storage_get'];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -240,6 +260,87 @@ export interface paths {
      * @description Erase the health data, then the identity. Needs a recent sign-in.
      */
     delete: operations['delete_account_api_account_delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/ai': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Ai Settings */
+    get: operations['ai_settings_api_ai_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/ai/key': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Save Ai Key
+     * @description Check a key with OpenRouter, then keep it encrypted.
+     */
+    put: operations['save_ai_key_api_ai_key_put'];
+    post?: never;
+    /**
+     * Delete Ai Key
+     * @description Forget the key. It still works at OpenRouter, until it is deleted there.
+     */
+    delete: operations['delete_ai_key_api_ai_key_delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/ai/limit': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Save Ai Limit
+     * @description The most to spend in a month, in the currency of the caller.
+     */
+    put: operations['save_ai_limit_api_ai_limit_put'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/ai/usage': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Ai Usage
+     * @description What the AI used this month.
+     */
+    get: operations['ai_usage_api_ai_usage_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
     options?: never;
     head?: never;
     patch?: never;
@@ -570,6 +671,150 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/investigations': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Investigations
+     * @description The last changed first.
+     */
+    get: operations['list_investigations_api_investigations_get'];
+    put?: never;
+    /**
+     * Start Investigation
+     * @description Start from a symptom, a condition or an appointment. Then ask for the answers.
+     */
+    post: operations['start_investigation_api_investigations_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/investigations/{investigation_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Read Investigation */
+    get: operations['read_investigation_api_investigations__investigation_id__get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/investigations/{investigation_id}/branches': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Explore Options
+     * @description Open one branch per option. Then ask for the answers.
+     */
+    post: operations['explore_options_api_investigations__investigation_id__branches_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/investigations/{investigation_id}/merges': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Merge Branch
+     * @description Set a branch aside and tell others that it is no longer relevant. Then ask for
+     *     the answers.
+     */
+    post: operations['merge_branch_api_investigations__investigation_id__merges_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/investigations/{investigation_id}/questions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Ask Question
+     * @description Ask after a turn: another branch if it already has a follow-up. Then ask for the
+     *     answers.
+     */
+    post: operations['ask_question_api_investigations__investigation_id__questions_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/investigations/{investigation_id}/note-draft': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Draft Note
+     * @description Sum up a branch as a note to check. Saves nothing.
+     */
+    post: operations['draft_note_api_investigations__investigation_id__note_draft_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/investigations/{investigation_id}/answers': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Answer Investigation
+     * @description Answer every question that has no answer, and tell the reasoning as it goes. The
+     *     last line has the investigation as it was saved. Closing the connection stops it.
+     */
+    post: operations['answer_investigation_api_investigations__investigation_id__answers_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/trackers/{source}': {
     parameters: {
       query?: never;
@@ -587,9 +832,74 @@ export interface paths {
     post?: never;
     /**
      * Disconnect Tracker
-     * @description Forget the key. The days already imported stay.
+     * @description Forget the key or the access. What was already imported stays.
      */
     delete: operations['disconnect_tracker_api_trackers__source__delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/trackers/{source}/authorization': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Finish Tracker Authorization
+     * @description Finish the connection with what the source gave to the browser.
+     */
+    put: operations['finish_tracker_authorization_api_trackers__source__authorization_put'];
+    /**
+     * Authorize Tracker
+     * @description Start the connection: the browser then goes to the source with this address.
+     */
+    post: operations['authorize_tracker_api_trackers__source__authorization_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/trackers/{source}/confirmation': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Confirm Tracker
+     * @description The user says that the person who gave access is them: imports can start.
+     */
+    post: operations['confirm_tracker_api_trackers__source__confirmation_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/trackers/{source}/data': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Delete Tracker Data
+     * @description Delete everything imported, for instance if it was of someone else. Disconnects
+     *     too: the next sync would bring it back.
+     */
+    delete: operations['delete_tracker_data_api_trackers__source__data_delete'];
     options?: never;
     head?: never;
     patch?: never;
@@ -606,7 +916,7 @@ export interface paths {
     put?: never;
     /**
      * Sync Tracker
-     * @description Import the days that are new or still changing; the last year the first time.
+     * @description Import what is new or still changing; the last year the first time.
      */
     post: operations['sync_tracker_api_trackers__source__sync_post'];
     delete?: never;
@@ -680,13 +990,57 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/admin/users': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Users
+     * @description The accounts, last signed in first, with the space that their data takes.
+     */
+    get: operations['users_api_admin_users_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/admin/users/{user_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Delete User
+     * @description Erase the account of a user and all their data. Needs a recent sign-in.
+     */
+    delete: operations['delete_user_api_admin_users__user_id__delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
     /** ActivityRequest */
     ActivityRequest: {
-      /** Name */
+      /**
+       * Name
+       * @description Only an imported one can have none.
+       * @default
+       */
       name: string;
       /**
        * Description
@@ -755,6 +1109,114 @@ export interface components {
       distance_m: number | null;
       /** Calories Kcal */
       calories_kcal: number | null;
+      /**
+       * Source
+       * @description Set if imported: only its name and description can be changed.
+       */
+      source: ('garmin' | 'oura' | 'withings') | null;
+      /**
+       * Source Title
+       * @description Its title there; empty if none.
+       */
+      source_title: string;
+      /**
+       * Source Url
+       * @description Its page there, if imported.
+       */
+      source_url: string | null;
+      /**
+       * Duration S
+       * @description Without the pauses.
+       */
+      duration_s: number | null;
+      /** Average Speed Mps */
+      average_speed_mps: number | null;
+      /** Max Speed Mps */
+      max_speed_mps: number | null;
+      /** Elevation Gain M */
+      elevation_gain_m: number | null;
+      /** Average Heart Rate Bpm */
+      average_heart_rate_bpm: number | null;
+      /** Max Heart Rate Bpm */
+      max_heart_rate_bpm: number | null;
+      /**
+       * Heart Rate Zones S
+       * @description Seconds in each of the five zones, from the easiest.
+       */
+      heart_rate_zones_s: number[] | null;
+      /** Vo2 Max */
+      vo2_max: number | null;
+      /** Aerobic Effect */
+      aerobic_effect: number | null;
+      /** Anaerobic Effect */
+      anaerobic_effect: number | null;
+      /** Training Load */
+      training_load: number | null;
+      /** Moderate Minutes */
+      moderate_minutes: number | null;
+      /** Vigorous Minutes */
+      vigorous_minutes: number | null;
+      /** Body Battery Change */
+      body_battery_change: number | null;
+      /** Average Hrv Ms */
+      average_hrv_ms: number | null;
+      /** Mood */
+      mood: ('bad' | 'worse' | 'same' | 'good' | 'great') | null;
+    };
+    /** AiKeyRequest */
+    AiKeyRequest: {
+      /**
+       * Api Key
+       * @description OpenRouter API key. Never returned.
+       */
+      api_key: string;
+    };
+    /**
+     * AiLimitRequest
+     * @description A null amount removes the limit.
+     */
+    AiLimitRequest: {
+      /** Amount */
+      amount: number | null;
+    };
+    /** AiSettingsResponse */
+    AiSettingsResponse: {
+      /**
+       * Key Ending
+       * @description Last characters. Null without a key.
+       */
+      key_ending: string | null;
+      /** @description Most to spend in a month, in the currency it was typed in. */
+      limit: components['schemas']['MoneyResponse'] | null;
+    };
+    /**
+     * AiUsageResponse
+     * @description Since the start of the month, in UTC.
+     */
+    AiUsageResponse: {
+      /**
+       * Month
+       * Format: date
+       */
+      month: string;
+      currency: components['schemas']['Currency'];
+      /**
+       * Spent
+       * @description By everything that used the key.
+       */
+      spent: number;
+      /**
+       * Limit
+       * @description In the same currency.
+       */
+      limit: number | null;
+      /**
+       * Input Tokens
+       * @description Counted by this app only.
+       */
+      input_tokens: number;
+      /** Output Tokens */
+      output_tokens: number;
     };
     /** AnalysisRequest */
     AnalysisRequest: {
@@ -1508,6 +1970,33 @@ export interface components {
       /** Ai Analysis */
       ai_analysis: boolean;
     };
+    /**
+     * Currency
+     * @description Currency of the prices shown and typed. Euro until the user picks another.
+     * @enum {string}
+     */
+    Currency: 'EUR' | 'USD';
+    /** DailyBedtimeResponse */
+    DailyBedtimeResponse: {
+      /** Advice */
+      advice:
+        | (
+            | 'improve_efficiency'
+            | 'earlier_bedtime'
+            | 'later_bedtime'
+            | 'earlier_wake_up_time'
+            | 'later_wake_up_time'
+            | 'follow_optimal_bedtime'
+          )
+        | null;
+      /**
+       * Earliest S
+       * @description From midnight; negative if before.
+       */
+      earliest_s: number | null;
+      /** Latest S */
+      latest_s: number | null;
+    };
     /** DailyBodyBatteryResponse */
     DailyBodyBatteryResponse: {
       /** Min */
@@ -1525,6 +2014,15 @@ export interface components {
       resting_kcal: number | null;
       /** Active Kcal */
       active_kcal: number | null;
+    };
+    /** DailyCardioResponse */
+    DailyCardioResponse: {
+      /** Vo2 Max */
+      vo2_max: number | null;
+      /** Vascular Age */
+      vascular_age: number | null;
+      /** Pulse Wave Velocity Mps */
+      pulse_wave_velocity_mps: number | null;
     };
     /** DailyFloorsResponse */
     DailyFloorsResponse: {
@@ -1549,6 +2047,38 @@ export interface components {
       /** Vigorous */
       vigorous: number | null;
     };
+    /** DailyMovementResponse */
+    DailyMovementResponse: {
+      /** Score */
+      score: number | null;
+      /** Sedentary S */
+      sedentary_s: number | null;
+    };
+    /** DailyProfileResponse */
+    DailyProfileResponse: {
+      /** Age */
+      age: number | null;
+      /** Height Cm */
+      height_cm: number | null;
+      /** Weight Kg */
+      weight_kg: number | null;
+      /** Biological Sex */
+      biological_sex: ('male' | 'female') | null;
+    };
+    /** DailyReadinessResponse */
+    DailyReadinessResponse: {
+      /** Score */
+      score: number | null;
+      /** Temperature Deviation C */
+      temperature_deviation_c: number | null;
+      /** Temperature Trend C */
+      temperature_trend_c: number | null;
+    };
+    /** DailyResilienceResponse */
+    DailyResilienceResponse: {
+      /** Level */
+      level: ('limited' | 'adequate' | 'solid' | 'strong' | 'exceptional') | null;
+    };
     /** DailyRespirationResponse */
     DailyRespirationResponse: {
       /** Average */
@@ -1558,12 +2088,47 @@ export interface components {
       /** Max */
       max: number | null;
     };
+    /** DailySleepResponse */
+    DailySleepResponse: {
+      /** Start Time */
+      start_time: string | null;
+      /** End Time */
+      end_time: string | null;
+      /** Duration S */
+      duration_s: number | null;
+      /** Deep S */
+      deep_s: number | null;
+      /** Light S */
+      light_s: number | null;
+      /** Rem S */
+      rem_s: number | null;
+      /** Awake S */
+      awake_s: number | null;
+      /** Awake Count */
+      awake_count: number | null;
+      /** Nap S */
+      nap_s: number | null;
+      /** Score */
+      score: number | null;
+      /** Efficiency Pct */
+      efficiency_pct: number | null;
+      /** Latency S */
+      latency_s: number | null;
+      /** Average Heart Rate Bpm */
+      average_heart_rate_bpm: number | null;
+      /** Average Hrv Ms */
+      average_hrv_ms: number | null;
+      /** Restless Periods */
+      restless_periods: number | null;
+    };
     /** DailySpo2Response */
     DailySpo2Response: {
       /** Average Pct */
       average_pct: number | null;
       /** Min Pct */
       min_pct: number | null;
+      /** Breathing Disturbance Index */
+      breathing_disturbance_index: number | null;
     };
     /** DailyStepsResponse */
     DailyStepsResponse: {
@@ -1578,6 +2143,18 @@ export interface components {
       average: number | null;
       /** Max */
       max: number | null;
+      /**
+       * High S
+       * @description Time in high stress.
+       */
+      high_s: number | null;
+      /**
+       * Recovery S
+       * @description Time in high recovery.
+       */
+      recovery_s: number | null;
+      /** Level */
+      level: ('restored' | 'normal' | 'stressful') | null;
     };
     /**
      * DailySummaryResponse
@@ -1605,9 +2182,9 @@ export interface components {
       date: string;
       /**
        * Source
-       * @constant
+       * @enum {string}
        */
-      source: 'garmin';
+      source: 'garmin' | 'oura' | 'withings';
       steps: components['schemas']['DailyStepsResponse'] | null;
       floors: components['schemas']['DailyFloorsResponse'] | null;
       calories: components['schemas']['DailyCaloriesResponse'] | null;
@@ -1617,6 +2194,41 @@ export interface components {
       body_battery: components['schemas']['DailyBodyBatteryResponse'] | null;
       respiration: components['schemas']['DailyRespirationResponse'] | null;
       spo2: components['schemas']['DailySpo2Response'] | null;
+      /** @description The night that ended on that day. */
+      sleep: components['schemas']['DailySleepResponse'] | null;
+      weight: components['schemas']['DailyWeightResponse'] | null;
+      bedtime: components['schemas']['DailyBedtimeResponse'] | null;
+      readiness: components['schemas']['DailyReadinessResponse'] | null;
+      resilience: components['schemas']['DailyResilienceResponse'] | null;
+      movement: components['schemas']['DailyMovementResponse'] | null;
+      cardio: components['schemas']['DailyCardioResponse'] | null;
+      /** @description What the user declared to the source. */
+      profile: components['schemas']['DailyProfileResponse'] | null;
+      /** Tags */
+      tags: components['schemas']['DailyTagResponse'][];
+      /** Rest Mode */
+      rest_mode: boolean;
+    };
+    /** DailyTagResponse */
+    DailyTagResponse: {
+      /**
+       * Name
+       * @description Empty for a tag of the source, which has a code.
+       */
+      name: string;
+      /** Code */
+      code: string;
+      /** Comment */
+      comment: string;
+      /** Start Time */
+      start_time: string | null;
+      /** End Time */
+      end_time: string | null;
+    };
+    /** DailyWeightResponse */
+    DailyWeightResponse: {
+      /** Weight Kg */
+      weight_kg: number | null;
     };
     /** DevSignInRequest */
     DevSignInRequest: {
@@ -1679,6 +2291,12 @@ export interface components {
        * @description Bytes of each file; several for an image sequence.
        */
       sizes: number[];
+      /**
+       * Has Text
+       * @description False for the images of a scan: they are not sent to be read.
+       * @default true
+       */
+      has_text: boolean;
     };
     /** DocumentResponse */
     DocumentResponse: {
@@ -1805,6 +2423,7 @@ export interface components {
         | components['schemas']['DocumentResponse']
         | components['schemas']['AnalysisResponse']
         | components['schemas']['DailySummaryResponse']
+        | components['schemas']['ReadingResponse']
       )[];
       /** Total */
       total: number;
@@ -1829,6 +2448,7 @@ export interface components {
             | 'document'
             | 'analysis'
             | 'daily_summary'
+            | 'reading'
           )
         | null;
       /**
@@ -1877,6 +2497,16 @@ export interface components {
     ErrorResponse: {
       error: components['schemas']['ErrorBody'];
     };
+    /** ExploreRequest */
+    ExploreRequest: {
+      /** Turn Id */
+      turn_id: string;
+      /**
+       * Options
+       * @description Positions in the options of the turn.
+       */
+      options: number[];
+    };
     /** ExportResponse */
     ExportResponse: {
       /**
@@ -1895,6 +2525,16 @@ export interface components {
       uncertainty: string;
       /** Evidence */
       evidence: string[];
+    };
+    /**
+     * FinishTrackerRequest
+     * @description What the source added to the address of the page. In the body, not in the URL.
+     */
+    FinishTrackerRequest: {
+      /** Code */
+      code: string;
+      /** State */
+      state: string;
     };
     /** FoodSupplementRequest */
     FoodSupplementRequest: {
@@ -1961,6 +2601,92 @@ export interface components {
     HiddenRequest: {
       /** Hidden */
       hidden: boolean;
+    };
+    /** InvestigationLine */
+    InvestigationLine: {
+      /**
+       * Type
+       * @default done
+       * @constant
+       */
+      type: 'done';
+      /** @description As it was saved. */
+      investigation: components['schemas']['InvestigationResponse'];
+    };
+    /** InvestigationRequest */
+    InvestigationRequest: {
+      /**
+       * Entry Id
+       * Format: uuid
+       * @description A symptom, a condition or an appointment.
+       */
+      entry_id: string;
+      /** Question */
+      question: string;
+    };
+    /** InvestigationResponse */
+    InvestigationResponse: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+      /**
+       * About
+       * @enum {string}
+       */
+      about: 'symptom' | 'condition' | 'appointment';
+      /**
+       * Date Time
+       * Format: date-time
+       */
+      date_time: string;
+      /**
+       * Updated At
+       * Format: date-time
+       */
+      updated_at: string;
+      /**
+       * Turns
+       * @description In the order they were asked.
+       */
+      turns: components['schemas']['TurnResponse'][];
+    };
+    /** InvestigationSummaryResponse */
+    InvestigationSummaryResponse: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /**
+       * Name
+       * @description Of the entry it started from.
+       */
+      name: string;
+      /**
+       * About
+       * @enum {string}
+       */
+      about: 'symptom' | 'condition' | 'appointment';
+      /** Question */
+      question: string;
+      /**
+       * Date Time
+       * Format: date-time
+       */
+      date_time: string;
+      /**
+       * Updated At
+       * Format: date-time
+       */
+      updated_at: string;
+      /** Turn Count */
+      turn_count: number;
+      /** Urgent */
+      urgent: boolean;
     };
     /**
      * Language
@@ -2157,6 +2883,19 @@ export interface components {
       /** Url */
       url: string;
     };
+    /** MergeRequest */
+    MergeRequest: {
+      /**
+       * Turn Id
+       * @description Where the branch to set aside starts.
+       */
+      turn_id: string;
+      /**
+       * Into
+       * @description Last turn of each branch to tell about it.
+       */
+      into: string[];
+    };
     /**
      * Metric
      * @enum {string}
@@ -2164,6 +2903,10 @@ export interface components {
     Metric:
       | 'resting_heart_rate'
       | 'sleep_hours'
+      | 'deep_sleep_hours'
+      | 'rem_sleep_hours'
+      | 'awake_minutes'
+      | 'sleep_score'
       | 'steps'
       | 'active_calories'
       | 'intensity_minutes'
@@ -2171,7 +2914,40 @@ export interface components {
       | 'body_battery'
       | 'respiration'
       | 'spo2'
-      | 'height';
+      | 'weight'
+      | 'height'
+      | 'fat_ratio'
+      | 'fat_mass'
+      | 'fat_free_mass'
+      | 'muscle_mass'
+      | 'bone_mass'
+      | 'body_water'
+      | 'extracellular_water'
+      | 'intracellular_water'
+      | 'visceral_fat'
+      | 'basal_metabolic_rate'
+      | 'metabolic_age'
+      | 'systolic_pressure'
+      | 'diastolic_pressure'
+      | 'pulse'
+      | 'pulse_wave_velocity'
+      | 'vascular_age'
+      | 'nerve_health_score'
+      | 'nerve_response_score'
+      | 'skin_conductance'
+      | 'body_temperature'
+      | 'skin_temperature'
+      | 'readiness_score'
+      | 'activity_score'
+      | 'hrv'
+      | 'sleeping_heart_rate'
+      | 'sleep_efficiency'
+      | 'sleep_latency'
+      | 'temperature_deviation'
+      | 'stress_minutes'
+      | 'recovery_minutes'
+      | 'vo2_max'
+      | 'breathing_disturbance';
     /** MetricPointResponse */
     MetricPointResponse: {
       /**
@@ -2181,6 +2957,11 @@ export interface components {
       occurred_at: string;
       /** Value */
       value: number;
+      /**
+       * Source
+       * @description None if typed.
+       */
+      source: ('garmin' | 'oura' | 'withings') | null;
     };
     /** MetricSeriesResponse */
     MetricSeriesResponse: {
@@ -2191,6 +2972,58 @@ export interface components {
       average: number | null;
       /** Change */
       change: number | null;
+    };
+    /** MoneyResponse */
+    MoneyResponse: {
+      /** Amount */
+      amount: number;
+      currency: components['schemas']['Currency'];
+    };
+    /** NoteDraftRequest */
+    NoteDraftRequest: {
+      /**
+       * Turn Id
+       * @description Last turn of the branch to sum up.
+       */
+      turn_id: string;
+    };
+    /**
+     * NoteDraftResponse
+     * @description A note proposed from a discussion. Not saved: add it as an entry once checked.
+     */
+    NoteDraftResponse: {
+      /** Name */
+      name: string;
+      /** Description */
+      description: string;
+      /**
+       * Date Time
+       * Format: date-time
+       */
+      date_time: string;
+      /** Condition Ids */
+      condition_ids: string[];
+      /** Symptom Ids */
+      symptom_ids: string[];
+      /** Appointment Ids */
+      appointment_ids: string[];
+      /** Document Ids */
+      document_ids: string[];
+      /** Activity Ids */
+      activity_ids: string[];
+      /** Medication Ids */
+      medication_ids: string[];
+      /** Food Supplement Ids */
+      food_supplement_ids: string[];
+      /** Investigation Ids */
+      investigation_ids: string[];
+      /** Turn Id */
+      turn_id: string;
+      /**
+       * Note Id
+       * @description Note that this branch already has: update it, do not add one.
+       */
+      note_id: string | null;
     };
     /** NoteRequest */
     NoteRequest: {
@@ -2244,6 +3077,23 @@ export interface components {
        * @default []
        */
       appointment_ids: string[];
+      /**
+       * Symptom Ids
+       * @default []
+       */
+      symptom_ids: string[];
+      /**
+       * Document Ids
+       * @default []
+       */
+      document_ids: string[];
+      /**
+       * Investigation Ids
+       * @default []
+       */
+      investigation_ids: string[];
+      /** Turn Id */
+      turn_id?: string | null;
     };
     /** NoteResponse */
     NoteResponse: {
@@ -2290,6 +3140,37 @@ export interface components {
       analysis_ids: string[];
       /** Appointment Ids */
       appointment_ids: string[];
+      /** Symptom Ids */
+      symptom_ids: string[];
+      /** Document Ids */
+      document_ids: string[];
+      /**
+       * Investigation Ids
+       * @description Discussions it sums up.
+       */
+      investigation_ids: string[];
+      /**
+       * Turn Id
+       * @description Set if made from a discussion: its last turn.
+       */
+      turn_id?: string | null;
+    };
+    /** OptionResponse */
+    OptionResponse: {
+      /** Name */
+      name: string;
+      /** Explanation */
+      explanation: string;
+      /** Supporting */
+      supporting: string[];
+      /** Against */
+      against: string[];
+      /** Uncertainty */
+      uncertainty: string;
+      /** Evidence */
+      evidence: string[];
+      /** Questions */
+      questions: string[];
     };
     /**
      * PreferencesRequest
@@ -2300,8 +3181,63 @@ export interface components {
       language?: components['schemas']['Language'] | null;
       body_model?: components['schemas']['BodyModel'] | null;
       unit_system?: components['schemas']['UnitSystem'] | null;
+      currency?: components['schemas']['Currency'] | null;
       /** Birth Date */
       birth_date?: string | null;
+    };
+    /**
+     * ProgressLine
+     * @description One line of what the agent is doing, sent as it happens.
+     */
+    ProgressLine:
+      | components['schemas']['ThoughtLine']
+      | components['schemas']['StepLine']
+      | components['schemas']['TurnTextLine']
+      | components['schemas']['InvestigationLine']
+      | components['schemas']['AnswerErrorEvent'];
+    /** QuestionRequest */
+    QuestionRequest: {
+      /**
+       * Turn Id
+       * @description The turn that the question follows.
+       */
+      turn_id: string;
+      /** Question */
+      question: string;
+    };
+    /**
+     * ReadingResponse
+     * @description What a device measured at once, imported from a tracker. Read-only.
+     */
+    ReadingResponse: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Created At */
+      created_at: string | null;
+      /** Updated At */
+      updated_at: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: 'reading';
+      /**
+       * Date Time
+       * Format: date-time
+       */
+      date_time: string;
+      /**
+       * Source
+       * @enum {string}
+       */
+      source: 'garmin' | 'oura' | 'withings';
+      /** Values */
+      values: {
+        [key: string]: number;
+      };
     };
     /** SessionResponse */
     SessionResponse: {
@@ -2317,6 +3253,7 @@ export interface components {
       language: components['schemas']['Language'];
       body_model: components['schemas']['BodyModel'];
       unit_system: components['schemas']['UnitSystem'];
+      currency: components['schemas']['Currency'];
       /** Birth Date */
       birth_date: string | null;
       /**
@@ -2334,6 +3271,7 @@ export interface components {
       consents: components['schemas']['ConsentsResponse'];
       /**
        * Agent
+       * @description claude once the user has saved an API key. Without one: made-up answers in local development, else nothing.
        * @enum {string}
        */
       agent: 'claude' | 'sample' | 'disabled';
@@ -2342,6 +3280,34 @@ export interface components {
        * @description Whether files can be stored.
        */
       documents_enabled: boolean;
+      /**
+       * Investigations Enabled
+       * @description Whether discussions with the agent are available.
+       */
+      investigations_enabled: boolean;
+      /**
+       * Is Admin
+       * @description Whether the /admin routes are open to them.
+       */
+      is_admin: boolean;
+    };
+    /** SourceResponse */
+    SourceResponse: {
+      /**
+       * Name
+       * @description For read_metrics, the code of the metric.
+       */
+      name: string;
+      /**
+       * Id
+       * @description The entry that was read.
+       */
+      id: string | null;
+      /**
+       * Url
+       * @description The web page that was read.
+       */
+      url: string | null;
     };
     /**
      * Sport
@@ -2357,7 +3323,82 @@ export interface components {
       | 'strength'
       | 'yoga'
       | 'pilates'
+      | 'cardio'
+      | 'rowing'
+      | 'climbing'
+      | 'winter_sports'
+      | 'racket_sports'
+      | 'team_sports'
+      | 'martial_arts'
+      | 'golf'
+      | 'breathwork'
+      | 'multisport'
       | 'other';
+    /** StepLine */
+    StepLine: {
+      /**
+       * Type
+       * @default step
+       * @constant
+       */
+      type: 'step';
+      /** Turn Id */
+      turn_id: string;
+      step: components['schemas']['StepResponse'];
+    };
+    /** StepResponse */
+    StepResponse: {
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: 'thought' | 'read' | 'search';
+      /**
+       * Text
+       * @description The thought.
+       */
+      text: string;
+      /**
+       * Tool
+       * @description What read the journal.
+       */
+      tool: string;
+      /** Sources */
+      sources: components['schemas']['SourceResponse'][];
+    };
+    /**
+     * StorageResponse
+     * @description Space taken by the data of the caller, in bytes.
+     */
+    StorageResponse: {
+      /** Total */
+      total: number;
+      /**
+       * Documents
+       * @description Documents and imaging.
+       */
+      documents: number;
+      /**
+       * Documents Limit
+       * @description Most that the documents can take.
+       */
+      documents_limit: number;
+      /**
+       * Records
+       * @description Entries, imported data and connections.
+       */
+      records: number;
+      /**
+       * Search Index
+       * @description To search the text of documents.
+       */
+      search_index: number;
+      /**
+       * Investigations
+       * @description What the agent keeps of them.
+       */
+      investigations: number;
+    };
     /** SymptomRequest */
     SymptomRequest: {
       /** Name */
@@ -2386,6 +3427,11 @@ export interface components {
        * @default []
        */
       condition_ids: string[];
+      /**
+       * Activity Ids
+       * @default []
+       */
+      activity_ids: string[];
     };
     /** SymptomResponse */
     SymptomResponse: {
@@ -2424,6 +3470,32 @@ export interface components {
       pin?: components['schemas']['BodyPinResponse'] | null;
       /** Condition Ids */
       condition_ids: string[];
+      /** Activity Ids */
+      activity_ids: string[];
+    };
+    /** ThoughtLine */
+    ThoughtLine: {
+      /**
+       * Type
+       * @default thought
+       * @constant
+       */
+      type: 'thought';
+      /** Turn Id */
+      turn_id: string;
+      /**
+       * Text
+       * @description The next piece of a thought.
+       */
+      text: string;
+    };
+    /** TrackerAuthorizationResponse */
+    TrackerAuthorizationResponse: {
+      /**
+       * Url
+       * @description Address of the source where the user gives access.
+       */
+      url: string;
     };
     /** TrackerStatusResponse */
     TrackerStatusResponse: {
@@ -2436,6 +3508,69 @@ export interface components {
       key_ending: string | null;
       /** Last Synced At */
       last_synced_at: string | null;
+      /**
+       * Needs Confirmation
+       * @description The user must first say that the person who gave access is them.
+       */
+      needs_confirmation: boolean;
+      /** @description Helps to answer. Null once they have, or if there is none. */
+      last_weighing: components['schemas']['WeighingResponse'] | null;
+      /**
+       * Skipped
+       * @description Measurements of the last sync that may be of someone else.
+       */
+      skipped: number;
+    };
+    /** TurnResponse */
+    TurnResponse: {
+      /** Id */
+      id: string;
+      /** Parent Id */
+      parent_id: string | null;
+      /**
+       * Question
+       * @description Empty for an option or a merge.
+       */
+      question: string;
+      /**
+       * Option
+       * @description Option of its parent that it looks into.
+       */
+      option: string | null;
+      /**
+       * Answer
+       * @description Null: not answered yet, or it failed.
+       */
+      answer: string | null;
+      /** Steps */
+      steps: components['schemas']['StepResponse'][];
+      /** Options */
+      options: components['schemas']['OptionResponse'][];
+      /** Urgent */
+      urgent: boolean;
+      /** Urgent Reason */
+      urgent_reason: string;
+      /**
+       * Merged Id
+       * @description First turn of the branch set aside that it takes into account.
+       */
+      merged_id: string | null;
+    };
+    /** TurnTextLine */
+    TurnTextLine: {
+      /**
+       * Type
+       * @default text
+       * @constant
+       */
+      type: 'text';
+      /** Turn Id */
+      turn_id: string;
+      /**
+       * Text
+       * @description The next piece of the answer.
+       */
+      text: string;
     };
     /**
      * UnitSystem
@@ -2443,6 +3578,67 @@ export interface components {
      * @enum {string}
      */
     UnitSystem: 'metric' | 'imperial';
+    /** UserPageResponse */
+    UserPageResponse: {
+      /** Items */
+      items: components['schemas']['UserResponse'][];
+      /** Total */
+      total: number;
+    };
+    /**
+     * UserResponse
+     * @description An account, for an admin. Totals only: nothing of what the health data says.
+     */
+    UserResponse: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+      /** Email */
+      email: string | null;
+      /** Is Admin */
+      is_admin: boolean;
+      /**
+       * Is Self
+       * @description The caller, who cannot be deleted here.
+       */
+      is_self: boolean;
+      /**
+       * Created At
+       * @description First consent for older accounts. Null if there is none.
+       */
+      created_at: string | null;
+      /**
+       * Last Sign In At
+       * @description Null until the next sign-in of older accounts.
+       */
+      last_sign_in_at: string | null;
+      /** Document Count */
+      document_count: number;
+      /**
+       * Documents
+       * @description Documents and imaging, in bytes.
+       */
+      documents: number;
+      /**
+       * Storage
+       * @description All their data, documents included, in bytes.
+       */
+      storage: number;
+    };
+    /** WeighingResponse */
+    WeighingResponse: {
+      /**
+       * Date Time
+       * Format: date-time
+       */
+      date_time: string;
+      /** Weight Kg */
+      weight_kg: number;
+    };
   };
   responses: never;
   parameters: never;
@@ -3297,6 +4493,91 @@ export interface operations {
       };
     };
   };
+  storage_api_storage_get: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StorageResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
   request_export_api_exports_post: {
     parameters: {
       query?: never;
@@ -3552,6 +4833,433 @@ export interface operations {
       };
     };
   };
+  ai_settings_api_ai_get: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AiSettingsResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  save_ai_key_api_ai_key_put: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AiKeyRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  delete_ai_key_api_ai_key_delete: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  save_ai_limit_api_ai_limit_put: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AiLimitRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  ai_usage_api_ai_usage_get: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AiUsageResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
   list_entries_api_entries_get: {
     parameters: {
       query?: {
@@ -3568,6 +5276,7 @@ export interface operations {
               | 'document'
               | 'analysis'
               | 'daily_summary'
+              | 'reading'
             )
           | null;
         limit?: number;
@@ -3696,7 +5405,8 @@ export interface operations {
             | components['schemas']['AppointmentResponse']
             | components['schemas']['DocumentResponse']
             | components['schemas']['AnalysisResponse']
-            | components['schemas']['DailySummaryResponse'];
+            | components['schemas']['DailySummaryResponse']
+            | components['schemas']['ReadingResponse'];
         };
       };
       /** @description Unauthorized */
@@ -3895,7 +5605,8 @@ export interface operations {
             | components['schemas']['AppointmentResponse']
             | components['schemas']['DocumentResponse']
             | components['schemas']['AnalysisResponse']
-            | components['schemas']['DailySummaryResponse'];
+            | components['schemas']['DailySummaryResponse']
+            | components['schemas']['ReadingResponse'];
         };
       };
       /** @description Unauthorized */
@@ -5375,6 +7086,718 @@ export interface operations {
       };
     };
   };
+  list_investigations_api_investigations_get: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InvestigationSummaryResponse'][];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  start_investigation_api_investigations_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['InvestigationRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InvestigationResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  read_investigation_api_investigations__investigation_id__get: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path: {
+        investigation_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InvestigationResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  explore_options_api_investigations__investigation_id__branches_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path: {
+        investigation_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ExploreRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InvestigationResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  merge_branch_api_investigations__investigation_id__merges_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path: {
+        investigation_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MergeRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InvestigationResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  ask_question_api_investigations__investigation_id__questions_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path: {
+        investigation_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['QuestionRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InvestigationResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  draft_note_api_investigations__investigation_id__note_draft_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path: {
+        investigation_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['NoteDraftRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['NoteDraftResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  answer_investigation_api_investigations__investigation_id__answers_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path: {
+        investigation_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/x-ndjson': components['schemas']['ProgressLine'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/x-ndjson': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/x-ndjson': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/x-ndjson': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/x-ndjson': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/x-ndjson': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/x-ndjson': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/x-ndjson': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
   tracker_status_api_trackers__source__get: {
     parameters: {
       query?: never;
@@ -5382,7 +7805,7 @@ export interface operations {
         'x-csrf-token'?: string;
       };
       path: {
-        source: 'garmin';
+        source: 'garmin' | 'oura' | 'withings';
       };
       cookie?: never;
     };
@@ -5560,7 +7983,357 @@ export interface operations {
         'x-csrf-token'?: string;
       };
       path: {
-        source: 'garmin';
+        source: 'garmin' | 'oura' | 'withings';
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  finish_tracker_authorization_api_trackers__source__authorization_put: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path: {
+        source: 'oura' | 'withings';
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FinishTrackerRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TrackerStatusResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  authorize_tracker_api_trackers__source__authorization_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path: {
+        source: 'oura' | 'withings';
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TrackerAuthorizationResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  confirm_tracker_api_trackers__source__confirmation_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path: {
+        source: 'oura' | 'withings';
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TrackerStatusResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  delete_tracker_data_api_trackers__source__data_delete: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path: {
+        source: 'oura' | 'withings';
       };
       cookie?: never;
     };
@@ -5645,7 +8418,7 @@ export interface operations {
         'x-csrf-token'?: string;
       };
       path: {
-        source: 'garmin';
+        source: 'garmin' | 'oura' | 'withings';
       };
       cookie?: never;
     };
@@ -6086,6 +8859,179 @@ export interface operations {
         content: {
           'application/json': components['schemas']['CalendarStatusResponse'];
         };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  users_api_admin_users_get: {
+    parameters: {
+      query?: {
+        limit?: number;
+        offset?: number;
+      };
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UserPageResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  delete_user_api_admin_users__user_id__delete: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path: {
+        user_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Unauthorized */
       401: {

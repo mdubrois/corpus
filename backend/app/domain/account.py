@@ -1,16 +1,19 @@
 """Identity side of the app. Nothing in this module may carry health data."""
 
 # system imports
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from enum import StrEnum
+
+# local imports
+from app.domain.ai import Currency, Money
 
 SESSION_IDLE_TTL = timedelta(hours=1)
 SESSION_ABSOLUTE_TTL = timedelta(hours=12)
 RECENT_SIGN_IN = timedelta(minutes=10)
 OLDEST_BIRTH_DATE = date(1900, 1, 1)
 
-CONSENT_TEXT_VERSION = "2026-12-25.1"
+CONSENT_TEXT_VERSION = "2026-12-31.1"
 """Version of the consent texts shown by the frontend. Change it whenever they change:
 users are then asked again."""
 
@@ -76,6 +79,15 @@ class Account:
     calendar_address: str | None = None
     """Address of the connected calendar, usually an email: needed to link to its
     events, and kept here because it must never be next to health data."""
+    currency: Currency = Currency.EUR
+    ai_key: str | None = field(default=None, repr=False)
+    """OpenRouter key of the user: every request to an AI is made with it."""
+    ai_limit: Money | None = None
+    """The most to spend on the AI in a month, in the currency it was typed in."""
+    created_at: datetime | None = None
+    last_sign_in_at: datetime | None = None
+    """None for accounts not used since these dates are kept. Never readable in the
+    database: compared with files or records, they could tell whose they are."""
 
 
 @dataclass(frozen=True)

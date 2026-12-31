@@ -28,6 +28,19 @@ class DocumentFiles(Protocol):
         ...
 
 
+class DocumentPictures(Protocol):
+    """Gives the images of a document that the health agent asks to see."""
+
+    async def pictures(
+        self, twin_id: str, record_id: str, numbers: list[int]
+    ) -> tuple[DocumentType, dict[int, bytes]]:
+        """The files with these numbers, from 1, without those that do not exist. A PDF
+        is one file, 1, whatever is asked. Raises ``NotFound`` for a document that does
+        not exist or is another twin's, and ``Unavailable`` if the storage does not
+        answer."""
+        ...
+
+
 class DocumentReader(Protocol):
     """Reads the text of an anonymised document. Sends it to an AI: only to be called
     with the user's AI consent."""

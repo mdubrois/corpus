@@ -6,6 +6,7 @@ cannot tell whether a name is still visible in the picture: the user reviews tha
 """
 
 # system imports
+import re
 from collections.abc import Iterator
 
 # local imports
@@ -25,9 +26,16 @@ _PNG_CHUNKS = {
 }
 _PDF_FORBIDDEN = (
     *(b"/Info", b"/Metadata", b"/Author", b"/Font", b"/Annots", b"/AcroForm"),
-    *(b"/EmbeddedFile", b"/JavaScript", b"/OpenAction"),
+    *(b"/EmbeddedFile", b"/JavaScript", b"/OpenAction", b"/Rendition", b"/Launch"),
+    *(b"/GoToR", b"/GoToE", b"/SubmitForm", b"/ImportData", b"/RichMedia"),
+    *(b"/ObjStm", b"/Encrypt"),
 )
-"""Text included: the pages of an anonymised PDF are pictures only."""
+"""Text included: the pages of an anonymised PDF are pictures only. The last two could
+hide any of the others: compressed objects and encryption."""
+_PDF_ESCAPE = re.compile(rb"#([0-9A-Fa-f]{2})")
+"""Any character of a name may be written as its code: ``/J#61vaScript``."""
+PDF_OVERLAP = 3 * max(map(len, _PDF_FORBIDDEN))
+"""Bytes to keep from a part to find a name cut in two, even if it is all codes."""
 
 
 def check_part(
@@ -35,13 +43,20 @@ def check_part(
 ) -> None:
     """Check the files that begin in ``part``, which begins at byte ``start`` of the
     whole content, and everything in it for a PDF."""
-    if mime_type is DocumentType.PDF and any(word in part for word in _PDF_FORBIDDEN):
-        raise InvalidInput("document_not_anonymized")
+    if mime_type is DocumentType.PDF:
+        check_pdf_names(part)
     position = -start
     for size in sizes:
         if 0 <= position < len(part):
             _check_beginning(mime_type, part[position : position + size])
         position += size
+
+
+def check_pdf_names(data: bytes) -> None:
+    """Refuse the names that an anonymised PDF never has, escaped or not."""
+    names = _PDF_ESCAPE.sub(lambda code: bytes([int(code[1], 16)]), data)
+    if any(word in names for word in _PDF_FORBIDDEN):
+        raise InvalidInput("document_not_anonymized")
 
 
 def _check_beginning(mime_type: DocumentType, data: bytes) -> None:

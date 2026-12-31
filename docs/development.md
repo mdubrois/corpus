@@ -29,6 +29,8 @@ The backend is hexagonal: `domain` and `application` import no framework, and ad
 
 **Documents** are anonymised in the browser, then encrypted like the records and kept in a file storage. See [Documents](documents.md).
 
+**Admins.** The routes under `/api/admin` depend on `require_admin`, set once for the whole router in `main.py`: a new page for admins puts its routes there, and its path in `adminPages` (`AppShell.tsx`) and under `RequireAdmin` (`App.tsx`). They return totals, never health data nor the twin id. A development account is never an admin.
+
 **Export and erasure** need a sign-in less than ten minutes old. The export link works once, for its owner, for five minutes; the archive is sent while it is built, one part of a file in memory at a time.
 
 !!! note "Limit of the recent sign-in"
@@ -36,10 +38,12 @@ The backend is hexagonal: `domain` and `application` import no framework, and ad
 
 **Health agent.** The model gets entries of the last 90 days, and conditions and treatments still going on then, without appointments, documents or imported days, with short references (`e1`, `e2`), dates without times, and no name, email, account id or twin id. Free text is sent as typed, which the consent text says.
 
+**Investigations** run a graph and an MCP server limited to one twin. The graph is kept encrypted in the schema `dotty`, and goes with the record. See [Investigations](investigations.md#security).
+
 ## Adding things
 
 - **A medication source:** implement `MedicationProvider` in `adapters/outbound/medications/`, with recorded fixtures, and add it to the list in `dependencies.py`.
-- **A tracker:** see [Trackers](trackers.md#garmin-connector).
+- **A tracker:** see [Trackers](trackers.md#adding-a-source).
 - **A language:** add `frontend/src/shared/i18n/locales/<code>/common.json`, register it in `i18n/index.ts`, and add the code to `Language` in `backend/app/domain/account.py`. Have the disclaimers and consents reviewed by a person.
 - **A kind of entry:** a dataclass in `domain/records.py`, its request and response schemas, then the form and the texts. A link to another kind goes in `LINK_KINDS`. No migration is needed. Once there is real data, changing the shape of an existing kind means converting old records when they are read, in `health_repository.py`: they are encrypted, so SQL cannot do it. See the [data model](database.md#health-data-model).
 
@@ -49,7 +53,7 @@ The backend is hexagonal: `domain` and `application` import no framework, and ad
 | --- | --- |
 | `backend/tests/unit` | Domain rules, encryption, checks of files, ID token checks, medication connector, agent input, settings |
 | `backend/tests/api` | Every private route refuses anonymous calls; isolation between users; CSRF, origin, headers, limits; full journeys |
-| `backend/tests/integration` | The same on Postgres; no readable data in any table; key rotation |
+| `backend/tests/integration` | The same on Postgres; investigations with the real graph and MCP server, and a made-up model; no readable data in any table; key rotation |
 | `frontend/src/**/*.test.*` | Sign-in, consent, forms, agent display, sign-out, unused translations |
 
 Postgres tests run when `TEST_DATABASE_URL` is set. They empty the tables, so use a separate database:

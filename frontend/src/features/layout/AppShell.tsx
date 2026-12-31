@@ -6,11 +6,14 @@ import {
   FileText,
   LayoutGrid,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   PersonStanding,
   Pill,
   Plus,
   Settings,
   Sparkles,
+  Users,
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -27,7 +30,10 @@ import Avatar from '../preferences/Avatar';
 import SettingsDialog from '../settings/SettingsDialog';
 import SyncFailure from '../trackers/SyncFailure';
 import { useGarminSync } from '../trackers/useGarmin';
+import { useOuraSync } from '../trackers/useOura';
+import { useWithingsSync } from '../trackers/useWithings';
 import { ShellContext, type EntryOptions } from './shellContext';
+import { useSidebar } from './useSidebar';
 
 const pages = {
   overview: { path: '/', icon: LayoutGrid },
@@ -38,8 +44,11 @@ const pages = {
   documents: { path: '/documents', icon: FileText },
   medications: { path: '/medications', icon: Pill },
   agent: { path: '/agent', icon: Sparkles },
+  admin: { path: '/admin', icon: Users },
 } as const;
 type Page = keyof typeof pages;
+/** Only for those who manage the site. They hold no health data of the user. */
+const adminPages: readonly Page[] = ['admin'];
 
 /** Frame of every signed-in page: navigation, title, confirmations and entry form. */
 export default function AppShell() {
@@ -48,6 +57,8 @@ export default function AppShell() {
   const { data: session } = useSession();
   const main = useRef<HTMLElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  // Wide screens only: on small ones the menu is already folded behind its button.
+  const { collapsed, toggle } = useSidebar();
   // In the URL, so that a section can be linked to: ?settings=export
   const [params, setParams] = useSearchParams();
   const settings = params.get('settings');
@@ -68,9 +79,17 @@ export default function AppShell() {
     (key) => pages[key].path === `/${pathname.split('/')[1]}`,
   );
   const overview = page === 'overview';
+  const managing = page !== undefined && adminPages.includes(page);
+  const visiblePages = (Object.keys(pages) as Page[]).filter(
+    (item) => session?.is_admin || !adminPages.includes(item),
+  );
   const consented = session?.consents.health_storage ?? false;
 
   const { mutate: syncGarmin, error: syncError, reset: dismissSync } = useGarminSync(consented);
+  const oura = useOuraSync(consented);
+  const { mutate: syncOura } = oura;
+  const withings = useWithingsSync(consented);
+  const { mutate: syncWithings } = withings;
   const calendar = useCalendarSync(
     consented && Boolean(session?.consents.ai_analysis) && session?.agent !== 'disabled',
   );
@@ -90,17 +109,23 @@ export default function AppShell() {
       openEntry: (options = {}) => setForm(options),
       notify: (text: string) => setNotice({ text, path: pathname }),
       syncGarmin: () => syncGarmin(),
+      syncOura: () => syncOura(),
+      syncWithings: () => syncWithings(),
       syncCalendar: () => syncCalendar(),
     }),
-    [pathname, syncGarmin, syncCalendar],
+    [pathname, syncGarmin, syncOura, syncWithings, syncCalendar],
   );
 
   return (
     <ShellContext.Provider value={actions}>
-      <div className="mx-auto min-h-screen max-w-[1760px] p-3 sm:p-4 md:grid md:grid-cols-[216px_minmax(0,1fr)] md:gap-4 xl:grid-cols-[234px_minmax(0,1fr)] xl:gap-5">
+      <div
+        className={`mx-auto min-h-screen max-w-[1760px] p-3 sm:p-4 md:grid md:gap-4 xl:gap-5 motion-safe:transition-[grid-template-columns] motion-safe:duration-300 ${collapsed ? 'md:grid-cols-[76px_minmax(0,1fr)]' : 'md:grid-cols-[216px_minmax(0,1fr)] xl:grid-cols-[234px_minmax(0,1fr)]'}`}
+      >
         <aside className="glass-surface glass-chrome rounded-[26px] md:sticky md:top-4 md:flex md:h-[calc(100dvh-2rem)] md:flex-col md:overflow-hidden">
-          <div className="flex items-center justify-between px-5 py-4 md:px-6 md:pt-7 md:pb-8">
-            <Logo />
+          <div
+            className={`flex items-center justify-between px-5 py-4 md:pt-7 md:pb-8 ${collapsed ? 'md:justify-center md:px-0' : 'md:px-6'}`}
+          >
+            <Logo compact={collapsed} />
             <button
               type="button"
               className={`${subtle} size-11 px-0 md:hidden`}
@@ -117,9 +142,9 @@ export default function AppShell() {
             <nav
               id="navigation"
               aria-label={t('nav.workspace')}
-              className={`${menuOpen ? 'glass-enter block' : 'hidden'} px-3 pb-4 md:block md:px-4`}
+              className={`${menuOpen ? 'glass-enter block' : 'hidden'} px-3 pb-4 md:block ${collapsed ? '' : 'md:px-4'}`}
             >
-              {(Object.keys(pages) as Page[]).map((item) => {
+              {visiblePages.map((item) => {
                 const { path, icon: Icon } = pages[item];
                 return (
                   <NavLink
@@ -127,21 +152,51 @@ export default function AppShell() {
                     to={path}
                     end={path === '/'}
                     onClick={() => setMenuOpen(false)}
+                    title={collapsed ? t(`nav.${item}`) : undefined}
                     className={({ isActive }) =>
-                      `glass-button mb-0.5 flex min-h-11 w-full items-center gap-3 rounded-full px-3 text-start text-sm ${isActive ? 'glass-layer font-bold text-violet' : 'border border-transparent font-semibold text-muted hover:bg-canvas hover:text-ink'}`
+                      `glass-button mb-0.5 flex min-h-11 w-full items-center gap-3 rounded-full px-3 text-start text-sm ${collapsed ? 'md:justify-center md:px-0' : ''} ${isActive ? 'glass-layer font-bold text-violet' : 'border border-transparent font-semibold text-muted hover:bg-canvas hover:text-ink'}`
                     }
                   >
                     <Icon size={18} className="shrink-0" aria-hidden="true" />
-                    <span className="min-w-0 flex-1">{t(`nav.${item}`)}</span>
-                    {item === page && <ChevronRight size={15} aria-hidden="true" />}
+                    <span className={`min-w-0 flex-1 ${collapsed ? 'md:sr-only' : ''}`}>
+                      {t(`nav.${item}`)}
+                    </span>
+                    {item === page && (
+                      <ChevronRight
+                        size={15}
+                        className={collapsed ? 'md:hidden' : undefined}
+                        aria-hidden="true"
+                      />
+                    )}
                   </NavLink>
                 );
               })}
             </nav>
           </div>
+          <div className={`hidden pb-2 md:block md:shrink-0 ${collapsed ? 'px-3' : 'px-4'}`}>
+            <button
+              type="button"
+              className={`glass-button flex min-h-11 w-full items-center gap-3 rounded-full px-3 text-sm font-semibold text-muted hover:bg-canvas hover:text-ink ${collapsed ? 'justify-center px-0' : ''}`}
+              aria-expanded={!collapsed}
+              aria-controls="navigation"
+              aria-keyshortcuts="Control+B"
+              aria-label={t(collapsed ? 'nav.expand' : 'nav.collapse')}
+              title={`${t(collapsed ? 'nav.expand' : 'nav.collapse')} (Ctrl+B)`}
+              onClick={toggle}
+            >
+              {collapsed ? (
+                <PanelLeftOpen size={18} className="shrink-0" aria-hidden="true" />
+              ) : (
+                <>
+                  <PanelLeftClose size={18} className="shrink-0" aria-hidden="true" />
+                  <span aria-hidden="true">{t('nav.collapse')}</span>
+                </>
+              )}
+            </button>
+          </div>
           {session && (
             <div
-              className={`${menuOpen ? 'flex' : 'hidden'} items-center gap-2.5 px-4 pb-4 md:flex md:shrink-0 md:border-t md:border-line md:pt-3`}
+              className={`${menuOpen ? 'flex' : 'hidden'} items-center gap-2.5 px-4 pb-4 md:flex md:shrink-0 md:border-t md:border-line md:pt-3 ${collapsed ? 'md:flex-col md:px-0' : ''}`}
             >
               <button
                 type="button"
@@ -153,7 +208,11 @@ export default function AppShell() {
                 <Settings size={19} />
               </button>
               <Avatar session={session} className="size-9 text-sm" />
-              <span className="min-w-0 truncate text-sm font-bold">{session.name}</span>
+              <span
+                className={`min-w-0 truncate text-sm font-bold ${collapsed ? 'md:sr-only' : ''}`}
+              >
+                {session.name}
+              </span>
             </div>
           )}
         </aside>
@@ -172,7 +231,7 @@ export default function AppShell() {
                     : page && t(`nav.${page}`)}
                 </h1>
               </div>
-              {consented && !overview && (
+              {consented && !overview && !managing && (
                 <button type="button" className={primary} onClick={() => setForm({})}>
                   <Plus size={18} aria-hidden="true" />
                   {t('entry.add')}
@@ -187,7 +246,7 @@ export default function AppShell() {
               )}
             </div>
             <div key={pathname} className="glass-enter">
-              {consented ? <Outlet /> : <ConsentGate />}
+              {consented || managing ? <Outlet /> : <ConsentGate />}
             </div>
           </main>
         </div>
@@ -221,7 +280,31 @@ export default function AppShell() {
           onClose={dismissSync}
         />
       )}
-      {calendar.error && !syncError && (
+      {oura.error && !syncError && (
+        <SyncFailure
+          source="oura"
+          error={oura.error}
+          onRetry={() => syncOura()}
+          onSettings={() => {
+            oura.reset();
+            showSettings('connectors');
+          }}
+          onClose={oura.reset}
+        />
+      )}
+      {withings.error && !syncError && !oura.error && (
+        <SyncFailure
+          source="withings"
+          error={withings.error}
+          onRetry={() => syncWithings()}
+          onSettings={() => {
+            withings.reset();
+            showSettings('connectors');
+          }}
+          onClose={withings.reset}
+        />
+      )}
+      {calendar.error && !syncError && !oura.error && !withings.error && (
         <SyncFailure
           source="calendar"
           error={calendar.error}

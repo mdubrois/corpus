@@ -14,6 +14,7 @@ import type {
   EntrySearch,
   PlacedEntry,
 } from '../../shared/api/types';
+import { toLimits, type Range } from '../timeline/period';
 import { entryDate } from './entryDate';
 
 /** Largest page the API accepts. */
@@ -72,6 +73,25 @@ export function useAppointments(includeHidden: boolean) {
       return entries
         .filter((entry) => entry.kind === 'appointment')
         .sort((a, b) => Date.parse(a.date_time) - Date.parse(b.date_time));
+    },
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** The entries of the timeline that happened or started in these days, earliest first.
+ * Without a kind, the timeline leaves out daily summaries, readings and documents. */
+export function useCalendarEntries(kind: EntryKind | null, includeHidden: boolean, days: Range) {
+  return useQuery({
+    queryKey: ['entries', 'calendar', kind, includeHidden, days],
+    queryFn: async () => {
+      const search = { kind, include_hidden: includeHidden, name: '', ...toLimits(days) };
+      const items: Entry[] = [];
+      for (;;) {
+        const page = await api.searchEntries({ ...search, limit: MAX_PAGE, offset: items.length });
+        items.push(...page.items);
+        if (page.items.length === 0 || items.length >= page.total) break;
+      }
+      return items.sort((a, b) => Date.parse(entryDate(a)) - Date.parse(entryDate(b)));
     },
     placeholderData: keepPreviousData,
   });

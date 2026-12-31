@@ -1,7 +1,10 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 
+import AdminPage from './features/admin/AdminPage';
+import RequireAdmin from './features/admin/RequireAdmin';
 import AgentPage from './features/agent/AgentPage';
+import DiscussionPage from './features/agent/DiscussionPage';
 import AppointmentsPage from './features/appointments/AppointmentsPage';
 import LoginPage from './features/auth/LoginPage';
 import RequireSession from './features/auth/RequireSession';
@@ -14,6 +17,8 @@ import MedicationsPage from './features/medications/MedicationsPage';
 import MetricsPage from './features/metrics/MetricsPage';
 import OverviewPage from './features/overview/OverviewPage';
 import TimelinePage from './features/timeline/TimelinePage';
+import OuraReturnPage from './features/trackers/OuraReturnPage';
+import WithingsReturnPage from './features/trackers/WithingsReturnPage';
 import { queryClient } from './shared/api/queryClient';
 import { useTheme } from './shared/theme/useTheme';
 
@@ -27,6 +32,22 @@ export function AppRoutes() {
         element={
           <RequireSession>
             <CalendarReturnPage />
+          </RequireSession>
+        }
+      />
+      <Route
+        path="/oura"
+        element={
+          <RequireSession>
+            <OuraReturnPage />
+          </RequireSession>
+        }
+      />
+      <Route
+        path="/withings"
+        element={
+          <RequireSession>
+            <WithingsReturnPage />
           </RequireSession>
         }
       />
@@ -46,6 +67,10 @@ export function AppRoutes() {
         <Route path="/documents/:id" element={<DocumentPage />} />
         <Route path="/medications" element={<MedicationsPage />} />
         <Route path="/agent" element={<AgentPage />} />
+        <Route path="/agent/:id" element={<DiscussionPage />} />
+        <Route element={<RequireAdmin />}>
+          <Route path="/admin" element={<AdminPage />} />
+        </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

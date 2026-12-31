@@ -16,7 +16,14 @@ GRANT USAGE ON SCHEMA identity, health, ops TO corpus_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA identity, health, ops TO corpus_app;
 ```
 
-Repeat the second `GRANT` after a migration that adds a table.
+Repeat the second `GRANT` after a migration that adds a table. For the schema `dotty`, migration `0005_dotty` gives these rights itself if the role `corpus_app` exists. If you create the role later or under another name, give them by hand:
+
+```sql
+GRANT USAGE ON SCHEMA dotty TO corpus_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA dotty TO corpus_app;
+```
+
+Without them, deleting an entry or an account fails.
 
 ### Documents
 
@@ -44,6 +51,14 @@ Needed only for the [calendar import](calendar.md), with the same OAuth client:
 !!! warning "Testing status"
     While the consent screen is in "Testing", Google ends the calendar access after 7 days and the user has to give it again. Publishing the app removes this limit; Google may then ask to verify it.
 
+### Withings
+
+Needed only for the [Withings connector](trackers.md#withings-connector). In the [Withings dashboard](https://developer.withings.com/dashboard/), create an app for the Public API, with the callback URLs `https://<your domain>/withings` and `http://localhost:5173/withings`.
+
+### Oura
+
+Needed only for the [Oura connector](trackers.md#oura-connector). In [My Applications](https://cloud.ouraring.com/oauth/applications) at Oura, create an app with the redirect URIs `https://<your domain>/oura` and `http://localhost:5173/oura` (the whole address, path included: Oura answers `400 invalid_request` to any other), and the scopes `personal daily heartrate workout tag session spo2 stress heart_health`. Up to 10 users can connect before Oura has to approve the app.
+
 ## 3. Environment variables
 
 In **Settings → Environment Variables**, with different values for Production and Preview. Mark every secret as **Sensitive**.
@@ -56,15 +71,21 @@ In **Settings → Environment Variables**, with different values for Production 
 | `IDENTITY_INDEX_KEY` | Random, 48+ characters. Never change it |
 | `SESSION_SECRET` | Random, 48+ characters |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | From step 2 |
+| `WITHINGS_CLIENT_ID`, `WITHINGS_CLIENT_SECRET` | Optional. From the Withings app. Unset: Withings cannot be connected |
+| `OURA_CLIENT_ID`, `OURA_CLIENT_SECRET` | Optional. From the Oura app. Unset: Oura cannot be connected |
 | `AUTH_ALLOWED_EMAILS` | `you@example.com`. Empty: nobody can sign in |
+| `AUTH_ADMIN_EMAILS` | Optional. Those of the addresses above that manage the site. Empty: nobody. Turn on 2-Step Verification on these Google accounts: see [Admins](#admins) |
 | `BLOB_READ_WRITE_TOKEN` | Optional. From the private Blob store. Unset: no documents |
-| `OPENROUTER_API_KEY` | Optional. Unset: no AI, and documents are searched by their words only |
 | `AI_MODEL` | Optional, `anthropic/claude-opus-5.6` by default. The health agent |
 | `AI_DOCUMENT_MODEL` | Optional, `anthropic/claude-sonnet-5.6` by default. Reads the text of documents |
 | `AI_CALENDAR_MODEL` | Optional, `anthropic/claude-haiku-5.5` by default. Sorts calendar events |
 | `AI_SEARCH_MODEL` | Optional, `anthropic/claude-haiku-5.5` by default. Related words of a search |
 | `AI_ANSWER_MODEL` | Optional, `anthropic/claude-haiku-5.5` by default. Answers a search of documents |
 | `EMBEDDING_MODEL` | Optional, `mongodb/voyage-4-lite` by default. Search of documents |
+
+The build of the frontend sees none of these variables (`env -i` in `vercel.json`), and npm runs no install script (`frontend/.npmrc`): a compromised package must not find the keys. A `VITE_*` variable would have to be added to that command.
+
+There is no variable for the OpenRouter key: each user saves their own in the settings ([details](health-agent.md#the-key-of-each-user)).
 
 `backend/.env.example` has the commands that generate the keys.
 
@@ -73,7 +94,7 @@ In **Settings → Environment Variables**, with different values for Production 
 
 ## 4. Migrations
 
-In GitHub, **Settings → Environments → Production**, add the secret `DATABASE_URL` with the direct (unpooled) connection string of the owner role. Run **Actions → Migrate database** once. It then runs on every push to `main`.
+In GitHub, **Settings → Environments → Production**, add the secret `DATABASE_URL` with the direct (unpooled value from `DATABASE_URL_UNPOOLED`) connection string of the owner role. Run **Actions → Migrate database** once. It then runs on every push to `main`.
 
 ## 5. Check
 
@@ -90,6 +111,15 @@ In GitHub, **Settings → Environments → Production**, add the secret `DATABAS
 
 To move the master key to a KMS, replace the `MasterKeys` class in `adapters/outbound/encryption.py`.
 
+## Admins
+
+The addresses of `AUTH_ADMIN_EMAILS`, separated by `;` or `,`, get an **Admin** page: every account with its storage, number of documents, creation date and last sign-in, and a button to delete it. They must also be in `AUTH_ALLOWED_EMAILS`. The list is checked at every request, so a change applies as soon as it is deployed.
+
+An admin sees totals, never the content of health data. Deleting an account needs a sign-in less than ten minutes old, and is in the security log (`account_deleted_by_admin`), as is each list of the users (`admin_users_listed`).
+
+!!! warning "2-Step Verification is not checked by the app"
+    MFA is mandatory for admins, but Google does not tell the app whether it was used. Turn it on in the Google account of each admin, or enforce it in Google Workspace.
+
 ## Removing access
 
-Edit `AUTH_ALLOWED_EMAILS` and redeploy: the sessions of removed accounts stop working at their next request. Their data stays until it is erased.
+Edit `AUTH_ALLOWED_EMAILS` and redeploy: the sessions of removed accounts stop working at their next request. Their data stays until it is erased, which an admin can do in the Admin page.
