@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.3.1] - 2027-01-01
+
+### Changed
+
+- Fix false positive in security CI
+
 ## [0.3.0] - 2027-01-01
 
 ### Changed

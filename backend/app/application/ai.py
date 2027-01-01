@@ -52,7 +52,7 @@ class AiAccess:
         try:
             await self._count(tokens)
         except Exception as error:
-            logger.error("tokens not counted: %s", type(error).__name__)
+            logger.error("AI usage not counted: %s", type(error).__name__)
 
 
 @dataclass(frozen=True)
