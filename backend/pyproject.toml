@@ -1,6 +1,6 @@
 [project]
 name = "corpus-backend"
-version = "0.2.0"
+version = "0.2.1"
 description = "corpus backend: FastAPI app with a hexagonal architecture."
 requires-python = "==3.14.*"
 dependencies = [
@@ -38,7 +38,7 @@ package = false
 
 [tool.uv.sources]
 # Not on PyPI yet.
-dotty = { git = "https://github.com/mdubrois/dotty", tag = "0.2.0" }
+dotty = { git = "https://github.com/mdubrois/dotty", tag = "0.4.1" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.2.1] - 2027-01-01
+
+### Added
+
+- Github Issue template for bug reports and feature requests
+
 ## [0.2.0] - 2027-01-01
 
 ### Added

@@ -572,8 +572,8 @@ wheels = [
 
 [[package]]
 name = "dotty"
-version = "0.2.0"
-source = { git = "https://github.com/mdubrois/dotty?tag=0.2.0#22a8a179bea1eaf2fee326d226f33d74d5a7a8a2" }
+version = "0.4.1"
+source = { git = "https://github.com/mdubrois/dotty?tag=0.4.1" }
 dependencies = [
     { name = "cryptography" },
     { name = "fastmcp" },
