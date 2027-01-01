@@ -38,7 +38,7 @@ def create_app(
     settings = settings or Settings()  # values come from the environment
     app = FastAPI(
         title="corpus API",
-        version="0.1.0",
+        version="0.2.0",
         openapi_url=None if settings.vercel else "/api/openapi.json",
         docs_url=None if settings.vercel else "/api/docs",
         redoc_url=None,
