@@ -65,7 +65,7 @@ docstring-parser==0.18.0
     # via
     #   anthropic
     #   cyclopts
-dotty @ git+https://github.com/mdubrois/dotty@22a8a179bea1eaf2fee326d226f33d74d5a7a8a2
+dotty @ git+https://github.com/mdubrois/dotty@8d401d837e662e3b3d8017e74915a1bba7689160
     # via corpus-backend
 email-validator==2.4.0
     # via fastmcp-slim
