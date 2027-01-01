@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, FastAPI
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 # local imports
+from app import __version__
 from app.adapters.inbound.dependencies import (
     Overrides,
     build_container,
@@ -38,7 +39,7 @@ def create_app(
     settings = settings or Settings()  # values come from the environment
     app = FastAPI(
         title="corpus API",
-        version="0.2.1",
+        version=__version__,
         openapi_url=None if settings.vercel else "/api/openapi.json",
         docs_url=None if settings.vercel else "/api/docs",
         redoc_url=None,

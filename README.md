@@ -51,6 +51,11 @@ docker compose up -d
 cd backend && uv run --env-file .env python -m app.adapters.outbound.postgres.migrate
 ```
 
+## New version
+
+1. Edit `__version__` in `backend/app/__init__.py`, the only place that declares it.
+2. Add its entry to `CHANGELOG.md`.
+
 ## Documentation
 
 - [Development](docs/development.md): architecture, security design, tests

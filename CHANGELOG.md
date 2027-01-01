@@ -6,6 +6,7 @@
 
 ### Changed
 
+- Declare the version in a single file, `backend/app/__init__.py`
 - Fix false positive in security CI
 
 ## [0.3.0] - 2027-01-01

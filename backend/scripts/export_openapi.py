@@ -32,7 +32,10 @@ from app.main import app
 def main() -> None:
     """Write the schema to the path given as first argument."""
     target = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("openapi.json")
-    target.write_text(json.dumps(app.openapi(), indent=2) + "\n")
+    schema = app.openapi()
+    # Only used to generate types: a release must not change it.
+    schema["info"]["version"] = "0.0.0"
+    target.write_text(json.dumps(schema, indent=2) + "\n")
     print(f"Wrote {target}")
 
 
