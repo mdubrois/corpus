@@ -113,9 +113,9 @@ To move the master key to a KMS, replace the `MasterKeys` class in `adapters/out
 
 ## Admins
 
-The addresses of `AUTH_ADMIN_EMAILS`, separated by `;` or `,`, get an **Admin** page: every account with its storage, number of documents, creation date and last sign-in, and a button to delete it. They must also be in `AUTH_ALLOWED_EMAILS`. The list is checked at every request, so a change applies as soon as it is deployed.
+The addresses of `AUTH_ADMIN_EMAILS`, separated by `;` or `,`, get an **Admin** page: every account with its storage, number of documents, creation date and last sign-in, and a button to delete it. A second tab, at `/admin?tab=security-events`, shows the security events of the accounts: what happened, when, from which IP address and device. They can be filtered by user, event and date, sorted by column, and exported as CSV. They must also be in `AUTH_ALLOWED_EMAILS`. The list is checked at every request, so a change applies as soon as it is deployed.
 
-An admin sees totals, never the content of health data. Deleting an account needs a sign-in less than ten minutes old, and is in the security log (`account_deleted_by_admin`), as is each list of the users (`admin_users_listed`).
+An admin sees totals, never the content of health data. Deleting an account needs a sign-in less than ten minutes old, and is in the security log (`account_deleted_by_admin`), as are the lists of the users (`admin_users_listed`) and of their events (`admin_events_opened`), and the exports of these (`admin_events_exported`, with a sign-in less than ten minutes old).
 
 !!! warning "2-Step Verification is not checked by the app"
     MFA is mandatory for admins, but Google does not tell the app whether it was used. Turn it on in the Google account of each admin, or enforce it in Google Workspace.

@@ -1,6 +1,6 @@
 import type { DocumentEntry, MimeType } from '../../shared/api/types';
 import { toLocalInput } from '../../shared/i18n/format';
-import type { Range } from '../timeline/period';
+import type { Range } from '../../shared/period/period';
 
 export interface DocumentFilter {
   name: string;

@@ -5,13 +5,15 @@ import { Link } from 'react-router';
 
 import type { EntryKind } from '../../shared/api/types';
 import { LoadError, Loading } from '../../shared/ui/States';
-import { control, panel, sectionTitle, subtle, textAction } from '../../shared/ui/styles';
+import { panel, sectionTitle, subtle, textAction } from '../../shared/ui/styles';
+import SearchInput from '../../shared/ui/SearchInput';
 import { useDebounced } from '../../shared/ui/useDebounced';
 import { MAX_PAGE, useConditions, useEntries } from '../entries/useEntries';
 import EntryRow from './EntryRow';
 import { kinds } from './kinds';
-import { toLimits, type Period, type Range } from './period';
-import PeriodFields from './PeriodFields';
+import { usePeriod } from '../../shared/period/usePeriod';
+import { toLimits } from '../../shared/period/period';
+import PeriodFields from '../../shared/period/PeriodFields';
 
 const PAGE = 25;
 
@@ -21,12 +23,11 @@ export default function TimelinePanel({ compact = false }: { compact?: boolean }
   const [limit, setLimit] = useState(compact ? 3 : PAGE);
   const [showHidden, setShowHidden] = useState(false);
   const [name, setName] = useState('');
-  const [period, setPeriod] = useState<Period>('all');
-  const [range, setRange] = useState<Range>({ from: '', to: '' });
+  const dates = usePeriod();
   const [chosenCondition, setChosenCondition] = useState<string | null>(null);
   // Requests wait for a pause: a date typed by hand goes through many others.
   const typed = useDebounced(name.trim());
-  const { from, to } = useDebounced(range);
+  const { from, to } = useDebounced(dates.range);
   const conditions = useConditions(!compact);
   // One that was deleted in the meantime no longer filters.
   const condition = conditions.some(({ id }) => id === chosenCondition) ? chosenCondition : null;
@@ -54,16 +55,7 @@ export default function TimelinePanel({ compact = false }: { compact?: boolean }
       </div>
       {!compact && (
         <div role="search" className="mt-4 flex flex-wrap items-end gap-2">
-          <input
-            type="search"
-            aria-label={t('timeline.searchName')}
-            placeholder={t('timeline.searchName')}
-            className={`${control} min-w-52 flex-1 basis-52`}
-            maxLength={200}
-            autoComplete="off"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
+          <SearchInput label={t('timeline.searchName')} value={name} onChange={setName} />
           <select
             aria-label={t('timeline.filter')}
             className={subtle}
@@ -92,14 +84,7 @@ export default function TimelinePanel({ compact = false }: { compact?: boolean }
               ))}
             </select>
           )}
-          <PeriodFields
-            period={period}
-            range={range}
-            onChange={(chosen, days) => {
-              setPeriod(chosen);
-              setRange(days);
-            }}
-          />
+          <PeriodFields {...dates} />
         </div>
       )}
       {!compact && (kind === null || kind === 'appointment') && (

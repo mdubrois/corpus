@@ -20,6 +20,7 @@ from app.adapters.inbound.dependencies import (
     allow_ai,
     check_limit,
     limit_by_account,
+    record_event,
 )
 from app.adapters.inbound.ndjson import NdjsonResponse, lines
 from app.adapters.inbound.routers.twin import to_response, unique_ids
@@ -45,6 +46,7 @@ from app.domain.search import (
     TextWritten,
     UrgentFound,
 )
+from app.domain.security import SecurityEventKind
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 _write = Depends(limit_by_account("write", WRITE_LIMITS))
@@ -220,10 +222,23 @@ async def read_document(
     dependencies=[_part],
 )
 async def get_part(
-    document_id: UUID, number: PartNumber, twin_id: TwinDep, container: ContainerDep
+    document_id: UUID,
+    number: PartNumber,
+    request: Request,
+    caller: CallerDep,
+    twin_id: TwinDep,
+    container: ContainerDep,
 ) -> Response:
     """Never displayed from here: the page puts the parts together."""
     content = await container.documents.part(twin_id, str(document_id), number)
+    # One event per session, which never says which document.
+    await record_event(
+        request,
+        container,
+        SecurityEventKind.DOCUMENTS_OPENED,
+        caller.account.id,
+        once_in=caller.session,
+    )
     return Response(
         content,
         media_type="application/octet-stream",

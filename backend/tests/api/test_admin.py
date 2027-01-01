@@ -4,6 +4,7 @@
 import json
 import logging
 from dataclasses import replace
+from datetime import timedelta
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
@@ -180,3 +181,79 @@ def test_admins_cannot_delete_themselves_there() -> None:
     marie = google(make_app(**SETTINGS), "marie")
     path = f"/admin/users/{users(marie)['marie@example.com']['id']}"
     assert error(marie.call("DELETE", path)) == (409, "own_account")
+
+
+def search(admin: Browser, **filters: Any) -> dict[str, Any]:
+    response = admin.call("POST", "/admin/security-events/search", json=filters)
+    assert response.is_success
+    page: dict[str, Any] = response.json()
+    return page
+
+
+def test_the_admin_sees_the_events_of_everyone() -> None:
+    app = make_app(**SETTINGS)
+    paul, zoe, marie = (google(app, name) for name in ("paul", "zoe", "marie"))
+    assert zoe.call("DELETE", "/account").status_code == 204
+    refused = paul.call("POST", "/admin/security-events/search", json={})
+    assert error(refused) == (403, "admin_required")
+
+    page = search(marie)
+    found = [(e["user"] and e["user"]["email"], e["kind"]) for e in page["items"]]
+    assert page["total"] == len(found) == 7
+    assert found[:3] == [
+        ("marie@example.com", "admin_events_opened"),
+        ("paul@example.com", "permission_denied"),
+        (None, "account_deleted"),
+    ]
+    assert page["items"][2]["ip"] is None
+    # Opened twice, kept once.
+    assert search(marie)["total"] == 7
+
+
+def test_events_are_filtered_by_user_kind_and_date() -> None:
+    clock = FakeClock()
+    app = make_app(clock=clock, **SETTINGS)
+    google(app, "paul")
+    clock.tick(days=40)
+    google(app, "paul")
+    marie = google(app, "marie")
+    search(marie)
+
+    assert search(marie, name="PAUL example")["total"] == 4
+    assert search(marie, name="nobody")["total"] == 0
+    assert search(marie, kind="sign_in")["total"] == 3
+    assert search(marie, kind="sign_in", name="paul@")["total"] == 2
+    page = search(marie, kind="sign_in", limit=1, offset=1)
+    assert (len(page["items"]), page["total"]) == (1, 3)
+
+    first = T0.isoformat()
+    assert search(marie, start=first, end=first)["total"] == 2
+    later = (T0 + timedelta(seconds=1)).isoformat()
+    assert search(marie, start=later, kind="sign_in")["total"] == 2
+    assert search(marie, end=first, name="marie")["total"] == 0
+    for wrong in ({"kind": "other"}, {"start": "2026-01-01T00:00:00"}, {"x": 1}):
+        response = marie.call("POST", "/admin/security-events/search", json=wrong)
+        assert response.status_code == 422
+
+
+def test_events_are_sorted_by_user_and_exported_as_filtered() -> None:
+    clock = FakeClock()
+    app = make_app(clock=clock, **SETTINGS)
+    paul, marie = google(app, "paul"), google(app, "marie")
+    path = "/admin/security-events/export"
+    assert error(paul.call("POST", path, json={})) == (403, "admin_required")
+
+    def owners(descending: bool) -> list[str]:
+        page = search(marie, sort="user", descending=descending, kind="sign_in")
+        return [event["user"]["email"] for event in page["items"]]
+
+    assert owners(True) == owners(False)[::-1]
+    assert set(owners(True)) == {"marie@example.com", "paul@example.com"}
+
+    exported = marie.call("POST", path, json={"kind": "sign_in", "name": "paul"})
+    assert [e["user"]["email"] for e in exported.json()["items"]] == [
+        "paul@example.com"
+    ]
+    assert search(marie)["items"][0]["kind"] == "admin_events_exported"
+    clock.tick(minutes=11)
+    assert error(marie.call("POST", path, json={})) == (403, "recent_sign_in_required")

@@ -6,9 +6,13 @@ import {
 } from '@tanstack/react-query';
 
 import { api } from '../../shared/api/endpoints';
+import type { User } from '../../shared/api/types';
 
 const PAGE = 20;
 const usersKey = ['users'];
+
+/** What to search to find someone: two users can have the same name. */
+export const searchFor = ({ name, email }: Pick<User, 'name' | 'email'>) => email ?? name;
 
 /** Every account, last signed in first, a page at a time. */
 export function useUsers() {

@@ -14,8 +14,8 @@ from app.adapters.inbound.dependencies import (
     CallerDep,
     ContainerDep,
     TwinDep,
-    actor,
     limit_by_account,
+    record_event,
 )
 from app.adapters.inbound.schemas import (
     ConnectTrackerRequest,
@@ -26,7 +26,7 @@ from app.adapters.inbound.schemas import (
     TrackerSourceId,
     TrackerStatusResponse,
 )
-from app.adapters.inbound.security import log_security
+from app.domain.security import SecurityEventKind
 
 router = APIRouter(prefix="/trackers", tags=["trackers"])
 SourceDep = Annotated[TrackerSourceId, Path()]
@@ -61,8 +61,8 @@ async def connect_tracker(
     connected = await container.trackers.connect(
         twin_id, source, body.api_key.get_secret_value()
     )
-    log_security(
-        request, "tracker_connected", actor=actor(container, caller.account.id)
+    await record_event(
+        request, container, SecurityEventKind.TRACKER_CONNECTED, caller.account.id
     )
     return connected
 
@@ -111,8 +111,8 @@ async def finish_tracker_authorization(
         container.cookies.read_tracker_attempt(request),
     )
     container.cookies.clear_tracker_attempt(response)
-    log_security(
-        request, "tracker_connected", actor=actor(container, caller.account.id)
+    await record_event(
+        request, container, SecurityEventKind.TRACKER_CONNECTED, caller.account.id
     )
     return connected
 
@@ -144,8 +144,8 @@ async def disconnect_tracker(
 ) -> None:
     """Forget the key or the access. What was already imported stays."""
     await container.trackers.disconnect(twin_id, source)
-    log_security(
-        request, "tracker_disconnected", actor=actor(container, caller.account.id)
+    await record_event(
+        request, container, SecurityEventKind.TRACKER_DISCONNECTED, caller.account.id
     )
 
 
@@ -164,8 +164,8 @@ async def delete_tracker_data(
     """Delete everything imported, for instance if it was of someone else. Disconnects
     too: the next sync would bring it back."""
     await container.trackers.disconnect(twin_id, source, delete_data=True)
-    log_security(
-        request, "tracker_data_deleted", actor=actor(container, caller.account.id)
+    await record_event(
+        request, container, SecurityEventKind.TRACKER_DATA_DELETED, caller.account.id
     )
 
 

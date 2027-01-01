@@ -11,9 +11,9 @@ from app.adapters.inbound.dependencies import (
     CallerDep,
     ContainerDep,
     TwinDep,
-    actor,
     allow_ai,
     limit_by_account,
+    record_event,
     require_ai_consent,
 )
 from app.adapters.inbound.schemas import (
@@ -21,7 +21,7 @@ from app.adapters.inbound.schemas import (
     CalendarStatusResponse,
     ConnectCalendarRequest,
 )
-from app.adapters.inbound.security import log_security
+from app.domain.security import SecurityEventKind
 
 router = APIRouter(prefix="/calendar", tags=["calendar"])
 _ai = Depends(require_ai_consent)
@@ -69,8 +69,8 @@ async def connect_calendar(
         container.cookies.read_calendar_attempt(request),
     )
     container.cookies.clear_calendar_attempt(response)
-    log_security(
-        request, "calendar_connected", actor=actor(container, caller.account.id)
+    await record_event(
+        request, container, SecurityEventKind.CALENDAR_CONNECTED, caller.account.id
     )
     return connected
 
@@ -85,8 +85,8 @@ async def disconnect_calendar(
 ) -> None:
     """Forget and revoke the access. The appointments already imported stay."""
     await container.calendars.disconnect(caller.account)
-    log_security(
-        request, "calendar_disconnected", actor=actor(container, caller.account.id)
+    await record_event(
+        request, container, SecurityEventKind.CALENDAR_DISCONNECTED, caller.account.id
     )
 
 

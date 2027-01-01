@@ -8,18 +8,22 @@ Corpus is not a medical device and does not replace professional advice.
 
 ## Features
 
-| Available | Planned |
+| Feature | What you get |
 | --- | --- |
-| Google sign-in with an allowlist of accounts | Documents read by the health agent, DICOM |
-| 3D body in liquid glass: turn around it, pin a symptom on the exact spot (289 zones based on the TA98 surface anatomy, down to each finger phalanx, pain from 0 to 10) | Trackers other than Garmin, Oura and Withings |
-| Metrics entered by hand: resting heart rate, sleep, steps | Sharing with a professional |
-| Timeline: add, correct, delete, filter | Organs and finer anatomy on the 3D body |
-| Appointments and medical tests: month calendar of past and upcoming ones | |
-| Documents (images, image sequences, PDF), anonymised in the browser, linked to appointments and conditions, searchable by content | |
-| Medications from the French public database, or typed by hand | Other countries and languages |
-| Health agent (Claude), off until a key is set and the user agrees | |
-| Health appointments and trips imported from Google Calendar, sorted by Claude Haiku | |
-| Full export and account erasure, self-service | |
+| Sign-in | Google sign-in with an allowlist of accounts |
+| 3D body | Liquid glass body to turn around: pin a symptom on the exact spot (289 zones based on the TA98 surface anatomy, down to each finger phalanx, pain from 0 to 10) |
+| Timeline | Symptoms, medications, notes and other events: add, correct, delete, filter |
+| Metrics | Resting heart rate, sleep and steps entered by hand, and charts of all your measurements |
+| Trackers | Garmin, Oura and Withings: activities, sleep, heart, body composition, blood pressure and more, with your choice of source for each metric |
+| Calendar | Appointments, medical tests and timeline events by month, week or 3 days; health appointments and trips imported from Google Calendar, sorted by Claude Haiku |
+| Documents | Images, image sequences, PDF and imaging CDs (MRI, CT scan, X-ray, ultrasound), anonymised in the browser, linked to appointments and conditions, searchable by content |
+| Medications | From the French public database, or typed by hand |
+| Health agent | Investigate a symptom, condition or appointment in a branching discussion, images of documents included, to prepare questions for your doctor |
+| AI settings | Your own OpenRouter API key, the price and tokens of the month in euros or US dollars, and a monthly limit; the AI is off until you agree and save a key |
+| Account security | Activity of your account with CSV export, and sign-out of all devices |
+| Administration | For admins only: accounts, their storage and security events, and account deletion |
+| Your data | Encrypted at rest, with full export and account erasure, self-service |
+| Interface | English and French; light, Lirk and dark themes |
 
 ## Getting started
 

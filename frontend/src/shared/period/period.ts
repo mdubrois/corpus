@@ -1,4 +1,4 @@
-import { dayLimit, todayInput } from '../../shared/i18n/format';
+import { dayLimit, todayInput } from '../i18n/format';
 
 const DAYS = { week: 7, month: 30, quarter: 90, year: 365 };
 

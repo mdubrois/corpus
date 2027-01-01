@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { DocumentEntry } from '../../shared/api/types';
+import { saveFile } from '../../shared/saveFile';
 import { FormError, LoadError, Loading } from '../../shared/ui/States';
 import { subtle } from '../../shared/ui/styles';
 import type { Source } from './anonymize/source';
@@ -11,14 +12,6 @@ import PageCanvas from './PageCanvas';
 import Pager from './Pager';
 import TextLayer from './TextLayer';
 import { useDocumentFiles } from './useDocuments';
-
-function download(file: Blob, name: string) {
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(file);
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
-}
 
 /** The content of a document: its images or its pages. */
 export default function DocumentView({ document }: { document: DocumentEntry }) {
@@ -40,7 +33,7 @@ export default function DocumentView({ document }: { document: DocumentEntry }) 
           type="button"
           className={subtle}
           onClick={() =>
-            download(file, `${document.name}${number}.${extensions[document.mime_type]}`)
+            saveFile(file, `${document.name}${number}.${extensions[document.mime_type]}`)
           }
         >
           <Download size={16} aria-hidden="true" />

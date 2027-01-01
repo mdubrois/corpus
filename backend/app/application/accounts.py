@@ -44,6 +44,14 @@ class SignedIn:
     session: Session
 
 
+@dataclass(frozen=True)
+class OpenedSession:
+    """A session that just started, and whose it is."""
+
+    token: str
+    account_id: str
+
+
 class AccountService:
     def __init__(
         self,
@@ -86,8 +94,8 @@ class AccountService:
         )
         return self._provider.authorization_url(attempt), attempt
 
-    async def finish_sign_in(self, code: str, attempt: SignInAttempt) -> str:
-        """Verify the provider's answer and return a new session token."""
+    async def finish_sign_in(self, code: str, attempt: SignInAttempt) -> OpenedSession:
+        """Verify the provider's answer and open a session."""
         if self._provider is None:
             raise NotAllowed("google_disabled")
         identity = await self._provider.exchange(code, attempt)
@@ -95,7 +103,7 @@ class AccountService:
             raise NotAllowed("account_not_allowed")
         return await self._open_session(identity, is_dev=False)
 
-    async def sign_in_for_development(self, name: str) -> str:
+    async def sign_in_for_development(self, name: str) -> OpenedSession:
         """Local-only sign-in without Google."""
         if not self._dev_login_enabled:
             raise NotAllowed("dev_login_disabled")
@@ -105,7 +113,9 @@ class AccountService:
         identity = ExternalIdentity(subject=f"dev:{clean.casefold()}", name=clean)
         return await self._open_session(identity, is_dev=True)
 
-    async def _open_session(self, identity: ExternalIdentity, *, is_dev: bool) -> str:
+    async def _open_session(
+        self, identity: ExternalIdentity, *, is_dev: bool
+    ) -> OpenedSession:
         now = self._clock.now()
         await self._identities.purge_expired(now)
         subject_hash = self._secrets.digest("subject", identity.subject)
@@ -139,7 +149,7 @@ class AccountService:
             last_seen_at=now,
         )
         await self._identities.add_session(session, now + SESSION_ABSOLUTE_TTL)
-        return token
+        return OpenedSession(token=token, account_id=account.id)
 
     async def authenticate(self, token: str) -> SignedIn:
         """Resolve a session token. Raises ``InvalidCredential`` if it is not valid.
@@ -161,6 +171,10 @@ class AccountService:
 
     async def sign_out(self, token: str) -> None:
         await self._identities.delete_session(self._secrets.digest("session", token))
+
+    async def sign_out_everywhere(self, account: Account) -> None:
+        """End every session of the account, the one of the caller included."""
+        await self._identities.delete_sessions(account.id)
 
     def csrf_token(self, session: Session) -> str:
         """Synchronizer token bound to one session."""

@@ -9,6 +9,7 @@ from typing import Any
 
 # third-party imports
 import pytest
+from asyncpg import RaiseError
 
 from app.adapters.outbound.encryption import MasterKeys
 from app.adapters.outbound.postgres.connection import (
@@ -41,7 +42,8 @@ from tests.support import (
 DSN = os.environ.get("TEST_DATABASE_URL", "")
 TABLES = (
     "identity.accounts, identity.sessions, identity.consents, "
-    "identity.export_tickets, health.twins, health.records, health.trackers, "
+    "identity.export_tickets, identity.security_events, health.twins, "
+    "health.records, health.trackers, "
     "health.calendars, health.document_chunks, ops.rate_limits, dotty.cooks"
 )
 KEY_1 = "1:" + base64.b64encode(b"k" * 32).decode()
@@ -190,6 +192,8 @@ def test_the_database_holds_no_readable_data_and_no_link(app: Any) -> None:
         "garmin",
         TRACKER_KEY,
         AI_KEY,
+        "sign_in",
+        "testclient",  # the address
     ):
         assert secret not in content
     twin_id = str(run("SELECT id FROM health.twins")[0]["id"])
@@ -211,10 +215,12 @@ def test_rate_limits_are_shared_through_the_database(app: Any) -> None:
 def test_master_key_rotation(app: Any) -> None:
     Browser(app).sign_in("Marie").add(**SYMPTOM)
     both = MasterKeys.parse(f"{KEY_1};{KEY_2}")
-    assert asyncio.run(rewrap(DSN, both)) == 2
+    assert asyncio.run(rewrap(DSN, both)) == 4  # two are events
     assert asyncio.run(rewrap(DSN, both)) == 0
     only_new = Browser(make_app(database_url=DSN, master_keys=KEY_2)).sign_in("Marie")
     assert only_new.call("GET", "/entries").json()["total"] == 1
+    events = only_new.call("POST", "/security-events/search", json={}).json()["items"]
+    assert [event["kind"] for event in events[-2:]] == ["consent_granted", "sign_in"]
 
 
 @pytest.mark.postgres
@@ -314,3 +320,66 @@ def test_chunks_are_unreadable_and_go_with_their_document(app: Any) -> None:
 
     assert marie.call("DELETE", path).status_code == 204
     assert run("SELECT * FROM health.document_chunks") == []
+
+
+@pytest.mark.postgres
+def test_security_events_cannot_change_and_go_with_the_account(app: Any) -> None:
+    clock = FakeClock()
+    app = make_app(clock, database_url=DSN)
+    marie, paul = Browser(app).sign_in("Marie"), Browser(app).sign_in("Paul")
+    page = marie.call("POST", "/security-events/search", json={"limit": 1}).json()
+    assert page["total"] == 2
+    assert [event["kind"] for event in page["items"]] == ["consent_granted"]
+    for change in ("month = '2020-01-01'", "sealed = ''", "account_id = NULL"):
+        with pytest.raises(RaiseError, match="cannot be changed"):
+            run(f"UPDATE identity.security_events SET {change}")  # noqa: S608
+
+    # Once per session, and again in the next one.
+    good, marie.csrf = marie.csrf, "wrong"
+    for _ in range(3):
+        assert marie.add(**SYMPTOM).status_code == 403
+    marie.csrf = good
+    assert marie.call("POST", "/security-events/search", json={}).json()["total"] == 3
+    marie.sign_in("Marie", consent=False)
+    good, marie.csrf = marie.csrf, "wrong"
+    assert marie.add(**SYMPTOM).status_code == 403
+    marie.csrf = good
+    assert marie.call("POST", "/security-events/search", json={}).json()["total"] == 5
+
+    marie.sign_in("Marie", consent=False)
+    assert marie.call("DELETE", "/account").status_code == 204
+    kept = [r["account_id"] for r in run("SELECT * FROM identity.security_events")]
+    assert (len(kept), kept.count(None)) == (3, 1)
+    identities = app.state.container.admin._identities
+    page, total = asyncio.run(identities.all_events(2, 0))
+    assert total == 3
+    assert [(owner is None, event.kind) for owner, event in page] == [
+        (True, "account_deleted"),
+        (False, "consent_granted"),
+    ]
+    [owner] = {found for found in kept if found}
+    january = T0.date().replace(day=1)
+
+    def count(**filters: Any) -> int:
+        found, total = asyncio.run(identities.all_events(None, 0, **filters))
+        assert len(found) == total
+        return int(total)
+
+    assert count() == 3
+    assert count(owners=[str(owner)], first_month=january, last_month=january) == 2
+    assert count(owners=[]) == 0
+    assert count(first_month=january + timedelta(days=31)) == 0
+    assert paul.call("POST", "/security-events/search", json={}).json()["total"] == 2
+
+    clock.tick(days=366)
+    Browser(app).sign_in("Paul", consent=False)
+    assert run("SELECT count(*) FROM identity.security_events")[0][0] == 1
+
+
+@pytest.mark.postgres
+def test_signing_out_everywhere_ends_the_sessions_of_one_account(app: Any) -> None:
+    here, there = Browser(app).sign_in("Marie"), Browser(app).sign_in("Marie")
+    paul = Browser(app).sign_in("Paul")
+    assert here.call("DELETE", "/sessions").status_code == 204
+    assert there.call("GET", "/session").status_code == 401
+    assert paul.call("GET", "/session").is_success

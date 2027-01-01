@@ -1,7 +1,7 @@
 """In-memory adapters, for tests and local development without a database."""
 
 # system imports
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import date, datetime
 
 # local imports
@@ -10,6 +10,7 @@ from app.adapters.outbound.health_repository import ConnectionSlot
 from app.application.ports.system import Limit
 from app.domain.account import Account, Consent, Session
 from app.domain.ai import Tokens, month_of
+from app.domain.security import SecurityEvent, expired_month
 from app.domain.storage import DatabaseSizes
 
 
@@ -118,6 +119,8 @@ class InMemoryIdentityRepository:
         self._consents: dict[str, list[Consent]] = {}
         self._tickets: dict[bytes, tuple[str, datetime]] = {}
         self._tokens: dict[tuple[str, date], Tokens] = {}
+        self._events: list[tuple[str | None, SecurityEvent]] = []
+        self._once: set[bytes] = set()
 
     async def find_by_subject(self, subject_hash: bytes) -> Account | None:
         return self.accounts.get(self._subjects.get(subject_hash, ""))
@@ -148,6 +151,7 @@ class InMemoryIdentityRepository:
         }
         self._tickets = {k: v for k, v in self._tickets.items() if v[0] != account_id}
         self._tokens = {k: v for k, v in self._tokens.items() if k[0] != account_id}
+        self._events = [found for found in self._events if found[0] != account_id]
 
     async def add_session(self, session: Session, expires_at: datetime) -> None:
         self._sessions[session.token_hash] = (session, expires_at)
@@ -170,6 +174,11 @@ class InMemoryIdentityRepository:
 
     async def delete_session(self, token_hash: bytes) -> None:
         self._sessions.pop(token_hash, None)
+
+    async def delete_sessions(self, account_id: str) -> None:
+        self._sessions = {
+            k: v for k, v in self._sessions.items() if v[0].account_id != account_id
+        }
 
     async def add_consent(self, account_id: str, consent: Consent) -> None:
         self._consents.setdefault(account_id, []).append(consent)
@@ -200,8 +209,41 @@ class InMemoryIdentityRepository:
     async def ai_tokens(self, account_id: str, month: date) -> Tokens:
         return self._tokens.get((account_id, month), Tokens())
 
+    async def add_event(
+        self, account_id: str | None, event: SecurityEvent, once: bytes | None
+    ) -> None:
+        if once is not None:
+            if once in self._once:
+                return
+            self._once.add(once)
+        self._events.append((account_id, event))
+
+    async def all_events(
+        self,
+        limit: int | None,
+        offset: int,
+        *,
+        owners: Collection[str] | None = None,
+        first_month: date | None = None,
+        last_month: date | None = None,
+    ) -> tuple[list[tuple[str | None, SecurityEvent]], int]:
+        found = [
+            (owner, event)
+            for owner, event in reversed(self._events)
+            if (owners is None or owner in owners)
+            and (first_month is None or month_of(event.at) >= first_month)
+            and (last_month is None or month_of(event.at) <= last_month)
+        ]
+        end = None if limit is None else offset + limit
+        return found[offset:end], len(found)
+
     async def purge_expired(self, now: datetime) -> None:
         month = month_of(now)
+        self._events = [
+            found
+            for found in self._events
+            if month_of(found[1].at) > expired_month(now)
+        ]
         self._tokens = {k: v for k, v in self._tokens.items() if k[1] >= month}
         self._sessions = {k: v for k, v in self._sessions.items() if v[1] > now}
         self._tickets = {k: v for k, v in self._tickets.items() if v[1] > now}

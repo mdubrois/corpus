@@ -10,6 +10,7 @@ from datetime import timedelta
 # Purposes are bound into the wrapped keys: changing one makes stored keys unreadable.
 TWIN_KEY_PURPOSE = "twin-key"
 ACCOUNT_PURPOSE = "account"
+EVENT_PURPOSE = "security-event"
 
 # Encryption (AES-256-GCM)
 ENCRYPTION_KEY_BYTES = 32

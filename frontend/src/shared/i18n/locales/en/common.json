@@ -60,6 +60,7 @@
       "storage": "Storage",
       "export": "Export",
       "consents": "Consents",
+      "activity": "Activity",
       "delete": "Delete"
     }
   },
@@ -683,8 +684,11 @@
     "searchName": "Search by name",
     "condition": "Linked to a condition",
     "anyCondition": "Any condition",
-    "periodLabel": "Period",
-    "period": {
+    "noMatch": "No event matches these filters."
+  },
+  "period": {
+    "label": "Period",
+    "presets": {
       "all": "Any date",
       "week": "Last 7 days",
       "month": "Last month",
@@ -693,8 +697,7 @@
       "custom": "Choose dates"
     },
     "from": "From",
-    "to": "To",
-    "noMatch": "No event matches these filters."
+    "to": "To"
   },
   "kind": {
     "condition": "Condition",
@@ -1205,6 +1208,55 @@
     "full": "Your document space is full. Delete some documents to add new ones.",
     "hint": "Size of your data as it is stored, encrypted. Only documents and imaging have a limit."
   },
+  "activity": {
+    "text": "Sign-ins and important actions on your account. The content of your health data is never written here.",
+    "notYou": "Something you did not do? Sign out all devices, then change the password of your Google account: whoever has it could sign in again.",
+    "signOutEverywhere": "Sign out all devices",
+    "confirm": "Sign out all devices?",
+    "confirmText": "Every session ends, including this one. You will need to sign in again.",
+    "list": "Account activity",
+    "unknownDevice": "Unknown device",
+    "more": "Show more",
+    "hint": "Kept encrypted for 12 months at most, and deleted with your account. The admins of the site can see it. Opened documents, refused actions and too many requests appear only once per session.",
+    "kinds": {
+      "sign_in": "Sign-in",
+      "sign_out": "Sign-out",
+      "sign_out_everywhere": "All devices signed out",
+      "consent_granted": "Consent given",
+      "consent_withdrawn": "Consent withdrawn",
+      "documents_opened": "Documents opened",
+      "export_requested": "Export requested",
+      "export_downloaded": "Export downloaded",
+      "tracker_connected": "Tracker connected",
+      "tracker_disconnected": "Tracker disconnected",
+      "tracker_data_deleted": "Tracker data deleted",
+      "calendar_connected": "Google Calendar connected",
+      "calendar_disconnected": "Google Calendar disconnected",
+      "ai_key_saved": "OpenRouter key saved",
+      "ai_key_deleted": "OpenRouter key deleted",
+      "permission_denied": "Action refused",
+      "rate_limited": "Too many requests",
+      "admin_users_listed": "List of users opened",
+      "account_deleted_by_admin": "Account of a user deleted",
+      "account_deleted": "Account deleted",
+      "admin_events_opened": "Events of the users opened",
+      "events_exported": "Activity exported",
+      "admin_events_exported": "Events of the users exported"
+    },
+    "columns": {
+      "event": "Event",
+      "user": "User",
+      "device": "Device",
+      "date": "Date"
+    },
+    "ip": "IP address",
+    "email": "Email",
+    "export": "Export as CSV",
+    "fileName": "activity",
+    "exported_one": "{{count}} event exported.",
+    "exported_other": "{{count}} events exported.",
+    "exportedPart": "Only {{count}} of {{total}} events were exported. Choose a shorter period to get the others."
+  },
   "settings": {
     "exportText": "An archive with all your entries (JSON and CSV) and your documents, without your name or email. The link works only once.",
     "exportAction": "Download",
@@ -1332,6 +1384,20 @@
     "deleteUser": "Delete the account of {{name}}",
     "confirm": "Delete the account of {{name}}?",
     "confirmText": "Permanently erases this account with all its health data and documents. This cannot be undone. To also stop this person from signing in again, remove their address from AUTH_ALLOWED_EMAILS.",
-    "deleted": "The account of {{name}} was deleted."
+    "deleted": "The account of {{name}} was deleted.",
+    "sections": "Sections",
+    "activity": "Activity",
+    "activityOf": "Activity of {{name}}"
+  },
+  "userEvents": {
+    "title": "Security events",
+    "text": "Sign-ins and important actions on every account, latest first. Never the content of health data.",
+    "list": "Events of the accounts",
+    "more": "Show more",
+    "deletedUser": "Deleted account",
+    "search": "Search by name or email",
+    "kind": "Event",
+    "anyKind": "All events",
+    "noMatch": "No event matches these filters."
   }
 }

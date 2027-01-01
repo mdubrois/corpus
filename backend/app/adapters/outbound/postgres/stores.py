@@ -3,7 +3,7 @@ every health query is scoped by twin id."""
 
 # system imports
 import json
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import asdict
 from datetime import UTC, date, datetime, timedelta
 
@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 # local imports
 from app.adapters.outbound.constants import (
     ACCOUNT_PURPOSE,
+    EVENT_PURPOSE,
 )
 from app.adapters.outbound.encryption import MasterKeys, Sealed
 from app.adapters.outbound.health_repository import ConnectionSlot
@@ -36,6 +37,7 @@ from app.adapters.outbound.postgres.tables import (
     export_tickets,
     rate_limits,
     records,
+    security_events,
     sessions,
     trackers,
     twins,
@@ -51,6 +53,7 @@ from app.domain.account import (
     UnitSystem,
 )
 from app.domain.ai import Currency, Money, Tokens, month_of
+from app.domain.security import SecurityEvent, SecurityEventKind, expired_month
 from app.domain.storage import DatabaseSizes
 
 _CONNECTION_TABLES = {"trackers": trackers, "calendars": calendars}
@@ -375,6 +378,12 @@ class PostgresIdentityRepository:
                 delete(sessions).where(sessions.c.token_hash == token_hash)
             )
 
+    async def delete_sessions(self, account_id: str) -> None:
+        async with self._engine.begin() as conn:
+            await conn.execute(
+                delete(sessions).where(sessions.c.account_id == account_id)
+            )
+
     async def add_consent(self, account_id: str, consent: Consent) -> None:
         async with self._engine.begin() as conn:
             await conn.execute(
@@ -453,8 +462,74 @@ class PostgresIdentityRepository:
             row = (await conn.execute(query)).one_or_none()
         return Tokens(row.input_tokens, row.output_tokens) if row else Tokens()
 
-    async def purge_expired(self, now: datetime) -> None:
+    async def add_event(
+        self, account_id: str | None, event: SecurityEvent, once: bytes | None
+    ) -> None:
+        document = {
+            "kind": event.kind.value,
+            "at": event.at.isoformat(),
+            "ip": event.ip,
+            "device": event.device,
+        }
+        sealed = self._master_keys.seal(
+            EVENT_PURPOSE, json.dumps(document).encode(), event.id
+        )
+        statement = insert(security_events).values(
+            id=event.id,
+            account_id=account_id,
+            month=month_of(event.at),
+            once=once,
+            key_version=sealed.key_version,
+            sealed=sealed.blob,
+        )
         async with self._engine.begin() as conn:
+            await conn.execute(
+                statement.on_conflict_do_nothing(index_elements=["once"])
+            )
+
+    async def all_events(
+        self,
+        limit: int | None,
+        offset: int,
+        *,
+        owners: Collection[str] | None = None,
+        first_month: date | None = None,
+        last_month: date | None = None,
+    ) -> tuple[list[tuple[str | None, SecurityEvent]], int]:
+        table = security_events
+        conditions = [
+            table.c.account_id.in_(owners) if owners is not None else None,
+            table.c.month >= first_month if first_month else None,
+            table.c.month <= last_month if last_month else None,
+        ]
+        asked = [condition for condition in conditions if condition is not None]
+        page = select(table).where(*asked).order_by(table.c.position.desc())
+        async with self._engine.connect() as conn:
+            rows = (await conn.execute(page.limit(limit).offset(offset))).all()
+            count = select(func.count()).select_from(table).where(*asked)
+            total = (await conn.execute(count)).scalar_one()
+        return [
+            (
+                row.account_id,
+                self._open_event(row.id, Sealed(row.key_version, row.sealed)),
+            )
+            for row in rows
+        ], total
+
+    def _open_event(self, event_id: str, sealed: Sealed) -> SecurityEvent:
+        document = json.loads(self._master_keys.open(EVENT_PURPOSE, sealed, event_id))
+        return SecurityEvent(
+            id=event_id,
+            kind=SecurityEventKind(document["kind"]),
+            at=datetime.fromisoformat(document["at"]),
+            ip=document["ip"],
+            device=document["device"],
+        )
+
+    async def purge_expired(self, now: datetime) -> None:
+        old = security_events.c.month <= expired_month(now)
+        async with self._engine.begin() as conn:
+            await conn.execute(delete(security_events).where(old))
             await conn.execute(delete(ai_usage).where(ai_usage.c.month < month_of(now)))
             await conn.execute(delete(sessions).where(sessions.c.expires_at <= now))
             await conn.execute(

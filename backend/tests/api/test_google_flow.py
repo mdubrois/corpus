@@ -183,5 +183,12 @@ def test_sign_in_returns_only_to_a_page_or_a_settings_section() -> None:
 
     assert status("/?settings=export") == 303
     assert status("/medications?settings=appearance") == 303
-    for refused in ("//evil.example", "/?next=//evil.example", "/?settings=a&x=1"):
+    assert status("/admin?tab=security-events") == 303
+    assert status("/admin?tab=security-events&settings=appearance") == 303
+    for refused in (
+        "//evil.example",
+        "/?next=//evil.example",
+        "/?settings=a&x=1",
+        "/?tab=//x",
+    ):
         assert status(refused) == 422

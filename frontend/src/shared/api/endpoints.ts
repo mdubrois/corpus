@@ -21,6 +21,10 @@ import type {
   EntryPage,
   EntryRequest,
   EntrySearch,
+  EventFilter,
+  EventOrder,
+  EventPage,
+  EventSearch,
   Investigation,
   InvestigationSummary,
   Language,
@@ -30,9 +34,11 @@ import type {
   NoteDraft,
   ProgressLine,
   Session,
+  SecurityEventPage,
   StorageUsage,
   TrackerStatus,
   UnitSystem,
+  UserEventPage,
   UserPage,
 } from './types';
 
@@ -48,6 +54,11 @@ export const api = {
   signInForDevelopment: (name: string) => request<void>('POST', '/auth/dev', { name }),
   session: () => request<Session>('GET', '/session'),
   signOut: () => request<void>('DELETE', '/session'),
+  signOutEverywhere: () => request<void>('DELETE', '/sessions'),
+  searchOwnEvents: (page: EventPage) =>
+    request<SecurityEventPage>('POST', '/security-events/search', page),
+  exportOwnEvents: (order: EventOrder) =>
+    request<SecurityEventPage>('POST', '/security-events/export', order),
   savePreferences: (preferences: {
     language?: Language;
     body_model?: BodyModel;
@@ -69,6 +80,10 @@ export const api = {
   /** Only for an admin. */
   users: (limit: number, offset: number) =>
     request<UserPage>('GET', `/admin/users?limit=${limit}&offset=${offset}`),
+  searchUserEvents: (search: EventSearch) =>
+    request<UserEventPage>('POST', '/admin/security-events/search', search),
+  exportUserEvents: (filter: EventFilter) =>
+    request<UserEventPage>('POST', '/admin/security-events/export', filter),
   deleteUser: (id: string) => request<void>('DELETE', `/admin/users/${id}`),
 
   entries: (kind: EntryKind | null, limit: number, offset = 0, includeHidden = false) =>

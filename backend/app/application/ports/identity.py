@@ -1,6 +1,7 @@
 """Ports for the identity store and the identity provider."""
 
 # system imports
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Protocol
@@ -8,6 +9,7 @@ from typing import Protocol
 # local imports
 from app.domain.account import Account, Consent, ExternalIdentity, Picture, Session
 from app.domain.ai import Tokens
+from app.domain.security import SecurityEvent
 
 
 @dataclass(frozen=True)
@@ -55,8 +57,8 @@ class IdentityRepository(Protocol):
         ...
 
     async def delete(self, account_id: str) -> None:
-        """Delete the account with its sessions, consents, tickets and counts of
-        tokens."""
+        """Delete the account with its sessions, consents, tickets, counts of tokens
+        and security events."""
         ...
 
     async def add_session(self, session: Session, expires_at: datetime) -> None: ...
@@ -66,6 +68,10 @@ class IdentityRepository(Protocol):
     async def touch_session(self, token_hash: bytes, now: datetime) -> None: ...
 
     async def delete_session(self, token_hash: bytes) -> None: ...
+
+    async def delete_sessions(self, account_id: str) -> None:
+        """End every session of an account."""
+        ...
 
     async def add_consent(self, account_id: str, consent: Consent) -> None: ...
 
@@ -89,6 +95,27 @@ class IdentityRepository(Protocol):
 
     async def ai_tokens(self, account_id: str, month: date) -> Tokens: ...
 
+    async def add_event(
+        self, account_id: str | None, event: SecurityEvent, once: bytes | None
+    ) -> None:
+        """Without an account, the event is about one that is gone. Does nothing if
+        there is already an event with the same ``once``."""
+        ...
+
+    async def all_events(
+        self,
+        limit: int | None,
+        offset: int,
+        *,
+        owners: Collection[str] | None = None,
+        first_month: date | None = None,
+        last_month: date | None = None,
+    ) -> tuple[list[tuple[str | None, SecurityEvent]], int]:
+        """Those of every account, or of some, each with its owner, for those who manage
+        the site. No owner: an account that is gone. No limit: all of them."""
+        ...
+
     async def purge_expired(self, now: datetime) -> None:
-        """Forget old sessions, tickets and the tokens of past months."""
+        """Forget old sessions, tickets and security events, and the tokens of past
+        months."""
         ...

@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import { control, subtle } from '../../shared/ui/styles';
+import { control, subtle } from '../ui/styles';
 import { periods, rangeOf, type Period, type Range } from './period';
 
 /** Filter on dates: a preset, or two days to choose. */
@@ -19,7 +19,7 @@ export default function PeriodFields({
   return (
     <>
       <select
-        aria-label={label ?? t('timeline.periodLabel')}
+        aria-label={label ?? t('period.label')}
         className={subtle}
         value={period}
         onChange={(event) => {
@@ -29,14 +29,14 @@ export default function PeriodFields({
       >
         {periods.map((key) => (
           <option key={key} value={key}>
-            {t(`timeline.period.${key}`)}
+            {t(`period.presets.${key}`)}
           </option>
         ))}
       </select>
       {period === 'custom' && (
         <>
           <label className="flex items-center gap-2 text-sm font-bold">
-            {t('timeline.from')}
+            {t('period.from')}
             <input
               type="date"
               className={control}
@@ -46,7 +46,7 @@ export default function PeriodFields({
             />
           </label>
           <label className="flex items-center gap-2 text-sm font-bold">
-            {t('timeline.to')}
+            {t('period.to')}
             <input
               type="date"
               className={control}
