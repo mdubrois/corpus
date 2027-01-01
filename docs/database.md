@@ -17,7 +17,7 @@ corpus uses one PostgreSQL database with four schemas, plus one table for the mi
 | `ops` | [`rate_limits`](#opsrate_limits) | Request counters |
 | `public` | [`schema_migrations`](#publicschema_migrations) | Migrations already applied |
 
-The schema is defined by the SQL files in `backend/app/adapters/outbound/postgres/migrations/`. `tables.py`, next to them, describes the same tables for queries only: it does not list constraints or indexes. This page reflects migration `0005_dotty`; update it with each new migration.
+The schema is defined by the SQL files in `backend/app/adapters/outbound/postgres/migrations/`. `tables.py`, next to them, describes the same tables for queries only: it does not list constraints or indexes. This page reflects migration `0007_security_events`; update it with each new migration.
 
 What a health record contains once decrypted is described in [Health data model](#health-data-model).
 
@@ -29,6 +29,7 @@ erDiagram
     "identity.accounts" ||--o{ "identity.consents" : "account_id"
     "identity.accounts" ||--o{ "identity.export_tickets" : "account_id"
     "identity.accounts" ||--o{ "identity.ai_usage" : "account_id"
+    "identity.accounts" |o--o{ "identity.security_events" : "account_id"
     "health.twins" ||--o{ "health.records" : "twin_id"
     "health.twins" ||--o| "health.trackers" : "twin_id"
     "health.twins" ||--o| "health.calendars" : "twin_id"
@@ -66,6 +67,15 @@ erDiagram
         date month PK
         bigint input_tokens
         bigint output_tokens
+    }
+    "identity.security_events" {
+        uuid id PK
+        bigint position
+        uuid account_id FK
+        date month
+        bytea once UK
+        integer key_version
+        bytea sealed
     }
     "health.twins" {
         uuid id PK
@@ -169,6 +179,22 @@ Tokens used by the AI, one row per account and month. The price is not here: Ope
 | `output_tokens` | `BIGINT` | Not null | Written by the models |
 
 Rows are readable, because totals of a month say nothing of someone's health. Those of past months are purged with the expired sessions.
+
+### `identity.security_events`
+
+What happened on each account, to understand an intrusion. The owner sees it in the settings, and the admins in the Admin page.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `id` | `UUID` | Primary key | Random |
+| `position` | `BIGINT` | Generated | Order of arrival |
+| `account_id` | `UUID` | References `identity.accounts (id)`, on delete cascade | Owner. Null for the deletion of an account, which does not say whose it was |
+| `month` | `DATE` | Not null | First day of the month, in UTC, to delete old events |
+| `once` | `BYTEA` | Unique | Keyed hash of the session and the kind, for events kept once per session |
+| `key_version` | `INTEGER` | Not null | Master key that encrypts `sealed` |
+| `sealed` | `BYTEA` | Not null | JSON with `kind`, `at`, `ip` and `device` |
+
+The time is encrypted because, compared with files or records, it could tell whose they are. A trigger refuses every update except a rotation of the master key. It protects from mistakes, not from someone who owns the database. Events are kept for 12 months at most, and purged with the expired sessions.
 
 ## Health
 
@@ -279,18 +305,21 @@ Created by the migration runner (`migrate.py`), not by a migration file. It has 
 | `document_chunks.blob` | AES-256-GCM | The twin's data key |
 | `graph` and `data` in the schema `dotty` | AES-256-GCM, by Dotty | Derived from the twin's data key |
 | `accounts.subject_hash` | HMAC-SHA-256 | Identity index key |
-| `sessions.token_hash`, `export_tickets.ticket_hash`, `rate_limits.key` | HMAC-SHA-256 | Session secret |
+| `security_events.sealed` | AES-256-GCM | Master key |
+| `sessions.token_hash`, `export_tickets.ticket_hash`, `security_events.once`, `rate_limits.key` | HMAC-SHA-256 | Session secret |
 
 - Encrypted values are stored as a 12-byte random nonce followed by the ciphertext and its authentication tag.
 - Each one is bound to its row id (and to the twin id for records), so a value copied to another row does not decrypt.
-- Rotating the master key rewrites `accounts.sealed` and `twins.wrapped_key` only. Records stay as they are, because their data keys do not change.
+- Rotating the master key rewrites `accounts.sealed`, `security_events.sealed` and `twins.wrapped_key` only. Records stay as they are, because their data keys do not change.
 
 ## Erasure
 
 Deleting an account takes two steps, health data first:
 
 1. Delete the `health.twins` row. Its records, tracker and calendar connections go with it (cascade), and so does the only copy of their key in the live database. The rows of `dotty.cooks` of this owner are deleted in the same transaction.
-2. Delete the `identity.accounts` row. Its sessions, consents, export tickets and counts of tokens go with it (cascade).
+2. Delete the `identity.accounts` row. Its sessions, consents, export tickets, counts of tokens and security events go with it (cascade).
+
+Then one row is added to `identity.security_events`, without account, IP address nor device: an account was deleted.
 
 `ops.rate_limits` is not linked to accounts: its rows expire on their own. See the [data inventory](data-inventory.md) for the purpose and retention of each field.
 

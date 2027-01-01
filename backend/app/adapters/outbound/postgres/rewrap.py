@@ -1,4 +1,4 @@
-"""Re-encrypt twin keys and accounts with the newest master key.
+"""Re-encrypt twin keys, accounts and security events with the newest master key.
 
     uv run python -m app.adapters.outbound.postgres.rewrap
 
@@ -17,11 +17,16 @@ from sqlalchemy import select, update
 # local imports
 from app.adapters.outbound.constants import (
     ACCOUNT_PURPOSE,
+    EVENT_PURPOSE,
     TWIN_KEY_PURPOSE,
 )
 from app.adapters.outbound.encryption import MasterKeys, Sealed
 from app.adapters.outbound.postgres.connection import create_engine
-from app.adapters.outbound.postgres.tables import accounts, twins
+from app.adapters.outbound.postgres.tables import (
+    accounts,
+    security_events,
+    twins,
+)
 
 
 async def rewrap(dsn: str, keys: MasterKeys) -> int:
@@ -31,6 +36,7 @@ async def rewrap(dsn: str, keys: MasterKeys) -> int:
     targets = (
         (twins, twins.c.wrapped_key, TWIN_KEY_PURPOSE),
         (accounts, accounts.c.sealed, ACCOUNT_PURPOSE),
+        (security_events, security_events.c.sealed, EVENT_PURPOSE),
     )
     for table, column, purpose in targets:
         outdated = table.c.key_version != keys.current_version

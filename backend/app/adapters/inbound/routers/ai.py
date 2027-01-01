@@ -10,8 +10,8 @@ from app.adapters.inbound.dependencies import (
     WRITE_LIMITS,
     CallerDep,
     ContainerDep,
-    actor,
     limit_by_account,
+    record_event,
 )
 from app.adapters.inbound.schemas import (
     AiKeyRequest,
@@ -19,7 +19,7 @@ from app.adapters.inbound.schemas import (
     AiSettingsResponse,
     AiUsageResponse,
 )
-from app.adapters.inbound.security import log_security
+from app.domain.security import SecurityEventKind
 
 router = APIRouter(prefix="/ai", tags=["ai"])
 _write = Depends(limit_by_account("write", WRITE_LIMITS))
@@ -44,7 +44,9 @@ async def save_ai_key(
 ) -> None:
     """Check a key with OpenRouter, then keep it encrypted."""
     await container.ai.save_key(caller.account, body.api_key.get_secret_value())
-    log_security(request, "ai_key_saved", actor=actor(container, caller.account.id))
+    await record_event(
+        request, container, SecurityEventKind.AI_KEY_SAVED, caller.account.id
+    )
 
 
 @router.delete("/key", status_code=status.HTTP_204_NO_CONTENT, dependencies=[_write])
@@ -53,7 +55,9 @@ async def delete_ai_key(
 ) -> None:
     """Forget the key. It still works at OpenRouter, until it is deleted there."""
     await container.ai.delete_key(caller.account)
-    log_security(request, "ai_key_deleted", actor=actor(container, caller.account.id))
+    await record_event(
+        request, container, SecurityEventKind.AI_KEY_DELETED, caller.account.id
+    )
 
 
 @router.put("/limit", status_code=status.HTTP_204_NO_CONTENT, dependencies=[_write])

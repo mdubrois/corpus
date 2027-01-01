@@ -1,21 +1,60 @@
-import { Trash2 } from 'lucide-react';
+import { History, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router';
 
 import type { User } from '../../shared/api/types';
 import { formatBytes, formatDate, formatNumber } from '../../shared/i18n/format';
 import Dialog from '../../shared/ui/Dialog';
 import { LoadError, Loading } from '../../shared/ui/States';
+import Tabs from '../../shared/ui/Tabs';
 import { danger, panel, sectionTitle, subtle } from '../../shared/ui/styles';
 import SensitiveError from '../auth/SensitiveError';
 import { useShell } from '../layout/shellContext';
-import { useDeleteUser, useUsers } from './useUsers';
+import UserEvents from './UserEvents';
+import { searchFor, useDeleteUser, useUsers } from './useUsers';
 
 const cell = 'px-3 py-3 whitespace-nowrap';
 const badge = 'rounded-full bg-lavender px-2 py-0.5 text-xs font-bold text-violet';
 
-/** For those who manage the site: every account with the space its data takes. */
+const EVENTS = 'security-events';
+
+/** For those who manage the site. The tab is in the URL, to link to it:
+ * /admin?tab=security-events. What is searched is not: it names people. */
 export default function AdminPage() {
+  const { t } = useTranslation();
+  const [params, setParams] = useSearchParams();
+  const [name, setName] = useState('');
+  const tab = params.get('tab') === EVENTS ? EVENTS : 'users';
+  const select = (chosen: typeof tab) =>
+    setParams((current) => {
+      if (chosen === EVENTS) current.set('tab', EVENTS);
+      else current.delete('tab');
+      return current;
+    });
+  return (
+    <Tabs
+      label={t('users.sections')}
+      tabs={{ users: t('users.title'), [EVENTS]: t('userEvents.title') }}
+      selected={tab}
+      onSelect={select}
+    >
+      {tab === EVENTS ? (
+        <UserEvents name={name} onName={setName} />
+      ) : (
+        <Users
+          onActivity={(user) => {
+            setName(searchFor(user));
+            select(EVENTS);
+          }}
+        />
+      )}
+    </Tabs>
+  );
+}
+
+/** Every account with the space its data takes. */
+function Users({ onActivity }: { onActivity: (user: User) => void }) {
   const { t } = useTranslation();
   const { notify } = useShell();
   const users = useUsers();
@@ -75,6 +114,15 @@ export default function AdminPage() {
                 <td className={cell}>{moment(user.created_at)}</td>
                 <td className={cell}>{moment(user.last_sign_in_at)}</td>
                 <td className={`${cell} text-end`}>
+                  <button
+                    type="button"
+                    className={`me-2 ${subtle}`}
+                    aria-label={t('users.activityOf', { name: user.name })}
+                    onClick={() => onActivity(user)}
+                  >
+                    <History size={16} aria-hidden="true" />
+                    {t('users.activity')}
+                  </button>
                   {/* Their own account is deleted in the settings. */}
                   {!user.is_self && (
                     <button

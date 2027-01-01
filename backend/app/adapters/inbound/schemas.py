@@ -44,6 +44,7 @@ from app.domain.records import (
     Sport,
     StressLevel,
 )
+from app.domain.security import EventColumn, EventFilter, EventOrder, SecurityEventKind
 
 
 class Request(BaseModel):
@@ -182,6 +183,84 @@ class StorageResponse(Response):
     records: int = Field(description="Entries, imported data and connections.")
     search_index: int = Field(description="To search the text of documents.")
     investigations: int = Field(description="What the agent keeps of them.")
+
+
+class SecurityEventResponse(Response):
+    """Something that happened on the account of the caller."""
+
+    id: UUID
+    kind: SecurityEventKind
+    at: datetime
+    ip: str | None
+    device: str | None = Field(description="Browser and system.")
+
+
+class SecurityEventPageResponse(Response):
+    items: list[SecurityEventResponse]
+    total: int
+
+
+class EventOrderRequest(Request):
+    """How to sort events."""
+
+    sort: EventColumn = EventColumn.DATE
+    descending: bool = True
+    kind_order: list[SecurityEventKind] = Field(
+        default_factory=list,
+        max_length=len(SecurityEventKind),
+        description="Kinds in the order of their names in the language shown, to sort "
+        "by event.",
+    )
+
+    def order(self) -> EventOrder:
+        return EventOrder(self.sort, self.descending, tuple(self.kind_order))
+
+
+class EventPageRequest(EventOrderRequest):
+    limit: int = Field(default=20, ge=1, le=50)
+    offset: int = Field(default=0, ge=0, le=100_000)
+
+
+class EventFilterRequest(EventOrderRequest):
+    """Filters of the events, for an admin. In a body because names and email addresses
+    must not end up in logs."""
+
+    name: Annotated[
+        str, StringConstraints(strip_whitespace=True, max_length=MAX_NAME)
+    ] = Field(
+        default="",
+        description="Words of the name or of the email address of the user. Case and "
+        "accents are ignored.",
+    )
+    kind: SecurityEventKind | None = None
+    start: AwareDatetime | None = Field(default=None, description="Included.")
+    end: AwareDatetime | None = Field(default=None, description="Included.")
+
+    def filter(self) -> EventFilter:
+        return EventFilter(self.name, self.kind, self.start, self.end)
+
+
+class EventSearchRequest(EventFilterRequest, EventPageRequest):
+    """A page of them."""
+
+
+class EventUserResponse(Response):
+    """Whose event it is."""
+
+    id: UUID
+    name: str
+    email: str | None
+
+
+class UserEventResponse(SecurityEventResponse):
+    """An event, for an admin."""
+
+    user: EventUserResponse | None = Field(description="None once deleted.")
+
+
+class UserEventPageResponse(Response):
+    items: list[UserEventResponse]
+    total: int
 
 
 class UserResponse(Response):

@@ -10,7 +10,9 @@ import { useAuthConfig, useDevSignIn, useSession } from './useSession';
 
 /** Only pages of this app: the same rule as the backend. */
 function safeNext(next: string | null): string {
-  return next && /^\/[a-z-]*(\?settings=[a-z]+)?$/.test(next) ? next : '/';
+  return next && /^\/[a-z-]*(\?settings=[a-z]+|\?tab=[a-z-]+(&settings=[a-z]+)?)?$/.test(next)
+    ? next
+    : '/';
 }
 
 export default function LoginPage() {

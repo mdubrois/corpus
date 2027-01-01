@@ -66,6 +66,18 @@ ai_usage = Table(
     Column("output_tokens", BigInteger),
     schema="identity",
 )
+security_events = Table(
+    "security_events",
+    metadata,
+    Column("id", _uuid, primary_key=True),
+    Column("position", BigInteger),
+    Column("account_id", _uuid),
+    Column("month", Date),
+    Column("once", LargeBinary),
+    Column("key_version", Integer),
+    Column("sealed", LargeBinary),
+    schema="identity",
+)
 twins = Table(
     "twins",
     metadata,

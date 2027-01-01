@@ -15,10 +15,12 @@ from app.adapters.inbound.dependencies import (
     SIGN_IN_LIMITS,
     ContainerDep,
     limit_by_ip,
+    log_event,
+    record_event,
 )
 from app.adapters.inbound.schemas import AuthConfigResponse, DevSignInRequest
-from app.adapters.inbound.security import log_security
 from app.domain.errors import DomainError, InvalidCredential
+from app.domain.security import SecurityEventKind
 
 router = APIRouter(tags=["public"])
 _limited = Depends(limit_by_ip("sign-in", SIGN_IN_LIMITS))
@@ -54,7 +56,11 @@ async def start_google_sign_in(
     container: ContainerDep,
     next_path: Annotated[
         str,
-        Query(alias="next", max_length=40, pattern=r"^/[a-z-]*(\?settings=[a-z]+)?$"),
+        Query(
+            alias="next",
+            max_length=60,
+            pattern=r"^/[a-z-]*(\?settings=[a-z]+|\?tab=[a-z-]+(&settings=[a-z]+)?)?$",
+        ),
     ] = "/",
 ) -> RedirectResponse:
     """Send the browser to Google. ``next`` can only be a page of this app."""
@@ -83,18 +89,20 @@ async def finish_google_sign_in(
             raise InvalidCredential("sign_in_failed")
         if not hmac.compare_digest(state.encode(), attempt.state.encode()):
             raise InvalidCredential("sign_in_failed")
-        token = await container.accounts.finish_sign_in(code, attempt)
+        opened = await container.accounts.finish_sign_in(code, attempt)
     except DomainError as error:
-        log_security(request, "sign_in_failed", reason=error.code)
+        log_event(request, container, "sign_in_failed", reason=error.code)
         target = "/login?" + urlencode({"error": error.code})
         response = RedirectResponse(target, status_code=status.HTTP_303_SEE_OTHER)
     else:
         await _drop_previous_session(request, container)
-        log_security(request, "sign_in")
+        await record_event(
+            request, container, SecurityEventKind.SIGN_IN, opened.account_id
+        )
         response = RedirectResponse(
             attempt.next_path, status_code=status.HTTP_303_SEE_OTHER
         )
-        container.cookies.set_session(response, token)
+        container.cookies.set_session(response, opened.token)
     container.cookies.clear_attempt(response)
     return response
 
@@ -109,10 +117,16 @@ async def sign_in_for_development(
     container: ContainerDep,
 ) -> None:
     """Sign in with just a name. Only when AUTH_DEV_LOGIN is set, never on Vercel."""
-    token = await container.accounts.sign_in_for_development(body.name)
+    opened = await container.accounts.sign_in_for_development(body.name)
     await _drop_previous_session(request, container)
-    log_security(request, "sign_in", reason="development")
-    container.cookies.set_session(response, token)
+    await record_event(
+        request,
+        container,
+        SecurityEventKind.SIGN_IN,
+        opened.account_id,
+        reason="development",
+    )
+    container.cookies.set_session(response, opened.token)
 
 
 async def _drop_previous_session(request: Request, container: ContainerDep) -> None:

@@ -107,11 +107,12 @@ def log_security(
     event: str,
     *,
     actor: str | None = None,
+    ip: str | None = None,
     reason: str | None = None,
     target: str | None = None,
 ) -> None:
-    """One JSON line per security event. ``actor`` must already be a keyed hash, and so
-    must ``target``: the account an admin acted on."""
+    """One JSON line per security event. ``actor``, ``ip`` and ``target`` (the account
+    an admin acted on) must already be keyed hashes."""
     security_logger.info(
         json.dumps(
             {
@@ -119,6 +120,7 @@ def log_security(
                 "at": datetime.now(UTC).isoformat(),
                 "correlation_id": request.state.correlation_id,
                 "actor": actor,
+                "ip": ip,
                 "reason": reason,
                 "target": target,
             }

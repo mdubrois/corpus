@@ -14,7 +14,7 @@ import type {
   EntrySearch,
   PlacedEntry,
 } from '../../shared/api/types';
-import { toLimits, type Range } from '../timeline/period';
+import { toLimits, type Range } from '../../shared/period/period';
 import { entryDate } from './entryDate';
 
 /** Largest page the API accepts. */

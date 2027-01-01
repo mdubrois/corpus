@@ -2,7 +2,7 @@
 
 # system imports
 import hmac
-from collections.abc import Callable, Coroutine
+from collections.abc import Awaitable, Callable, Coroutine
 from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import timedelta
@@ -14,7 +14,7 @@ from typing import Annotated, Any, Literal
 from fastapi import Depends, Header, Request
 
 # local imports
-from app.adapters.inbound.security import Cookies, log_security
+from app.adapters.inbound.security import Cookies, log_exception, log_security
 from app.adapters.outbound.agent.answer import ClaudeAnswerWriter
 from app.adapters.outbound.agent.appointments import (
     ClaudeAppointmentCategorizer,
@@ -74,12 +74,14 @@ from app.application.ports.investigation import Investigator
 from app.application.ports.search import AnswerWriter, Embedder, QueryExpander
 from app.application.ports.system import Clock, Limit, RateLimiter, Secrets
 from app.application.ports.trackers import OAuthTrackerSource, TrackerSource
+from app.application.security_log import SecurityLog
 from app.application.storage import StorageService
 from app.application.trackers import TrackerService
 from app.application.twin import TwinService
 from app.config import Settings
-from app.domain.account import Account, ConsentPurpose
+from app.domain.account import Account, ConsentPurpose, Session
 from app.domain.errors import InvalidCredential, NotAllowed, RateLimited
+from app.domain.security import SecurityEventKind
 
 CALLBACK_PATH = "/api/auth/google/callback"
 CALENDAR_PAGE = "/google-calendar"
@@ -142,6 +144,7 @@ class Container:
     clock: Clock
     secrets: Secrets
     ai: AiService
+    security_log: SecurityLog
 
     def agent_mode(self, account: Account) -> AgentMode:
         """What answers this user."""
@@ -280,6 +283,7 @@ def build_container(settings: Settings, overrides: Overrides) -> Container:
             rates=overrides.rates or EcbRates(clock),
             clock=clock,
         ),
+        security_log=SecurityLog(identities=identities, clock=clock, secrets=secrets),
     )
 
 
@@ -387,15 +391,91 @@ def actor(container: Container, account_id: str) -> str:
     return container.secrets.digest("log", account_id).hex()[:16]
 
 
+def log_event(
+    request: Request,
+    container: Container,
+    event: str,
+    account_id: str | None = None,
+    *,
+    reason: str | None = None,
+    target_id: str | None = None,
+) -> None:
+    """A line in the logs of the server, where accounts and addresses are hashed."""
+    ip = container.secrets.digest("log-ip", _client_ip(request, container))
+    log_security(
+        request,
+        event,
+        actor=actor(container, account_id) if account_id else None,
+        ip=ip.hex()[:16],
+        reason=reason,
+        target=actor(container, target_id) if target_id else None,
+    )
+
+
+async def record_event(
+    request: Request,
+    container: Container,
+    kind: SecurityEventKind,
+    account_id: str,
+    *,
+    reason: str | None = None,
+    target_id: str | None = None,
+    once_in: Session | None = None,
+) -> None:
+    """The same line, and an event that the owner of the account can see."""
+    log_event(request, container, kind, account_id, reason=reason, target_id=target_id)
+    await _keep(
+        request,
+        container.security_log.record(
+            account_id,
+            kind,
+            ip=_client_ip(request, container),
+            user_agent=request.headers.get("user-agent", ""),
+            once_in=once_in,
+        ),
+    )
+
+
+async def record_erasure(request: Request, container: Container) -> None:
+    """Keep that an account was deleted, once its own events are gone."""
+    await _keep(request, container.security_log.record_erasure())
+
+
+async def _keep(request: Request, writing: Awaitable[None]) -> None:
+    """What the user asked for is already done: a failure to write it down must not say
+    otherwise. The line in the logs of the server remains."""
+    try:
+        await writing
+    except Exception as error:
+        log_exception(request, error)
+
+
 async def current_caller(request: Request, container: ContainerDep) -> SignedIn:
     """Deny by default: every router that is not public depends on this."""
     token = request.cookies.get(container.cookies.session_name)
     if not token:
         raise InvalidCredential("authentication_required")
-    return await container.accounts.authenticate(token)
+    try:
+        return await container.accounts.authenticate(token)
+    except InvalidCredential:
+        log_event(request, container, "session_refused")
+        raise
 
 
 CallerDep = Annotated[SignedIn, Depends(current_caller)]
+
+
+async def _deny(
+    request: Request, container: Container, caller: SignedIn, reason: str
+) -> None:
+    await record_event(
+        request,
+        container,
+        SecurityEventKind.PERMISSION_DENIED,
+        caller.account.id,
+        reason=reason,
+        once_in=caller.session,
+    )
 
 
 async def check_csrf(
@@ -409,12 +489,7 @@ async def check_csrf(
         return
     expected = container.accounts.csrf_token(caller.session)
     if not hmac.compare_digest(x_csrf_token.encode(), expected.encode()):
-        log_security(
-            request,
-            "permission_denied",
-            actor=actor(container, caller.account.id),
-            reason="csrf",
-        )
+        await _deny(request, container, caller, "csrf")
         raise NotAllowed("bad_csrf_token")
 
 
@@ -423,12 +498,7 @@ async def require_admin(
 ) -> None:
     """For every route of the admin. Checked on each request, like the allowlist."""
     if not container.accounts.is_admin(caller.account):
-        log_security(
-            request,
-            "permission_denied",
-            actor=actor(container, caller.account.id),
-            reason="admin",
-        )
+        await _deny(request, container, caller, "admin")
         raise NotAllowed("admin_required")
 
 
@@ -481,24 +551,42 @@ ADMIN_LIMITS = (Limit(30, _MINUTE), Limit(500, _DAY))
 """Lists of users: each one measures the data of many."""
 SENSITIVE_LIMITS = (Limit(5, _HOUR), Limit(20, _DAY))
 
+MAX_EXPORTED_EVENTS = 10_000
+"""In one answer: Vercel refuses those over 4.5 MB."""
+
 Dependency = Callable[..., Coroutine[Any, Any, None]]
 
 
 async def _hit(
-    request: Request, container: Container, key: str, limits: tuple[Limit, ...]
+    request: Request,
+    container: Container,
+    name: str,
+    limits: tuple[Limit, ...],
+    caller: SignedIn | None = None,
 ) -> None:
-    digest = container.secrets.digest("rate-limit", key)
+    """Count one use, by account if there is a caller, else by address."""
+    who = caller.account.id if caller else _client_ip(request, container)
+    digest = container.secrets.digest("rate-limit", f"{name}:{who}")
     wait = await container.limiter.hit(digest, limits, container.clock.now())
     if wait:
-        log_security(request, "rate_limited", actor=digest.hex()[:16])
+        kind = SecurityEventKind.RATE_LIMITED
+        if caller:
+            await record_event(
+                request,
+                container,
+                kind,
+                caller.account.id,
+                reason=name,
+                once_in=caller.session,
+            )
+        else:
+            log_event(request, container, kind, reason=name)
         raise RateLimited(wait)
 
 
 def limit_by_ip(name: str, limits: tuple[Limit, ...]) -> Dependency:
     async def dependency(request: Request, container: ContainerDep) -> None:
-        await _hit(
-            request, container, f"{name}:{_client_ip(request, container)}", limits
-        )
+        await _hit(request, container, name, limits)
 
     return dependency
 
@@ -507,7 +595,7 @@ def limit_by_account(name: str, limits: tuple[Limit, ...]) -> Dependency:
     async def dependency(
         request: Request, container: ContainerDep, caller: CallerDep
     ) -> None:
-        await _hit(request, container, f"{name}:{caller.account.id}", limits)
+        await _hit(request, container, name, limits, caller)
 
     return dependency
 
@@ -520,7 +608,7 @@ async def check_limit(
     limits: tuple[Limit, ...],
 ) -> None:
     """Like ``limit_by_account``, for what only the body of a request tells."""
-    await _hit(request, container, f"{name}:{caller.account.id}", limits)
+    await _hit(request, container, name, limits, caller)
 
 
 def _client_ip(request: Request, container: Container) -> str:

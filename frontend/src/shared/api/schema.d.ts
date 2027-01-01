@@ -165,6 +165,67 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/sessions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Sign Out Everywhere
+     * @description End every session of the caller, this one included. Needs no recent sign-in:
+     *     nothing must slow down someone who throws an intruder out.
+     */
+    delete: operations['sign_out_everywhere_api_sessions_delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/security-events/search': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Search Own Events
+     * @description What happened on the account of the caller.
+     */
+    post: operations['search_own_events_api_security_events_search_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/security-events/export': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Export Own Events
+     * @description All of them at once, for a file. Needs a recent sign-in.
+     */
+    post: operations['export_own_events_api_security_events_export_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/consents': {
     parameters: {
       query?: never;
@@ -1004,6 +1065,46 @@ export interface paths {
     get: operations['users_api_admin_users_get'];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/admin/security-events/search': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Search Security Events
+     * @description What happened on the accounts.
+     */
+    post: operations['search_security_events_api_admin_security_events_search_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/admin/security-events/export': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Export Security Events
+     * @description All those that match at once, for a file. Needs a recent sign-in.
+     */
+    post: operations['export_security_events_api_admin_security_events_export_post'];
     delete?: never;
     options?: never;
     head?: never;
@@ -2497,6 +2598,151 @@ export interface components {
     ErrorResponse: {
       error: components['schemas']['ErrorBody'];
     };
+    /**
+     * EventColumn
+     * @description What events can be sorted by.
+     * @enum {string}
+     */
+    EventColumn: 'event' | 'user' | 'device' | 'date';
+    /**
+     * EventFilterRequest
+     * @description Filters of the events, for an admin. In a body because names and email addresses
+     *     must not end up in logs.
+     */
+    EventFilterRequest: {
+      /** @default date */
+      sort: components['schemas']['EventColumn'];
+      /**
+       * Descending
+       * @default true
+       */
+      descending: boolean;
+      /**
+       * Kind Order
+       * @description Kinds in the order of their names in the language shown, to sort by event.
+       */
+      kind_order?: components['schemas']['SecurityEventKind'][];
+      /**
+       * Name
+       * @description Words of the name or of the email address of the user. Case and accents are ignored.
+       * @default
+       */
+      name: string;
+      kind?: components['schemas']['SecurityEventKind'] | null;
+      /**
+       * Start
+       * @description Included.
+       */
+      start?: string | null;
+      /**
+       * End
+       * @description Included.
+       */
+      end?: string | null;
+    };
+    /**
+     * EventOrderRequest
+     * @description How to sort events.
+     */
+    EventOrderRequest: {
+      /** @default date */
+      sort: components['schemas']['EventColumn'];
+      /**
+       * Descending
+       * @default true
+       */
+      descending: boolean;
+      /**
+       * Kind Order
+       * @description Kinds in the order of their names in the language shown, to sort by event.
+       */
+      kind_order?: components['schemas']['SecurityEventKind'][];
+    };
+    /** EventPageRequest */
+    EventPageRequest: {
+      /** @default date */
+      sort: components['schemas']['EventColumn'];
+      /**
+       * Descending
+       * @default true
+       */
+      descending: boolean;
+      /**
+       * Kind Order
+       * @description Kinds in the order of their names in the language shown, to sort by event.
+       */
+      kind_order?: components['schemas']['SecurityEventKind'][];
+      /**
+       * Limit
+       * @default 20
+       */
+      limit: number;
+      /**
+       * Offset
+       * @default 0
+       */
+      offset: number;
+    };
+    /**
+     * EventSearchRequest
+     * @description A page of them.
+     */
+    EventSearchRequest: {
+      /** @default date */
+      sort: components['schemas']['EventColumn'];
+      /**
+       * Descending
+       * @default true
+       */
+      descending: boolean;
+      /**
+       * Kind Order
+       * @description Kinds in the order of their names in the language shown, to sort by event.
+       */
+      kind_order?: components['schemas']['SecurityEventKind'][];
+      /**
+       * Limit
+       * @default 20
+       */
+      limit: number;
+      /**
+       * Offset
+       * @default 0
+       */
+      offset: number;
+      /**
+       * Name
+       * @description Words of the name or of the email address of the user. Case and accents are ignored.
+       * @default
+       */
+      name: string;
+      kind?: components['schemas']['SecurityEventKind'] | null;
+      /**
+       * Start
+       * @description Included.
+       */
+      start?: string | null;
+      /**
+       * End
+       * @description Included.
+       */
+      end?: string | null;
+    };
+    /**
+     * EventUserResponse
+     * @description Whose event it is.
+     */
+    EventUserResponse: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+      /** Email */
+      email: string | null;
+    };
     /** ExploreRequest */
     ExploreRequest: {
       /** Turn Id */
@@ -3239,6 +3485,66 @@ export interface components {
         [key: string]: number;
       };
     };
+    /**
+     * SecurityEventKind
+     * @description What is kept, and shown to the owner of the account.
+     * @enum {string}
+     */
+    SecurityEventKind:
+      | 'sign_in'
+      | 'sign_out'
+      | 'sign_out_everywhere'
+      | 'consent_granted'
+      | 'consent_withdrawn'
+      | 'documents_opened'
+      | 'export_requested'
+      | 'export_downloaded'
+      | 'tracker_connected'
+      | 'tracker_disconnected'
+      | 'tracker_data_deleted'
+      | 'calendar_connected'
+      | 'calendar_disconnected'
+      | 'ai_key_saved'
+      | 'ai_key_deleted'
+      | 'events_exported'
+      | 'permission_denied'
+      | 'rate_limited'
+      | 'admin_users_listed'
+      | 'admin_events_opened'
+      | 'admin_events_exported'
+      | 'account_deleted_by_admin'
+      | 'account_deleted';
+    /** SecurityEventPageResponse */
+    SecurityEventPageResponse: {
+      /** Items */
+      items: components['schemas']['SecurityEventResponse'][];
+      /** Total */
+      total: number;
+    };
+    /**
+     * SecurityEventResponse
+     * @description Something that happened on the account of the caller.
+     */
+    SecurityEventResponse: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      kind: components['schemas']['SecurityEventKind'];
+      /**
+       * At
+       * Format: date-time
+       */
+      at: string;
+      /** Ip */
+      ip: string | null;
+      /**
+       * Device
+       * @description Browser and system.
+       */
+      device: string | null;
+    };
     /** SessionResponse */
     SessionResponse: {
       /** Name */
@@ -3578,6 +3884,39 @@ export interface components {
      * @enum {string}
      */
     UnitSystem: 'metric' | 'imperial';
+    /** UserEventPageResponse */
+    UserEventPageResponse: {
+      /** Items */
+      items: components['schemas']['UserEventResponse'][];
+      /** Total */
+      total: number;
+    };
+    /**
+     * UserEventResponse
+     * @description An event, for an admin.
+     */
+    UserEventResponse: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      kind: components['schemas']['SecurityEventKind'];
+      /**
+       * At
+       * Format: date-time
+       */
+      at: string;
+      /** Ip */
+      ip: string | null;
+      /**
+       * Device
+       * @description Browser and system.
+       */
+      device: string | null;
+      /** @description None once deleted. */
+      user: components['schemas']['EventUserResponse'] | null;
+    };
     /** UserPageResponse */
     UserPageResponse: {
       /** Items */
@@ -4340,6 +4679,267 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  sign_out_everywhere_api_sessions_delete: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  search_own_events_api_security_events_search_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['EventPageRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SecurityEventPageResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  export_own_events_api_security_events_export_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['EventOrderRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SecurityEventPageResponse'];
+        };
       };
       /** @description Unauthorized */
       401: {
@@ -8946,6 +9546,184 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['UserPageResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  search_security_events_api_admin_security_events_search_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['EventSearchRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UserEventPageResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  export_security_events_api_admin_security_events_export_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['EventFilterRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UserEventPageResponse'];
         };
       };
       /** @description Unauthorized */

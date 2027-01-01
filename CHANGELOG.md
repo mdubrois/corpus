@@ -4,6 +4,10 @@
 
 ### Added
 
+- See the security events of every account in a new tab of the Admin page (`/admin?tab=security-events`): filter them by user, event and date, sort them by column, and export them as CSV
+- See the activity of your account in the settings: sign-ins, documents opened, exports, connections and other important actions, with the device, the IP address and the date. Sort it by column and export it as CSV
+- Sign out all your devices at once, in the new Activity section of the settings
+- Keep the security events encrypted, for 12 months at most, and delete them with the account
 - Manage the accounts in the new Admin page, only for the admins listed in `AUTH_ADMIN_EMAILS`: storage, number of documents, creation, last sign-in, and deletion
 - See in the settings the space that your data takes, by type, and how much is left for documents
 - Choose the currency of prices in the settings: euros or US dollars
@@ -26,6 +30,7 @@
 
 ### Changed
 
+- Show in the server logs which account signs in and which sessions are refused, with the account and the IP address hashed
 - Improve the consents description
 - The AI no longer uses the OpenRouter key of the server (`OPENROUTER_API_KEY`): each user must save their own in the settings
 - Replace the logo with the new Corpus icon on the sign-in page, in the left menu, in the browser tab and on the iOS home screen

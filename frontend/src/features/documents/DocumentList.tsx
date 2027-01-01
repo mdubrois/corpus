@@ -3,17 +3,18 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { DocumentEntry, MimeType } from '../../shared/api/types';
+import PeriodFields from '../../shared/period/PeriodFields';
+import { usePeriod } from '../../shared/period/usePeriod';
+import SearchInput from '../../shared/ui/SearchInput';
 import { FormError, Loading } from '../../shared/ui/States';
 import { useDebounced } from '../../shared/ui/useDebounced';
-import { control, primary, subtle } from '../../shared/ui/styles';
+import { primary, subtle } from '../../shared/ui/styles';
 import { useSession } from '../auth/useSession';
 import ConsentCard from '../consent/ConsentCard';
 import { formatEntryDate } from '../entries/entryDate';
 import { useAppointments, useConditions } from '../entries/useEntries';
 import { useEntryText } from '../entries/useEntryText';
 import EntryRow from '../timeline/EntryRow';
-import type { Period, Range } from '../timeline/period';
-import PeriodFields from '../timeline/PeriodFields';
 import { extensions } from './documentType';
 import { filterDocuments } from './filter';
 import SearchAnswer, { SearchProgress } from './SearchAnswer';
@@ -39,8 +40,7 @@ export default function DocumentList({ documents }: { documents: DocumentEntry[]
   const consented = Boolean(session?.consents.ai_analysis);
   const ai = aiChosen && hasAi && consented;
   const words = ai ? question : typed;
-  const [period, setPeriod] = useState<Period>('all');
-  const [range, setRange] = useState<Range>({ from: '', to: '' });
+  const dates = usePeriod();
   const [condition, setCondition] = useState('');
   const [appointment, setAppointment] = useState('');
   const [mimeType, setMimeType] = useState('');
@@ -92,7 +92,7 @@ export default function DocumentList({ documents }: { documents: DocumentEntry[]
   // What the other filters keep: the search looks in these only.
   const filter = {
     name: '',
-    range,
+    range: dates.range,
     conditionId: conditionId ?? null,
     appointmentId: appointmentId ?? null,
     mimeType: (type ?? null) as MimeType | null,
@@ -134,16 +134,12 @@ export default function DocumentList({ documents }: { documents: DocumentEntry[]
             setQuestion(name.trim());
           }}
         >
-          <input
-            type="search"
-            enterKeyHint="search"
-            aria-label={t('documents.filter.search')}
+          <SearchInput
+            label={t('documents.filter.search')}
             placeholder={t(ai ? 'documents.ai.placeholder' : 'documents.filter.search')}
-            className={`${control} min-w-0 flex-1`}
-            maxLength={200}
-            autoComplete="off"
+            className="min-w-0 flex-1"
             value={name}
-            onChange={(event) => setName(event.target.value)}
+            onChange={setName}
           />
           {hasAi && (
             <button
@@ -166,15 +162,7 @@ export default function DocumentList({ documents }: { documents: DocumentEntry[]
           </div>
         )}
         <div className="flex flex-wrap items-end gap-2">
-          <PeriodFields
-            label={t('documents.filter.added')}
-            period={period}
-            range={range}
-            onChange={(chosen, days) => {
-              setPeriod(chosen);
-              setRange(days);
-            }}
-          />
+          <PeriodFields label={t('documents.filter.added')} {...dates} />
           {selects.map(
             ({ label, any, chosen, choose, options }) =>
               options.length > 0 && (

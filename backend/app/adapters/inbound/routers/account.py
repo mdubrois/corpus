@@ -1,8 +1,9 @@
-"""Session, consents, storage, export and erasure. Works without the storage consent,
-so that withdrawing it never blocks access to one's own data."""
+"""Session, security events, consents, storage, export and erasure. Works without the
+storage consent, so that withdrawing it never blocks access to one's own data."""
 
 # system imports
 from typing import Annotated
+from uuid import UUID
 
 # third-party imports
 from fastapi import APIRouter, Depends, Path, Request, Response, status
@@ -10,24 +11,31 @@ from fastapi.responses import StreamingResponse
 
 # local imports
 from app.adapters.inbound.dependencies import (
+    MAX_EXPORTED_EVENTS,
     PICTURE_LIMITS,
     SENSITIVE_LIMITS,
     WRITE_LIMITS,
     CallerDep,
     ContainerDep,
-    actor,
     limit_by_account,
+    log_event,
+    record_erasure,
+    record_event,
 )
 from app.adapters.inbound.schemas import (
     ConsentRequest,
     ConsentsResponse,
+    EventOrderRequest,
+    EventPageRequest,
     ExportResponse,
     PreferencesRequest,
+    SecurityEventPageResponse,
+    SecurityEventResponse,
     SessionResponse,
     StorageResponse,
 )
-from app.adapters.inbound.security import log_security
 from app.domain.account import CONSENT_TEXT_VERSION, ConsentPurpose
+from app.domain.security import SecurityEvent, SecurityEventKind
 
 router = APIRouter(tags=["account"])
 
@@ -100,7 +108,83 @@ async def sign_out(
     """Invalidate the session server-side, then drop the cookie."""
     await container.accounts.sign_out(request.cookies[container.cookies.session_name])
     container.cookies.clear_session(response)
-    log_security(request, "sign_out", actor=actor(container, caller.account.id))
+    await record_event(
+        request, container, SecurityEventKind.SIGN_OUT, caller.account.id
+    )
+
+
+@router.delete(
+    "/sessions",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(limit_by_account("write", WRITE_LIMITS))],
+)
+async def sign_out_everywhere(
+    request: Request, response: Response, caller: CallerDep, container: ContainerDep
+) -> None:
+    """End every session of the caller, this one included. Needs no recent sign-in:
+    nothing must slow down someone who throws an intruder out."""
+    await container.accounts.sign_out_everywhere(caller.account)
+    container.cookies.clear_session(response)
+    await record_event(
+        request,
+        container,
+        SecurityEventKind.SIGN_OUT_EVERYWHERE,
+        caller.account.id,
+    )
+
+
+@router.post(
+    "/security-events/search",
+    response_model=SecurityEventPageResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def search_own_events(
+    body: EventPageRequest, caller: CallerDep, container: ContainerDep
+) -> SecurityEventPageResponse:
+    """What happened on the account of the caller."""
+    page = await container.security_log.own_events(
+        caller.account, body.order(), body.limit, body.offset
+    )
+    return _to_page(*page)
+
+
+@router.post(
+    "/security-events/export",
+    response_model=SecurityEventPageResponse,
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(limit_by_account("events-export", SENSITIVE_LIMITS))],
+)
+async def export_own_events(
+    body: EventOrderRequest,
+    request: Request,
+    caller: CallerDep,
+    container: ContainerDep,
+) -> SecurityEventPageResponse:
+    """All of them at once, for a file. Needs a recent sign-in."""
+    container.accounts.require_recent_sign_in(caller.session)
+    await record_event(
+        request, container, SecurityEventKind.EVENTS_EXPORTED, caller.account.id
+    )
+    page = await container.security_log.own_events(
+        caller.account, body.order(), MAX_EXPORTED_EVENTS, 0
+    )
+    return _to_page(*page)
+
+
+def _to_page(events: list[SecurityEvent], total: int) -> SecurityEventPageResponse:
+    return SecurityEventPageResponse(
+        items=[
+            SecurityEventResponse(
+                id=UUID(event.id),
+                kind=event.kind,
+                at=event.at,
+                ip=event.ip,
+                device=event.device,
+            )
+            for event in events
+        ],
+        total=total,
+    )
 
 
 @router.post(
@@ -115,10 +199,13 @@ async def record_consent(
     await container.accounts.record_consent(
         caller.account, body.purpose, body.granted, body.version
     )
-    log_security(
+    await record_event(
         request,
-        "consent_granted" if body.granted else "consent_withdrawn",
-        actor=actor(container, caller.account.id),
+        container,
+        SecurityEventKind.CONSENT_GRANTED
+        if body.granted
+        else SecurityEventKind.CONSENT_WITHDRAWN,
+        caller.account.id,
         reason=body.purpose.value,
     )
 
@@ -148,7 +235,9 @@ async def request_export(
 ) -> ExportResponse:
     """Create a single-use download link. Needs a recent sign-in."""
     ticket = await container.exports.request(caller)
-    log_security(request, "export_requested", actor=actor(container, caller.account.id))
+    await record_event(
+        request, container, SecurityEventKind.EXPORT_REQUESTED, caller.account.id
+    )
     return ExportResponse(url=f"/api/exports/{ticket}")
 
 
@@ -166,8 +255,8 @@ async def download_export(
 ) -> Response:
     """Consume the link and send the archive while it is built."""
     archive = await container.exports.download(caller, ticket)
-    log_security(
-        request, "export_downloaded", actor=actor(container, caller.account.id)
+    await record_event(
+        request, container, SecurityEventKind.EXPORT_DOWNLOADED, caller.account.id
     )
     return StreamingResponse(
         archive,
@@ -187,4 +276,5 @@ async def delete_account(
     """Erase the health data, then the identity. Needs a recent sign-in."""
     await container.erasure.erase(caller, caller.account)
     container.cookies.clear_session(response)
-    log_security(request, "account_deleted", actor=actor(container, caller.account.id))
+    log_event(request, container, SecurityEventKind.ACCOUNT_DELETED, caller.account.id)
+    await record_erasure(request, container)

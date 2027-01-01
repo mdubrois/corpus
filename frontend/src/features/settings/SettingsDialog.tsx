@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import {
   Download,
   HardDrive,
+  History,
   LogOut,
   Palette,
   ShieldCheck,
@@ -37,6 +38,7 @@ import Avatar from '../preferences/Avatar';
 import GarminCard from '../trackers/GarminCard';
 import OuraCard from '../trackers/OuraCard';
 import WithingsCard from '../trackers/WithingsCard';
+import ActivitySection from './ActivitySection';
 import StorageSection from './StorageSection';
 
 const sections = {
@@ -47,6 +49,7 @@ const sections = {
   storage: HardDrive,
   export: Download,
   consents: ShieldCheck,
+  activity: History,
   delete: Trash2,
 } as const;
 type SectionName = keyof typeof sections;
@@ -119,6 +122,7 @@ export default function SettingsDialog({
               <ConsentCard purpose="ai_analysis" granted={session.consents.ai_analysis} />
             </>
           )}
+          {section === 'activity' && <ActivitySection />}
           {section === 'delete' && <DeleteSection />}
           <p className="pt-2 text-xs text-muted">{t('settings.version')}</p>
         </section>

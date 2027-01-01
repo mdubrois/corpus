@@ -60,6 +60,7 @@
       "storage": "Stockage",
       "export": "Export",
       "consents": "Consentements",
+      "activity": "Activité",
       "delete": "Suppression"
     }
   },
@@ -683,8 +684,11 @@
     "searchName": "Rechercher par nom",
     "condition": "Liées à une maladie",
     "anyCondition": "Toutes les maladies",
-    "periodLabel": "Période",
-    "period": {
+    "noMatch": "Aucun événement ne correspond à ces filtres."
+  },
+  "period": {
+    "label": "Période",
+    "presets": {
       "all": "Toutes les dates",
       "week": "7 derniers jours",
       "month": "Dernier mois",
@@ -693,8 +697,7 @@
       "custom": "Choisir les dates"
     },
     "from": "Du",
-    "to": "Au",
-    "noMatch": "Aucun événement ne correspond à ces filtres."
+    "to": "Au"
   },
   "kind": {
     "condition": "Maladie",
@@ -1205,6 +1208,55 @@
     "full": "Votre espace pour les documents est plein. Supprimez des documents pour en ajouter.",
     "hint": "Taille de vos données telles qu’elles sont stockées, chiffrées. Seuls les documents et l’imagerie ont une limite."
   },
+  "activity": {
+    "text": "Les connexions et les actions importantes sur votre compte. Le contenu de vos données de santé n’y figure jamais.",
+    "notYou": "Une action ne vient pas de vous ? Déconnectez tous les appareils, puis changez le mot de passe de votre compte Google : la personne qui le connaît pourrait se reconnecter.",
+    "signOutEverywhere": "Déconnecter tous les appareils",
+    "confirm": "Déconnecter tous les appareils ?",
+    "confirmText": "Toutes les sessions se terminent, y compris celle-ci. Vous devrez vous reconnecter.",
+    "list": "Activité du compte",
+    "unknownDevice": "Appareil inconnu",
+    "more": "Voir plus",
+    "hint": "Conservée chiffrée pendant 12 mois au plus, et supprimée avec votre compte. Les admins du site peuvent la voir. Les documents ouverts, les actions refusées et les demandes trop nombreuses n’apparaissent qu’une fois par session.",
+    "kinds": {
+      "sign_in": "Connexion",
+      "sign_out": "Déconnexion",
+      "sign_out_everywhere": "Tous les appareils déconnectés",
+      "consent_granted": "Consentement donné",
+      "consent_withdrawn": "Consentement retiré",
+      "documents_opened": "Documents ouverts",
+      "export_requested": "Export demandé",
+      "export_downloaded": "Export téléchargé",
+      "tracker_connected": "Tracker connecté",
+      "tracker_disconnected": "Tracker déconnecté",
+      "tracker_data_deleted": "Données d’un tracker supprimées",
+      "calendar_connected": "Google Agenda connecté",
+      "calendar_disconnected": "Google Agenda déconnecté",
+      "ai_key_saved": "Clé OpenRouter enregistrée",
+      "ai_key_deleted": "Clé OpenRouter supprimée",
+      "permission_denied": "Action refusée",
+      "rate_limited": "Trop de demandes",
+      "admin_users_listed": "Liste des utilisateurs ouverte",
+      "account_deleted_by_admin": "Compte d’un utilisateur supprimé",
+      "account_deleted": "Compte supprimé",
+      "admin_events_opened": "Événements des utilisateurs ouverts",
+      "events_exported": "Activité exportée",
+      "admin_events_exported": "Événements des utilisateurs exportés"
+    },
+    "columns": {
+      "event": "Événement",
+      "user": "Utilisateur",
+      "device": "Machine",
+      "date": "Date"
+    },
+    "ip": "Adresse IP",
+    "email": "E-mail",
+    "export": "Exporter en CSV",
+    "fileName": "activite",
+    "exported_one": "{{count}} événement exporté.",
+    "exported_other": "{{count}} événements exportés.",
+    "exportedPart": "Seulement {{count}} événements exportés sur {{total}}. Choisissez une période plus courte pour obtenir les autres."
+  },
   "settings": {
     "exportText": "Une archive avec toutes vos entrées (JSON et CSV) et vos documents, sans votre nom ni votre e-mail. Le lien est à usage unique.",
     "exportAction": "Télécharger",
@@ -1332,6 +1384,20 @@
     "deleteUser": "Supprimer le compte de {{name}}",
     "confirm": "Supprimer le compte de {{name}} ?",
     "confirmText": "Efface définitivement ce compte, avec toutes ses données de santé et ses documents. Cette action est irréversible. Pour empêcher aussi cette personne de se reconnecter, retirez son adresse de AUTH_ALLOWED_EMAILS.",
-    "deleted": "Le compte de {{name}} a été supprimé."
+    "deleted": "Le compte de {{name}} a été supprimé.",
+    "sections": "Sections",
+    "activity": "Activité",
+    "activityOf": "Activité de {{name}}"
+  },
+  "userEvents": {
+    "title": "Événements de sécurité",
+    "text": "Les connexions et les actions importantes de tous les comptes, les plus récentes d’abord. Jamais le contenu des données de santé.",
+    "list": "Événements des comptes",
+    "more": "Afficher plus",
+    "deletedUser": "Compte supprimé",
+    "search": "Rechercher par nom ou e-mail",
+    "kind": "Événement",
+    "anyKind": "Tous les événements",
+    "noMatch": "Aucun événement ne correspond à ces filtres."
   }
 }

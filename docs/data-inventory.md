@@ -35,11 +35,13 @@ Every personal data field, why it is kept, and how it goes away. Update this pag
 | Google Calendar refresh token, date of the last import, keyed hashes of irrelevant titles | Import the appointments, and send each title to the AI only once | `health.calendars` | AES-256-GCM with a key per twin | Until the user disconnects the calendar, or account erasure. Not in the export |
 | Address of the calendar | Link to its events | `identity.accounts` | Encrypted with the master key | Until the user disconnects the calendar, or account erasure |
 | IP address, account id | Limit abuse | `ops.rate_limits` | Keyed hash | About 2 days |
-| Security events | Detect abuse | Server logs | Keyed hash of the account, no health data | Set by the hosting plan |
+| Security events in the logs | Detect abuse | Server logs | Keyed hashes of the account and of the IP address, no health data | Set by the hosting plan |
+| Security events of the account: what happened (sign-in, documents opened, export, connection of a source...), when, IP address, names of the browser and the system | Let the user spot an intrusion, and understand what it reached | `identity.security_events` | Encrypted with the master key, the time included; only the month is readable. Never which document or entry | 12 months at most, purged at the next sign-in; account erasure. Shown in the settings, with its own CSV export, and not in the one of health data |
+| Deletion of an account: only that one was deleted, and when | Know that it happened | `identity.security_events` | Encrypted with the master key. No account, IP address nor device | 12 months at most, purged at the next sign-in |
 
 Export: all `health.records` of the user, in JSON and CSV, and the files of the documents. Erasure: the files of the documents, the twin key, records and investigations, then the account and everything attached to it. Database backups follow the retention of the hosting plan.
 
-The [admins](deployment.md#admins) see the name, email, dates, number of documents and storage used of every account. The server decrypts the records in memory to count the documents, and sends only totals.
+The [admins](deployment.md#admins) see the name, email, dates, number of documents and storage used of every account, and its security events with their IP address and device. The server decrypts the records in memory to count the documents, and sends only totals.
 
 ## Recipients
 
