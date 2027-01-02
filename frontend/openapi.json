@@ -3683,6 +3683,345 @@
         }
       }
     },
+    "/api/food-supplement-sources": {
+      "get": {
+        "tags": [
+          "twin"
+        ],
+        "summary": "Food Supplement Sources",
+        "description": "Attribution of the reference data, to display in the app.",
+        "operationId": "food_supplement_sources_api_food_supplement_sources_get",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "default": "",
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MedicationSourceResponse"
+                  },
+                  "title": "Response Food Supplement Sources Api Food Supplement Sources Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/food-supplements/search": {
+      "post": {
+        "tags": [
+          "twin"
+        ],
+        "summary": "Search Food Supplements",
+        "operationId": "search_food_supplements_api_food_supplements_search_post",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "default": "",
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FoodSupplementSearchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoodSupplementSearchResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/food-supplements/label": {
+      "post": {
+        "tags": [
+          "twin"
+        ],
+        "summary": "Read Supplement Label",
+        "description": "Read a photo of the packaging (JPEG or PNG, 4 MB at most, without metadata) with\nan AI, to fill in the form. Neither the photo nor the answer is kept.",
+        "operationId": "read_supplement_label_api_food_supplements_label_post",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "default": "",
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplementLabelResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/analyses": {
       "post": {
         "tags": [
@@ -11712,24 +12051,140 @@
         "title": "FinishTrackerRequest",
         "description": "What the source added to the address of the page. In the body, not in the URL."
       },
-      "FoodSupplementRequest": {
+      "FoodSupplementProductResponse": {
         "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
           "name": {
             "type": "string",
-            "maxLength": 200,
-            "minLength": 1,
             "title": "Name"
+          },
+          "brand": {
+            "type": "string",
+            "title": "Brand"
+          },
+          "form": {
+            "type": "string",
+            "title": "Form"
+          },
+          "daily_dose": {
+            "type": "string",
+            "title": "Daily Dose"
+          },
+          "ingredients": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ingredients"
+          },
+          "nutrients": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Nutrients"
+          },
+          "marketed": {
+            "type": "boolean",
+            "title": "Marketed"
+          },
+          "language": {
+            "type": "string",
+            "title": "Language"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "brand",
+          "form",
+          "daily_dose",
+          "ingredients",
+          "nutrients",
+          "marketed",
+          "language"
+        ],
+        "title": "FoodSupplementProductResponse"
+      },
+      "FoodSupplementRequest": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "food_supplement",
+            "title": "Kind"
+          },
+          "supplement_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60,
+                "pattern": "^[a-z]+(-[a-z]+)*:[A-Za-z0-9-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplement Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "brand": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Brand",
+            "description": "Only without a source.",
+            "default": ""
+          },
+          "ingredients": {
+            "items": {
+              "type": "string",
+              "maxLength": 200,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Ingredients",
+            "description": "Only without a source.",
+            "default": []
+          },
+          "nutrients": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 200,
+                  "minLength": 1
+                },
+                "type": "array",
+                "maxItems": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nutrients",
+            "description": "With a source, those of the reference when it is left out."
           },
           "description": {
             "type": "string",
             "maxLength": 2000,
             "title": "Description",
             "default": ""
-          },
-          "kind": {
-            "type": "string",
-            "const": "food_supplement",
-            "title": "Kind"
           },
           "start_date": {
             "type": "string",
@@ -11747,16 +12202,22 @@
               }
             ],
             "title": "End Date"
+          },
+          "posology": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Posology",
+            "default": ""
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "name",
           "kind",
           "start_date"
         ],
-        "title": "FoodSupplementRequest"
+        "title": "FoodSupplementRequest",
+        "description": "Either a product from a source, or what the user typed."
       },
       "FoodSupplementResponse": {
         "properties": {
@@ -11804,6 +12265,47 @@
             "const": "food_supplement",
             "title": "Kind"
           },
+          "supplement_id": {
+            "type": "string",
+            "title": "Supplement Id"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "brand": {
+            "type": "string",
+            "title": "Brand"
+          },
+          "ingredients": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ingredients"
+          },
+          "nutrients": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Nutrients"
+          },
+          "posology": {
+            "type": "string",
+            "title": "Posology"
+          },
           "start_date": {
             "type": "string",
             "format": "date",
@@ -11830,10 +12332,49 @@
           "created_at",
           "updated_at",
           "kind",
+          "supplement_id",
+          "source",
+          "country",
+          "brand",
+          "ingredients",
+          "nutrients",
+          "posology",
           "start_date",
           "end_date"
         ],
         "title": "FoodSupplementResponse"
+      },
+      "FoodSupplementSearchRequest": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 3,
+            "title": "Query"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "title": "FoodSupplementSearchRequest"
+      },
+      "FoodSupplementSearchResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FoodSupplementProductResponse"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "FoodSupplementSearchResponse"
       },
       "HealthResponse": {
         "properties": {
@@ -13740,6 +14281,46 @@
         ],
         "title": "StorageResponse",
         "description": "Space taken by the data of the caller, in bytes."
+      },
+      "SupplementLabelResponse": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "brand": {
+            "type": "string",
+            "title": "Brand"
+          },
+          "posology": {
+            "type": "string",
+            "title": "Posology"
+          },
+          "ingredients": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ingredients"
+          },
+          "nutrients": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Nutrients"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "brand",
+          "posology",
+          "ingredients",
+          "nutrients"
+        ],
+        "title": "SupplementLabelResponse",
+        "description": "What was read on the photo, for the user to check. Nothing is saved."
       },
       "SymptomRequest": {
         "properties": {

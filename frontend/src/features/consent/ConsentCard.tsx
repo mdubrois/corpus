@@ -22,6 +22,7 @@ const aiBlocks = [
   'discussions',
   'web',
   'documents',
+  'labels',
   'search',
   'calendar',
   'choice',

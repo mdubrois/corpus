@@ -35,6 +35,7 @@ from app.domain.errors import (
     NotFound,
     Unavailable,
 )
+from app.domain.food_supplement import FoodSupplementProduct, SupplementLabel
 from app.domain.investigation import (
     Answered,
     AnswerWritten,
@@ -173,6 +174,50 @@ class FakeMedications:
 
     async def get_by_code(self, code_type: str, code: str) -> Medication | None:
         return None
+
+
+class FakeFoodSupplements:
+    """Set ``down`` to make the source fail."""
+
+    source = replace(FakeMedications.source, id="fr-complalim")
+    item = FoodSupplementProduct(
+        id="fr-complalim:175300",
+        name="Citrate de Magnésium",
+        brand="Solgar",
+        form="Comprimé",
+        daily_dose="2 comprimés",
+        ingredients=["Citrate de magnésium (400 mg)"],
+        nutrients=["Magnésium"],
+        marketed=True,
+        source="fr-complalim",
+        country="FR",
+        language="fr",
+    )
+
+    def __init__(self) -> None:
+        self.down = False
+
+    async def search(self, query: str) -> list[FoodSupplementProduct]:
+        if self.down:
+            raise Unavailable("food_supplements_unavailable")
+        return [self.item] if query.casefold() in self.item.name.casefold() else []
+
+    async def get(self, supplement_id: str) -> FoodSupplementProduct | None:
+        if self.down:
+            raise Unavailable("food_supplements_unavailable")
+        return self.item if supplement_id == self.item.id else None
+
+
+class FakeLabelReader:
+    def __init__(self) -> None:
+        self.label = SupplementLabel(
+            "Magnésium marin", "Marque", "2 gélules", ["Magnésium (300 mg)"]
+        )
+        self.asked: list[tuple[DocumentType, bytes]] = []
+
+    async def read(self, mime_type: DocumentType, image: bytes) -> SupplementLabel:
+        self.asked.append((mime_type, image))
+        return self.label
 
 
 class FakeTracker:
@@ -497,11 +542,15 @@ def make_app(
     oura: FakeOura | None = None,
     openrouter: FakeOpenRouter | None = None,
     rates: FakeRates | None = None,
+    food_supplements: FakeFoodSupplements | None = None,
+    label_reader: FakeLabelReader | None = None,
     **settings: Any,
 ) -> Any:
     overrides = Overrides(
         identity_provider=FakeGoogle(),
         medications=[FakeMedications()],
+        food_supplements=[food_supplements or FakeFoodSupplements()],
+        label_reader=label_reader or FakeLabelReader(),
         clock=clock or FakeClock(),
         trackers=[tracker or FakeTracker()],
         oauth_trackers=[source for source in (withings, oura) if source] or None,

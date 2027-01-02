@@ -25,6 +25,7 @@ from app.domain.investigation import MAX_QUESTION, MAX_TURNS
 from app.domain.records import (
     MAX_DOCUMENT_BYTES,
     MAX_DOCUMENT_TEXT,
+    MAX_INGREDIENTS,
     MAX_LINKS,
     MAX_NAME,
     MAX_NOTE,
@@ -378,10 +379,27 @@ class MedicationRequest(Request):
     condition_ids: Links = []
 
 
-class FoodSupplementRequest(_EntryRequest):
+class FoodSupplementRequest(Request):
+    """Either a product from a source, or what the user typed."""
+
     kind: Literal["food_supplement"]
+    supplement_id: str | None = Field(
+        default=None, max_length=60, pattern=r"^[a-z]+(-[a-z]+)*:[A-Za-z0-9-]+$"
+    )
+    name: Name | None = None
+    brand: OptionalName = Field(default="", description="Only without a source.")
+    ingredients: list[Name] = Field(
+        default=[], max_length=MAX_INGREDIENTS, description="Only without a source."
+    )
+    nutrients: list[Name] | None = Field(
+        default=None,
+        max_length=MAX_INGREDIENTS,
+        description="With a source, those of the reference when it is left out.",
+    )
+    description: Text = ""
     start_date: date
     end_date: date | None = None
+    posology: OptionalName = ""
 
 
 class ActivityRequest(_EntryRequest):
@@ -512,6 +530,13 @@ class MedicationEntryResponse(_Entry):
 
 class FoodSupplementResponse(_Entry):
     kind: Literal["food_supplement"]
+    supplement_id: str
+    source: str
+    country: str | None
+    brand: str
+    ingredients: list[str]
+    nutrients: list[str]
+    posology: str
     start_date: date
     end_date: date | None
 
@@ -1172,6 +1197,36 @@ class MedicationSourceResponse(Response):
 
 class MedicationSearchResponse(Response):
     items: list[MedicationResponse]
+
+
+class FoodSupplementSearchRequest(MedicationSearchRequest):
+    pass
+
+
+class FoodSupplementProductResponse(Response):
+    id: str
+    name: str
+    brand: str
+    form: str
+    daily_dose: str
+    ingredients: list[str]
+    nutrients: list[str]
+    marketed: bool
+    language: str
+
+
+class FoodSupplementSearchResponse(Response):
+    items: list[FoodSupplementProductResponse]
+
+
+class SupplementLabelResponse(Response):
+    """What was read on the photo, for the user to check. Nothing is saved."""
+
+    name: str
+    brand: str
+    posology: str
+    ingredients: list[str]
+    nutrients: list[str]
 
 
 # ---------------------------------------------------------------- agent, export

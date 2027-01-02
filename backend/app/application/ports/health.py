@@ -6,8 +6,9 @@ from datetime import datetime
 from typing import Protocol
 
 # local imports
+from app.domain.food_supplement import FoodSupplementProduct, SupplementLabel
 from app.domain.medication import Medication, MedicationSource
-from app.domain.records import Analysis, HealthRecord
+from app.domain.records import Analysis, DocumentType, HealthRecord
 from app.domain.storage import DatabaseSizes
 
 
@@ -59,6 +60,23 @@ class MedicationProvider(Protocol):
     async def get(self, medication_id: str) -> Medication | None: ...
 
     async def get_by_code(self, code_type: str, code: str) -> Medication | None: ...
+
+
+class FoodSupplementProvider(Protocol):
+    """Same rules as ``MedicationProvider``."""
+
+    @property
+    def source(self) -> MedicationSource: ...
+
+    async def search(self, query: str) -> list[FoodSupplementProduct]: ...
+
+    async def get(self, supplement_id: str) -> FoodSupplementProduct | None: ...
+
+
+class SupplementLabelReader(Protocol):
+    async def read(self, mime_type: DocumentType, image: bytes) -> SupplementLabel:
+        """Read a photo of the packaging. Nothing is kept."""
+        ...
 
 
 @dataclass(frozen=True)

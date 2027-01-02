@@ -39,7 +39,7 @@ _SHARED = (
     *("vo2_max", "aerobic_effect", "anaerobic_effect", "training_load"),
     *("moderate_minutes", "vigorous_minutes", "body_battery_change"),
     *("average_hrv_ms", "mood"),
-    *("ingredients", "posology"),
+    *("brand", "ingredients", "nutrients", "posology"),
     *(
         name
         for name, kind in LINK_KINDS.items()

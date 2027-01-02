@@ -78,6 +78,24 @@ FRANCE_MEDICATIONS_MAX_RESULTS = 40
 FRANCE_MEDICATIONS_MIN_QUERY_LENGTH = 3
 FRANCE_MEDICATIONS_MAX_QUERY_WORDS = 6
 
+# Food supplements (France: declarations of Compl'Alim, tabular API of data.gouv.fr)
+# Hard-coded too, and redirects are not followed.
+FRANCE_SUPPLEMENTS_API_URL = "https://tabular-api.data.gouv.fr"
+FRANCE_SUPPLEMENTS_PATH = "/api/resources/f14dbbfa-e8fa-4037-b9af-81b9bf14caf5/data/"
+FRANCE_SUPPLEMENTS_PAGE = (
+    "https://www.data.gouv.fr/datasets/declarations-de-complements-alimentaires"
+)
+FRANCE_SUPPLEMENTS_SOURCE_ID = "fr-complalim"
+FRANCE_SUPPLEMENTS_CACHE_SECONDS = 3600
+FRANCE_SUPPLEMENTS_CACHE_ENTRIES = 200
+# It is sometimes down for a few seconds.
+FRANCE_SUPPLEMENTS_ATTEMPTS = 3
+FRANCE_SUPPLEMENTS_RETRY_DELAY_SECONDS = 0.3
+FRANCE_SUPPLEMENTS_TIMEOUT_SECONDS = 8
+FRANCE_SUPPLEMENTS_MAX_RESULTS = 50
+FRANCE_SUPPLEMENTS_MIN_QUERY_LENGTH = 3
+FRANCE_SUPPLEMENTS_MAX_QUERY_WORDS = 6
+
 # Garmin Connect
 GARMIN_SOURCE_ID = "garmin"
 GARMIN_ACTIVITY_URL = "https://connect.garmin.com/app/activity"
@@ -157,6 +175,9 @@ SEARCH_MAX_TOKENS = 2000
 SEARCH_MAX_TERMS = 40
 # Below the 300 s the Vercel function may run.
 DOCUMENT_READ_TIMEOUT_SECONDS = 240
+# Label of a food supplement: one photo.
+LABEL_TIMEOUT_SECONDS = 60
+LABEL_MAX_TOKENS = 8000
 DOCUMENT_MAX_TOKENS = 32000
 # Pages or images in one request: the answer must fit.
 DOCUMENT_ITEMS_PER_REQUEST = 5

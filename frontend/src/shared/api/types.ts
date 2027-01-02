@@ -65,6 +65,9 @@ export type BodyPin = Schemas['BodyPinRequest'];
 export type Metric = Schemas['Metric'];
 export type MetricSeries = Schemas['MetricSeriesResponse'];
 export type Medication = Schemas['MedicationResponse'];
+export type FoodSupplementProduct = Schemas['FoodSupplementProductResponse'];
+export type SupplementLabel = Schemas['SupplementLabelResponse'];
+/** Where reference data comes from, for food supplements too. */
 export type MedicationSource = Schemas['MedicationSourceResponse'];
 export type TrackerStatus = Schemas['TrackerStatusResponse'];
 export type CalendarStatus = Schemas['CalendarStatusResponse'];

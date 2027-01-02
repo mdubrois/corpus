@@ -120,6 +120,10 @@ export interface EntryForm {
   distanceKm: string;
   calories: string;
   posology: string;
+  brand: string;
+  /** One per line. */
+  ingredients: string;
+  nutrients: string;
   conditionIds: string[];
   appointmentCategory: AppointmentCategory | '';
   links: Record<NoteLink, string[]>;
@@ -128,6 +132,13 @@ export interface EntryForm {
   /** Last turn summed up, on a note made from a discussion. */
   turnId: string | null;
 }
+
+/** The lines that are not empty, trimmed. */
+export const toLines = (value: string): string[] =>
+  value
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
 
 const text = (value: number | null | undefined) => (value == null ? '' : String(value));
 
@@ -176,6 +187,9 @@ export function initialForm(
     distanceKm: '',
     calories: '',
     posology: '',
+    brand: '',
+    ingredients: '',
+    nutrients: '',
     conditionIds: [],
     appointmentCategory: '',
     links: {
@@ -223,6 +237,14 @@ function fromEntry(
       };
     case 'medication':
       return { ...form, posology: entry.posology };
+    case 'food_supplement':
+      return {
+        ...form,
+        posology: entry.posology,
+        brand: entry.brand,
+        ingredients: entry.ingredients.join('\n'),
+        nutrients: entry.nutrients.join('\n'),
+      };
     case 'appointment':
       return { ...form, appointmentCategory: entry.category ?? '' };
     case 'activity':
@@ -333,8 +355,24 @@ export function toRequest(
       };
     case 'condition':
       return { kind, ...common, ...period, ...place };
-    case 'food_supplement':
-      return { kind, ...common, ...period };
+    case 'food_supplement': {
+      const details = {
+        kind,
+        ...period,
+        description: form.description,
+        posology: form.posology,
+        nutrients: toLines(form.nutrients),
+      };
+      // The name and the ingredients of a product from a source belong to that source.
+      if (entry?.kind === 'food_supplement' && entry.source !== 'manual')
+        return { ...details, supplement_id: entry.supplement_id, brand: '', ingredients: [] };
+      return {
+        ...details,
+        name: common.name,
+        brand: form.brand,
+        ingredients: toLines(form.ingredients),
+      };
+    }
     case 'activity': {
       const distance = optional(form.distanceKm);
       return {
