@@ -6,6 +6,7 @@
 
 - Add food supplements in the new Food supplements page: search the French public database (Compl'Alim), read a photo of the label with the AI, or type them by hand
 - Keep the brand, nutrients, ingredients, dosage, start and end of each food supplement, and see them in the timeline
+- Github pull request template
 
 ### Changed
 
