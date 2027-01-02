@@ -11,6 +11,7 @@
 ### Changed
 
 - Ask for the consents again: the AI consent now covers the photos of labels, which are never stored
+- Update Pillow to 13.1.0, which fixes CVE-2026-137940
 
 ## [0.3.1] - 2027-01-01
 
