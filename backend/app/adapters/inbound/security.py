@@ -29,7 +29,9 @@ security_logger = logging.getLogger("corpus.security")
 
 MAX_BODY_BYTES = 64 * 1024
 _PART_PATH = re.compile(r"/api/documents/[0-9a-fA-F-]{32,36}/parts/\d{1,4}")
-"""The only route that takes more: a part of a document."""
+"""Takes more than the others: a part of a document."""
+_LABEL_PATH = "/api/food-supplements/label"
+"""Takes one photo."""
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 _HEADERS = {
     "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
@@ -79,7 +81,8 @@ def _reject(request: Request, settings: Settings) -> Response | None:
     if length is None and "transfer-encoding" in request.headers:
         return error_response(status.HTTP_411_LENGTH_REQUIRED, "length_required")
     part = request.method == "PUT" and _PART_PATH.fullmatch(request.url.path)
-    limit = PART_BYTES if part else MAX_BODY_BYTES
+    label = request.method == "POST" and request.url.path == _LABEL_PATH
+    limit = PART_BYTES if part or label else MAX_BODY_BYTES
     if length is not None and (not length.isdigit() or int(length) > limit):
         return error_response(status.HTTP_413_CONTENT_TOO_LARGE, "body_too_large")
     if request.headers.get("origin") not in settings.allowed_origins:

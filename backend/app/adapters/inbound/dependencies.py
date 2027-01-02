@@ -28,6 +28,7 @@ from app.adapters.outbound.agent.openrouter import (
 )
 from app.adapters.outbound.agent.sample import SampleHealthAgent
 from app.adapters.outbound.agent.search import ClaudeQueryExpander
+from app.adapters.outbound.agent.supplement_label import ClaudeLabelReader
 from app.adapters.outbound.calendars.google import GoogleCalendar
 from app.adapters.outbound.encryption import MasterKeys
 from app.adapters.outbound.exchange import EcbRates
@@ -36,6 +37,9 @@ from app.adapters.outbound.files.encrypted import (
     FileStorage,
 )
 from app.adapters.outbound.files.local import FolderFileStorage, InMemoryFileStorage
+from app.adapters.outbound.food_supplements.france import (
+    FrenchFoodSupplementProvider,
+)
 from app.adapters.outbound.health_repository import (
     EncryptedDocumentIndex,
     EncryptedHealthRepository,
@@ -68,7 +72,12 @@ from app.application.investigations import InvestigationService
 from app.application.ports.ai import AiProvider, ExchangeRates
 from app.application.ports.calendar import AppointmentCategorizer, CalendarSource
 from app.application.ports.files import DocumentPictures, DocumentReader
-from app.application.ports.health import HealthAgent, MedicationProvider
+from app.application.ports.health import (
+    FoodSupplementProvider,
+    HealthAgent,
+    MedicationProvider,
+    SupplementLabelReader,
+)
 from app.application.ports.identity import IdentityProvider, IdentityRepository
 from app.application.ports.investigation import Investigator
 from app.application.ports.search import AnswerWriter, Embedder, QueryExpander
@@ -110,6 +119,8 @@ class Overrides:
 
     identity_provider: IdentityProvider | None = None
     medications: list[MedicationProvider] | None = None
+    food_supplements: list[FoodSupplementProvider] | None = None
+    label_reader: SupplementLabelReader | None = None
     agent: HealthAgent | None = None
     trackers: list[TrackerSource] | None = None
     oauth_trackers: list[OAuthTrackerSource] | None = None
@@ -198,6 +209,9 @@ def build_container(settings: Settings, overrides: Overrides) -> Container:
     twins = TwinService(
         health=health,
         medications=overrides.medications or [FrenchMedicationProvider()],
+        food_supplements=overrides.food_supplements or [FrenchFoodSupplementProvider()],
+        label_reader=overrides.label_reader
+        or ClaudeLabelReader(access=current_access, model=settings.ai_document_model),
         agent=lambda: overrides.agent or (claude if has_ai() else SampleHealthAgent()),
         clock=clock,
         secrets=secrets,

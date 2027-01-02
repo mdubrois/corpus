@@ -12,6 +12,7 @@ import BodyPage from './features/body/BodyPage';
 import CalendarReturnPage from './features/calendar/CalendarReturnPage';
 import DocumentPage from './features/documents/DocumentPage';
 import DocumentsPage from './features/documents/DocumentsPage';
+import FoodSupplementsPage from './features/food-supplements/FoodSupplementsPage';
 import AppShell from './features/layout/AppShell';
 import MedicationsPage from './features/medications/MedicationsPage';
 import MetricsPage from './features/metrics/MetricsPage';
@@ -66,6 +67,7 @@ export function AppRoutes() {
         <Route path="/documents" element={<DocumentsPage />} />
         <Route path="/documents/:id" element={<DocumentPage />} />
         <Route path="/medications" element={<MedicationsPage />} />
+        <Route path="/food-supplements" element={<FoodSupplementsPage />} />
         <Route path="/agent" element={<AgentPage />} />
         <Route path="/agent/:id" element={<DiscussionPage />} />
         <Route element={<RequireAdmin />}>

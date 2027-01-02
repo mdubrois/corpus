@@ -52,6 +52,7 @@ The [admins](deployment.md#admins) see the name, email, dates, number of documen
 | Google Maps | The location of one appointment, from the browser | When the user clicks on its map button |
 | Google Calendar | The access given by the user and the dates asked, from the server | When the calendar is connected, at each import, and when it is disconnected |
 | Médicaments API | Search text or medication code, from the server | Medication search |
+| data.gouv.fr | Search text or code of a food supplement, from the server | Food supplement search, and when a product found is saved |
 | Garmin | The user's own API key and the dates asked, from the server | When a key is saved, and at each sync |
 | Oura | The access given by the user and the dates asked, from the server | When Oura is connected, at each sync, and when it is disconnected or the account deleted |
 | Withings | The access given by the user and the dates asked, from the server | When Withings is connected, at each sync, and when it is disconnected or the account deleted |
@@ -59,6 +60,7 @@ The [admins](deployment.md#admins) see the name, email, dates, number of documen
 | European Central Bank | Nothing about the user: the exchange rates are downloaded | At most twice a day per server, to show prices in euros or check a limit in euros |
 | OpenRouter, then a Claude provider | Entries of the last 90 days, and conditions, medications and food supplements still going on then, without identity. No appointments (medical tests included), no documents, no Garmin, Oura nor Withings data | Only when the user asks for an analysis and has agreed |
 | OpenRouter, then a Claude provider | Anonymised images and PDF of documents, without their name, description, links or any identifier. What the user left visible goes with them | Once per document, to read its text, if the user agreed to the AI |
+| OpenRouter, then a Claude provider | Photo of the label of a food supplement, without metadata nor any identifier. What the user left visible goes with it. Not stored | At each photo that the user chooses, if they agreed to the AI |
 | OpenRouter, then a Claude provider | Titles of the calendar events of the last year and the next six months, each one once, without the user's name nor email addresses | At an import, if the user connected a calendar and agreed to the AI |
 | OpenRouter, then a Claude provider | What is typed in the search of documents, without the user's name, email nor birth date | At each search with the AI button |
 | OpenRouter, then a Claude provider | Excerpts of the documents found by a search (the chunk found and 2 around it, 6 documents at most) with their names, without the user's name, email nor birth date | At each search with the AI button |

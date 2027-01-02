@@ -17,7 +17,7 @@ Every AI request of the app goes through [OpenRouter](https://openrouter.ai), wi
 | Use | Model (variable) | Zero retention |
 | --- | --- | --- |
 | Health agent | `anthropic/claude-opus-5.6` (`AI_MODEL`) | No: no such provider for this model |
-| Reading documents | `anthropic/claude-sonnet-5.6` (`AI_DOCUMENT_MODEL`) | Yes |
+| Reading documents, and labels of [food supplements](food-supplements.md) | `anthropic/claude-sonnet-5.6` (`AI_DOCUMENT_MODEL`) | Yes |
 | Calendar titles | `anthropic/claude-haiku-5.5` (`AI_CALENDAR_MODEL`) | Yes |
 | Related words of a search | `anthropic/claude-haiku-5.5` (`AI_SEARCH_MODEL`) | Yes |
 | Answer to a search of documents | `anthropic/claude-haiku-5.5` (`AI_ANSWER_MODEL`) | Yes |

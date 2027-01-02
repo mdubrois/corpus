@@ -6,11 +6,12 @@ from typing import Annotated
 from uuid import UUID
 
 # third-party imports
-from fastapi import APIRouter, Body, Depends, Query, status
+from fastapi import APIRouter, Body, Depends, Query, Request, status
 
 # local imports
 from app.adapters.inbound.dependencies import (
     ANALYSIS_LIMITS,
+    READ_LIMITS,
     SEARCH_LIMITS,
     WRITE_LIMITS,
     CallerDep,
@@ -34,7 +35,10 @@ from app.adapters.inbound.schemas import (
     EntryRequest,
     EntryResponse,
     EntrySearchRequest,
+    FoodSupplementProductResponse,
     FoodSupplementRequest,
+    FoodSupplementSearchRequest,
+    FoodSupplementSearchResponse,
     HiddenRequest,
     MeasurementRequest,
     MedicationRequest,
@@ -44,6 +48,7 @@ from app.adapters.inbound.schemas import (
     MedicationSourceResponse,
     MetricSeriesResponse,
     NoteRequest,
+    SupplementLabelResponse,
     SymptomRequest,
 )
 from app.application.accounts import SignedIn
@@ -66,6 +71,9 @@ from app.domain.records import (
 
 router = APIRouter(tags=["twin"])
 _write = Depends(limit_by_account("write", WRITE_LIMITS))
+_IMAGE = {
+    "application/octet-stream": {"schema": {"type": "string", "format": "binary"}}
+}
 
 
 def unique_ids(links: list[UUID]) -> list[str]:
@@ -76,7 +84,13 @@ def _pin(pin: BodyPinRequest | None) -> BodyPin | None:
     return BodyPin(pin.position, pin.normal) if pin else None
 
 
-async def _to_domain(body: EntryRequest, container: Container) -> UserEntry:
+async def _to_domain(
+    body: EntryRequest,
+    twin_id: str,
+    container: Container,
+    record_id: str | None = None,
+) -> UserEntry:
+    """``record_id`` is that of the entry to correct."""
     match body:
         case ConditionRequest():
             return Condition(
@@ -88,7 +102,7 @@ async def _to_domain(body: EntryRequest, container: Container) -> UserEntry:
                 pin=_pin(body.pin),
             )
         case FoodSupplementRequest():
-            return FoodSupplement(**body.model_dump())
+            return await _food_supplement(body, twin_id, container, record_id)
         case ActivityRequest():
             return Activity(**body.model_dump())
         case SymptomRequest():
@@ -170,6 +184,37 @@ async def _medication(
     )
 
 
+async def _food_supplement(
+    body: FoodSupplementRequest,
+    twin_id: str,
+    container: Container,
+    record_id: str | None,
+) -> FoodSupplement:
+    if body.supplement_id:
+        return await container.twins.resolve_food_supplement(
+            twin_id,
+            body.supplement_id,
+            record_id=record_id,
+            start_date=body.start_date,
+            end_date=body.end_date,
+            posology=body.posology,
+            nutrients=body.nutrients,
+            description=body.description,
+        )
+    if not body.name:
+        raise InvalidInput("invalid_input")
+    return FoodSupplement(
+        name=body.name,
+        brand=body.brand,
+        ingredients=body.ingredients,
+        nutrients=body.nutrients or [],
+        description=body.description,
+        start_date=body.start_date,
+        end_date=body.end_date,
+        posology=body.posology,
+    )
+
+
 def to_response(
     record: HealthRecord, caller: SignedIn, container: Container
 ) -> dict[str, object]:
@@ -245,7 +290,7 @@ async def add_entry(
     twin_id: TwinDep,
     container: ContainerDep,
 ) -> object:
-    data = await _to_domain(body, container)
+    data = await _to_domain(body, twin_id, container)
     record = await container.twins.add_record(twin_id, data)
     return to_response(record, caller, container)
 
@@ -263,7 +308,7 @@ async def update_entry(
     twin_id: TwinDep,
     container: ContainerDep,
 ) -> object:
-    data = await _to_domain(body, container)
+    data = await _to_domain(body, twin_id, container, str(entry_id))
     record = await container.twins.update_record(twin_id, str(entry_id), data)
     return to_response(record, caller, container)
 
@@ -355,6 +400,52 @@ async def search_medications(
     found = await container.twins.search_medications(body.query)
     return MedicationSearchResponse(
         items=[MedicationResponse.model_validate(item) for item in found]
+    )
+
+
+@router.get(
+    "/food-supplement-sources",
+    response_model=list[MedicationSourceResponse],
+    status_code=status.HTTP_200_OK,
+)
+async def food_supplement_sources(_: TwinDep, container: ContainerDep) -> object:
+    """Attribution of the reference data, to display in the app."""
+    return container.twins.food_supplement_sources
+
+
+@router.post(
+    "/food-supplements/search",
+    response_model=FoodSupplementSearchResponse,
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(limit_by_account("search", SEARCH_LIMITS))],
+)
+async def search_food_supplements(
+    body: FoodSupplementSearchRequest, _: TwinDep, container: ContainerDep
+) -> FoodSupplementSearchResponse:
+    found = await container.twins.search_food_supplements(body.query)
+    return FoodSupplementSearchResponse(
+        items=[FoodSupplementProductResponse.model_validate(item) for item in found]
+    )
+
+
+@router.post(
+    "/food-supplements/label",
+    response_model=SupplementLabelResponse,
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(allow_ai), Depends(limit_by_account("read", READ_LIMITS))],
+    openapi_extra={"requestBody": {"required": True, "content": _IMAGE}},
+)
+async def read_supplement_label(
+    request: Request, caller: CallerDep, _: TwinDep, container: ContainerDep
+) -> object:
+    """Read a photo of the packaging (JPEG or PNG, 4 MB at most, without metadata) with
+    an AI, to fill in the form. Neither the photo nor the answer is kept."""
+    account = caller.account
+    return await container.twins.read_supplement_label(
+        await request.body(),  # its size was checked before the route
+        name=account.name,
+        email=account.email,
+        birth_date=account.birth_date,
     )
 
 

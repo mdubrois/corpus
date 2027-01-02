@@ -1,0 +1,97 @@
+{
+  "data": [
+    {
+      "id": 270997,
+      "nom_commercial": "MAGNESIUM AVEC VITAMINE B6",
+      "marque": "SOLGAR",
+      "gamme": null,
+      "decision": "Retiré du marché",
+      "forme_galenique": "Comprimé",
+      "dose_journaliere": "1 comprimé par jour",
+      "plantes": [],
+      "nutriments": [
+        "Pyridoxine 5'-phosphate",
+        "Oxyde de magnésium"
+      ],
+      "substances": [],
+      "micro_organismes": "[]",
+      "autres_ingredients_actifs": []
+    },
+    {
+      "id": 175300,
+      "nom_commercial": "Citrate de Magnésium, 60 comprimés",
+      "marque": "Solgar",
+      "gamme": null,
+      "decision": "Commercialisation possible",
+      "forme_galenique": "Comprimé",
+      "dose_journaliere": "1",
+      "plantes": [],
+      "nutriments": [
+        "Sels de magnésium de l'acide citrique"
+      ],
+      "substances": [],
+      "micro_organismes": "[]",
+      "autres_ingredients_actifs": []
+    },
+    {
+      "id": 387430,
+      "nom_commercial": "MAGNESIUM RESCUE",
+      "marque": "Biocyte",
+      "gamme": null,
+      "decision": "Commercialisation possible",
+      "forme_galenique": "Sachet",
+      "dose_journaliere": "1 stick",
+      "plantes": [
+        {
+          "nom": "Sedum roseum (L.) Scop.",
+          "partie": "Racine",
+          "preparation": "Extrait sec hydroalcoolique",
+          "quantité_par_djr": 19.0,
+          "unite": "mg"
+        }
+      ],
+      "nutriments": [
+        "Chlorhydrate de pyridoxine",
+        "Bisglycinate de magnésium",
+        "Carbonate de magnésium",
+        "Oxyde de magnésium",
+        "Glycérophosphate de magnésium"
+      ],
+      "substances": [],
+      "micro_organismes": "[]",
+      "autres_ingredients_actifs": [
+        "Triglycérides à chaine moyenne",
+        "Inuline"
+      ]
+    },
+    {
+      "id": 340370,
+      "nom_commercial": "PROBIOTIQUES MOOD+",
+      "marque": "Solgar",
+      "gamme": null,
+      "decision": "Commercialisation possible",
+      "forme_galenique": "Gélule",
+      "dose_journaliere": "2 gélules par jour",
+      "plantes": [
+        {
+          "nom": "Vaccinium myrtillus L.",
+          "partie": "Fruit",
+          "preparation": "Extrait sec hydroalcoolique",
+          "quantité_par_djr": 28.0,
+          "unite": "mg"
+        },
+        {
+          "nom": "Withania somnifera (L.) Dunal",
+          "partie": "Racine",
+          "preparation": "Extrait sec aqueux",
+          "quantité_par_djr": 310.0,
+          "unite": "mg"
+        }
+      ],
+      "nutriments": [],
+      "substances": [],
+      "micro_organismes": "[{\"genre\": \"Bifidobacterium\", \"espece\": \"Bifidum\", \"souche\": \"Bifidobacterium bifidum Bb-06\", \"quantité_par_djr\": 22200000.0, \"inactive\": false}, {\"genre\": \"Lactobacillus\", \"espece\": \"Bulgaricus\", \"souche\": \"Lactobacillus delbrueckii subsp. bulgaricus Lb-87\", \"quantité_par_djr\": 7200000.0, \"inactive\": false}, {\"genre\": \"Bifidobacterium\", \"espece\": \"Infantis\", \"souche\": \"Bifidobacterium longum subsp. infantis ‐ Bi‐26\", \"quantité_par_djr\": 11100000.0, \"inactive\": false}, {\"genre\": \"Lactobacillus\", \"espece\": \"Salivarius\", \"souche\": \"Ligilactobacillus salivarius Ls-33\", \"quantité_par_djr\": 43200000.0, \"inactive\": false}, {\"genre\": \"Lactobacillus\", \"espece\": \"Gasseri\", \"souche\": \"Lactobacillus gasseri Lg-36\", \"quantité_par_djr\": 28800000.0, \"inactive\": false}, {\"genre\": \"Bifidobacterium\", \"espece\": \"Longum\", \"souche\": \"Bifidobacterium longum R0175\", \"quantité_par_djr\": 99000000.0, \"inactive\": false}, {\"genre\": \"Bifidobacterium\", \"espece\": \"Breve\", \"souche\": \"Bifidobacterium breve Bb-18\", \"quantité_par_djr\": 66600000.0, \"inactive\": false}, {\"genre\": \"Lactobacillus\", \"espece\": \"Brevis\", \"souche\": \"Levilactobacillus brevis Lbr-35\", \"quantité_par_djr\": 58800000.0, \"inactive\": false}, {\"genre\": \"Lacticaseibacillus\", \"espece\": \"Rhamnosus\", \"souche\": \"Lacticaseibacillus rhamnosus (HN001)\", \"quantité_par_djr\": 132000000.0, \"inactive\": false}, {\"genre\": \"Lactobacillus\", \"espece\": \"Casei\", \"souche\": \"Lacticaseibacillus casei Lc-11\", \"quantité_par_djr\": 91800000.0, \"inactive\": false}, {\"genre\": \"Lactobacillus\", \"espece\": \"Helveticus\", \"souche\": \"Lactobacillus helveticus R0052\", \"quantité_par_djr\": 890000000.0, \"inactive\": false}, {\"genre\": \"Lactobacillus\", \"espece\": \"Paracasei\", \"souche\": \"Lacticaseibacillus paracasei Lpc-37\", \"quantité_par_djr\": 1020000000.0, \"inactive\": false}, {\"genre\": \"Lactobacillus\", \"espece\": \"Acidophilus\", \"souche\": \"Lactobacillus acidophilus La-14\", \"quantité_par_djr\": 4560000000.0, \"inactive\": false}, {\"genre\": \"Lactobacillus\", \"espece\": \"Plantarum\", \"souche\": \"Lactiplantibacillus plantarum Lp‐115\", \"quantité_par_djr\": 9120000000.0, \"inactive\": false}, {\"genre\": \"Bifidobacterium\", \"espece\": \"Lactis\", \"souche\": \"Bifidobacterium lactis BL818\", \"quantité_par_djr\": 21200000000.0, \"inactive\": false}]",
+      "autres_ingredients_actifs": []
+    }
+  ]
+}

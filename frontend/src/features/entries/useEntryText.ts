@@ -69,7 +69,16 @@ export function useEntryText(): (entry: Entry) => { title: string; detail: strin
           ),
         };
       case 'food_supplement':
-        return { title: entry.name, detail: join(entry.description, period(entry.end_date)) };
+        return {
+          title: entry.name,
+          detail: join(
+            entry.brand,
+            entry.posology,
+            (entry.nutrients.length ? entry.nutrients : entry.ingredients).join(', '),
+            entry.description,
+            period(entry.end_date),
+          ),
+        };
       case 'activity': {
         const sport = t(`sport.${entry.sport}`);
         const minutes = (Date.parse(entry.end_time) - Date.parse(entry.start_time)) / 60_000;

@@ -18,6 +18,7 @@ Corpus is not a medical device and does not replace professional advice.
 | Calendar | Appointments, medical tests and timeline events by month, week or 3 days; health appointments and trips imported from Google Calendar, sorted by Claude Haiku |
 | Documents | Images, image sequences, PDF and imaging CDs (MRI, CT scan, X-ray, ultrasound), anonymised in the browser, linked to appointments and conditions, searchable by content |
 | Medications | From the French public database, or typed by hand |
+| Food supplements | From the French public database, from a photo of the label, or typed by hand |
 | Health agent | Investigate a symptom, condition or appointment in a branching discussion, images of documents included, to prepare questions for your doctor |
 | AI settings | Your own OpenRouter API key, the price and tokens of the month in euros or US dollars, and a monthly limit; the AI is off until you agree and save a key |
 | Account security | Activity of your account with CSV export, and sign-out of all devices |

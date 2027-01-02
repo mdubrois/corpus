@@ -100,7 +100,9 @@ export default function EntryDialog({
           : kind === 'appointment' && form.appointmentCategory
             ? t(`appointmentCategory.${form.appointmentCategory}`)
             : '';
-  const fromSource = entry?.kind === 'medication' && entry.source !== 'manual';
+  const fromSource =
+    (entry?.kind === 'medication' || entry?.kind === 'food_supplement') &&
+    entry.source !== 'manual';
   const hasPeriod = kind === 'condition' || kind === 'food_supplement' || kind === 'medication';
   const hasConditions =
     kind === 'symptom' || kind === 'note' || kind === 'medication' || kind === 'appointment';
@@ -288,7 +290,40 @@ export default function EntryDialog({
           </div>
         )}
 
-        {kind === 'medication' && (
+        {kind === 'food_supplement' && !fromSource && (
+          <>
+            <Field
+              text={t('foodSupplements.brand')}
+              maxLength={MAX_NAME}
+              value={form.brand}
+              onChange={(event) => set({ brand: event.target.value })}
+            />
+            <label className={label}>
+              {t('foodSupplements.ingredientLines')}
+              <textarea
+                className={`${field} py-2 font-normal`}
+                rows={4}
+                value={form.ingredients}
+                onChange={(event) => set({ ingredients: event.target.value })}
+              />
+            </label>
+          </>
+        )}
+
+        {kind === 'food_supplement' && (
+          <label className={label}>
+            {t('foodSupplements.nutrientLines')}
+            <textarea
+              className={`${field} py-2 font-normal`}
+              rows={3}
+              value={form.nutrients}
+              onChange={(event) => set({ nutrients: event.target.value })}
+              placeholder={t('foodSupplements.nutrientHint')}
+            />
+          </label>
+        )}
+
+        {(kind === 'medication' || kind === 'food_supplement') && (
           <Field
             text={t('medications.dosage')}
             maxLength={200}

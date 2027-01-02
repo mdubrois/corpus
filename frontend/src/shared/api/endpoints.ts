@@ -16,6 +16,7 @@ import type {
   DocumentSearch,
   DocumentSearchRequest,
   DocumentUpdate,
+  FoodSupplementProduct,
   Entry,
   EntryKind,
   EntryPage,
@@ -35,6 +36,7 @@ import type {
   ProgressLine,
   Session,
   SecurityEventPage,
+  SupplementLabel,
   StorageUsage,
   TrackerStatus,
   UnitSystem,
@@ -156,6 +158,13 @@ export const api = {
   medicationSources: () => request<MedicationSource[]>('GET', '/medication-sources'),
   searchMedications: (query: string) =>
     request<{ items: Medication[] }>('POST', '/medications/search', { query }),
+
+  foodSupplementSources: () => request<MedicationSource[]>('GET', '/food-supplement-sources'),
+  searchFoodSupplements: (query: string) =>
+    request<{ items: FoodSupplementProduct[] }>('POST', '/food-supplements/search', { query }),
+  /** Read a photo of the packaging with the AI. Nothing is saved. */
+  readSupplementLabel: (photo: Blob) =>
+    request<SupplementLabel>('POST', '/food-supplements/label', photo),
 
   investigations: () => request<InvestigationSummary[]>('GET', '/investigations'),
   investigation: (id: string) => request<Investigation>('GET', `/investigations/${id}`),

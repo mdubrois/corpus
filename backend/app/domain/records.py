@@ -24,6 +24,7 @@ MAX_NOTE = 8000
 MAX_UNIT = 20
 MAX_LOCATION = 300
 MAX_LINKS = 50
+MAX_INGREDIENTS = 100
 MAX_SEVERITY = 10
 MAX_RECORDS_PER_TWIN = 5000
 MAX_SEQUENCE = 500
@@ -737,15 +738,32 @@ class MedicationIntake:
 
 @dataclass(frozen=True, kw_only=True)
 class FoodSupplement:
+    """Like a medication, with a snapshot of its reference data. The defaults are for
+    those typed by the user, and for records written before these fields."""
+
     name: str
     start_date: date
     end_date: date | None = None
     """None while it is being taken."""
+    supplement_id: str = "manual"
+    """Code in the reference, not a link, e.g. ``fr-complalim:233736``."""
+    source: str = "manual"
+    country: str | None = None
+    brand: str = ""
+    ingredients: list[str] = field(default_factory=list)
+    nutrients: list[str] = field(default_factory=list)
+    """Vitamins and minerals, with their amount a day when the user gives it. Never
+    locked, even with a source: the French one has no amounts."""
+    posology: str = ""
     description: str = ""
     kind: Literal["food_supplement"] = "food_supplement"
 
     def __post_init__(self) -> None:
         _check_text(self.name, self.description)
+        for text in (self.brand, self.posology, *self.ingredients, *self.nutrients):
+            _check_text(text)
+        if max(len(self.ingredients), len(self.nutrients)) > MAX_INGREDIENTS:
+            raise InvalidInput("invalid_input")
         _check_period(self.start_date, self.end_date)
 
 

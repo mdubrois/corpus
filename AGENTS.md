@@ -21,6 +21,7 @@ Corpus aims to give users a complete, private, and understandable view of their 
 - Multilingual interface (i18n): the app supports several display languages. English (`en`, the default) and French (`fr`) are delivered; the user picks one in the settings.
 - Interactive 3D human body view (front and back) where the user can pinpoint exactly where a pain or symptom is located, with its intensity (0-10) and description. The health agent identifies the precise anatomical name of the selected zone (muscle, joint, organ, region) and links it to related data (injuries, scans, activities).
 - Medication tracking: the user searches and selects medications from a reference list (name, CIS/CIP code, dosage, generics, leaflet) provided by country-specific medication connectors (France first), instead of typing free text.
+- Food supplements: searched in a public database (France first), read by the AI on a photo of the label, or typed, with their nutrients, a dosage, a start and an end. The photo is never stored. See [docs/food-supplements.md](./docs/food-supplements.md).
 - Timeline of the user's health history (events, diagnoses, treatments, medications, injuries, milestones).
 - Manual entries: symptoms, feelings, pain scale (0-10), medications, notes.
 - Sharing of the digital twin (or part of it) with a doctor or coach, with revocable, fine-grained access.
@@ -266,6 +267,7 @@ One backend (port 8000) and one frontend (port 5173), never a second copy.
 - [docs/health-agent.md](./docs/health-agent.md): health agent behavior
 - [docs/investigations.md](./docs/investigations.md): symptom investigations, Dotty graphs, MCP server
 - [docs/medications.md](./docs/medications.md): medication providers and connectors
+- [docs/food-supplements.md](./docs/food-supplements.md): food supplements, label photos
 - [docs/trackers.md](./docs/trackers.md): Garmin and wearable data
 - [docs/documents.md](./docs/documents.md): documents, anonymizing, storage
 - [docs/calendar.md](./docs/calendar.md): Google Calendar import and categories

@@ -578,6 +578,15 @@ The links are on the document, not on the appointment: an appointment imported f
 | `description` | Text | No | |
 | `start_date` | Date | Yes | |
 | `end_date` | Date | No | Empty while it is being taken |
+| `posology` | Text | No | Dosage |
+| `supplement_id` | Text | Yes | Code in the [reference](food-supplements.md), such as `fr-complalim:175300`; `manual` if typed or read on a photo |
+| `source` | Text | Yes | `fr-complalim` or `manual` |
+| `country` | Text | No | Of the source |
+| `brand` | Text | No | |
+| `ingredients` | List of texts | No | With their quantities when known. At most 100 |
+| `nutrients` | List of texts | No | Vitamins and minerals, such as `Magnésium (300 mg)`. At most 100. The user can change them, even with a source |
+
+With a source, the name, the brand and the ingredients are a snapshot of the reference. Entries saved before these fields are read as `manual`.
 
 #### Activity
 

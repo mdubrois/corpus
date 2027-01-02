@@ -2,7 +2,7 @@
 
 # system imports
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
@@ -10,18 +10,24 @@ from typing import Any
 # local imports
 from app.application.ports.health import (
     AgentRequest,
+    FoodSupplementProvider,
     HealthAgent,
     HealthRepository,
     MedicationProvider,
+    SupplementLabelReader,
 )
 from app.application.ports.system import Clock, Secrets
 from app.domain.errors import InvalidInput, InvalidState, NotFound, Unavailable
+from app.domain.file_check import check_part
+from app.domain.food_supplement import FoodSupplementProduct, SupplementLabel
 from app.domain.investigation import branch_of
 from app.domain.medication import Medication, MedicationSource
 from app.domain.records import (
     AGENT,
     DAY_TOTALS,
     LINK_KINDS,
+    MAX_INGREDIENTS,
+    MAX_NAME,
     MAX_RECORDS_PER_TWIN,
     Activity,
     Analysis,
@@ -29,6 +35,8 @@ from app.domain.records import (
     AppointmentCategory,
     DailySummary,
     Document,
+    DocumentType,
+    FoodSupplement,
     HealthRecord,
     Investigation,
     Measurement,
@@ -41,6 +49,7 @@ from app.domain.records import (
     check_entry,
     links,
     map_links,
+    redact_identity,
     without_links_to,
 )
 from app.domain.sources import ImportedValue, preferred, without_copies
@@ -83,10 +92,14 @@ class TwinService:
         agent: Callable[[], HealthAgent] | None,
         clock: Clock,
         secrets: Secrets,
+        food_supplements: Sequence[FoodSupplementProvider] = (),
+        label_reader: SupplementLabelReader | None = None,
     ) -> None:
         """``agent`` gives the one for the user whose request is running."""
         self._health = health
         self._medications = medications
+        self._food_supplements = food_supplements
+        self._label_reader = label_reader
         self._agent = agent
         self._clock = clock
         self._secrets = secrets
@@ -377,6 +390,109 @@ class TwinService:
                         condition_ids=condition_ids,
                     )
         raise NotFound("medication_not_found")
+
+    # ------------------------------------------------------------ food supplements
+
+    @property
+    def food_supplement_sources(self) -> list[MedicationSource]:
+        return [provider.source for provider in self._food_supplements]
+
+    async def search_food_supplements(self, query: str) -> list[FoodSupplementProduct]:
+        """First source that answers wins; the others are fallbacks."""
+        for provider in self._food_supplements:
+            try:
+                return await provider.search(query)
+            except Unavailable:
+                continue
+        raise Unavailable("food_supplements_unavailable")
+
+    async def resolve_food_supplement(
+        self,
+        twin_id: str,
+        supplement_id: str,
+        *,
+        record_id: str | None,
+        start_date: date,
+        end_date: date | None,
+        posology: str,
+        nutrients: list[str] | None,
+        description: str,
+    ) -> FoodSupplement:
+        """Snapshot the reference data server-side rather than trust the client. An
+        entry that is corrected keeps its snapshot: it must not need the source.
+        The nutrients are those of the reference unless the user gives theirs."""
+        found = await self._known_supplement(twin_id, record_id, supplement_id)
+        if found is None:
+            product = await self._supplement_product(supplement_id)
+            found = FoodSupplement(
+                supplement_id=product.id,
+                source=product.source,
+                country=product.country,
+                name=product.name,
+                brand=product.brand,
+                ingredients=product.ingredients,
+                nutrients=product.nutrients,
+                start_date=start_date,
+            )
+        return replace(
+            found,
+            start_date=start_date,
+            end_date=end_date,
+            posology=posology,
+            nutrients=found.nutrients if nutrients is None else nutrients,
+            description=description,
+        )
+
+    async def _known_supplement(
+        self, twin_id: str, record_id: str | None, supplement_id: str
+    ) -> FoodSupplement | None:
+        record = await self._health.get(twin_id, record_id) if record_id else None
+        data = record.data if record else None
+        if isinstance(data, FoodSupplement) and data.supplement_id == supplement_id:
+            return data
+        return None
+
+    async def _supplement_product(self, supplement_id: str) -> FoodSupplementProduct:
+        for provider in self._food_supplements:
+            if supplement_id.startswith(f"{provider.source.id}:") and (
+                product := await provider.get(supplement_id)
+            ):
+                return product
+        raise NotFound("food_supplement_not_found")
+
+    async def read_supplement_label(
+        self, image: bytes, *, name: str, email: str | None, birth_date: date | None
+    ) -> SupplementLabel:
+        """Read a photo of the packaging, to fill in a form. Neither the photo nor the
+        answer is stored."""
+        if self._label_reader is None:
+            raise Unavailable("agent_disabled")
+        if not image:
+            raise InvalidInput("unsupported_file")
+        png = image.startswith(b"\x89PNG")
+        mime_type = DocumentType.PNG if png else DocumentType.JPEG
+        check_part(mime_type, [len(image)], 0, image)
+        label = await self._label_reader.read(mime_type, image)
+
+        def clean(text: str) -> str:
+            text = redact_identity(" ".join(text.split()), name, email, birth_date)
+            return text[:MAX_NAME].strip()
+
+        def clean_all(items: list[str]) -> list[str]:
+            texts = dict.fromkeys(text for item in items if (text := clean(item)))
+            return list(texts)[:MAX_INGREDIENTS]
+
+        ingredients = clean_all(label.ingredients)
+        nutrients = clean_all(label.nutrients)
+        if not (label.name.strip() or ingredients or nutrients):
+            raise InvalidInput("label_unreadable")
+        return SupplementLabel(
+            name=clean(label.name),
+            brand=clean(label.brand),
+            posology=clean(label.posology),
+            ingredients=ingredients,
+            nutrients=nutrients,
+        )
 
     # ------------------------------------------------------------ agent
 

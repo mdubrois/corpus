@@ -225,6 +225,13 @@ function useRows(): (entry: Exclude<Entry, { kind: 'analysis' }>) => Row[] {
           [t('details.dosage'), entry.posology],
           [t('details.ingredients'), formatList(entry.ingredients)],
         ];
+      case 'food_supplement':
+        return [
+          [t('details.brand'), entry.brand],
+          [t('details.dosage'), entry.posology],
+          [t('details.nutrients'), formatList(entry.nutrients)],
+          [t('details.allIngredients'), formatList(entry.ingredients)],
+        ];
       case 'activity': {
         const seconds = (Date.parse(entry.end_time) - Date.parse(entry.start_time)) / 1000;
         return [

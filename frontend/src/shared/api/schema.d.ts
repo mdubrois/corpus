@@ -561,6 +561,64 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/food-supplement-sources': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Food Supplement Sources
+     * @description Attribution of the reference data, to display in the app.
+     */
+    get: operations['food_supplement_sources_api_food_supplement_sources_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/food-supplements/search': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Search Food Supplements */
+    post: operations['search_food_supplements_api_food_supplements_search_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/food-supplements/label': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Read Supplement Label
+     * @description Read a photo of the packaging (JPEG or PNG, 4 MB at most, without metadata) with
+     *     an AI, to fill in the form. Neither the photo nor the answer is kept.
+     */
+    post: operations['read_supplement_label_api_food_supplements_label_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/analyses': {
     parameters: {
       query?: never;
@@ -2782,20 +2840,63 @@ export interface components {
       /** State */
       state: string;
     };
-    /** FoodSupplementRequest */
-    FoodSupplementRequest: {
+    /** FoodSupplementProductResponse */
+    FoodSupplementProductResponse: {
+      /** Id */
+      id: string;
       /** Name */
       name: string;
-      /**
-       * Description
-       * @default
-       */
-      description: string;
+      /** Brand */
+      brand: string;
+      /** Form */
+      form: string;
+      /** Daily Dose */
+      daily_dose: string;
+      /** Ingredients */
+      ingredients: string[];
+      /** Nutrients */
+      nutrients: string[];
+      /** Marketed */
+      marketed: boolean;
+      /** Language */
+      language: string;
+    };
+    /**
+     * FoodSupplementRequest
+     * @description Either a product from a source, or what the user typed.
+     */
+    FoodSupplementRequest: {
       /**
        * @description discriminator enum property added by openapi-typescript
        * @enum {string}
        */
       kind: 'food_supplement';
+      /** Supplement Id */
+      supplement_id?: string | null;
+      /** Name */
+      name?: string | null;
+      /**
+       * Brand
+       * @description Only without a source.
+       * @default
+       */
+      brand: string;
+      /**
+       * Ingredients
+       * @description Only without a source.
+       * @default []
+       */
+      ingredients: string[];
+      /**
+       * Nutrients
+       * @description With a source, those of the reference when it is left out.
+       */
+      nutrients?: string[] | null;
+      /**
+       * Description
+       * @default
+       */
+      description: string;
       /**
        * Start Date
        * Format: date
@@ -2803,6 +2904,11 @@ export interface components {
       start_date: string;
       /** End Date */
       end_date?: string | null;
+      /**
+       * Posology
+       * @default
+       */
+      posology: string;
     };
     /** FoodSupplementResponse */
     FoodSupplementResponse: {
@@ -2830,6 +2936,20 @@ export interface components {
        * @enum {string}
        */
       kind: 'food_supplement';
+      /** Supplement Id */
+      supplement_id: string;
+      /** Source */
+      source: string;
+      /** Country */
+      country: string | null;
+      /** Brand */
+      brand: string;
+      /** Ingredients */
+      ingredients: string[];
+      /** Nutrients */
+      nutrients: string[];
+      /** Posology */
+      posology: string;
       /**
        * Start Date
        * Format: date
@@ -2837,6 +2957,16 @@ export interface components {
       start_date: string;
       /** End Date */
       end_date: string | null;
+    };
+    /** FoodSupplementSearchRequest */
+    FoodSupplementSearchRequest: {
+      /** Query */
+      query: string;
+    };
+    /** FoodSupplementSearchResponse */
+    FoodSupplementSearchResponse: {
+      /** Items */
+      items: components['schemas']['FoodSupplementProductResponse'][];
     };
     /** HealthResponse */
     HealthResponse: {
@@ -3704,6 +3834,22 @@ export interface components {
        * @description What the agent keeps of them.
        */
       investigations: number;
+    };
+    /**
+     * SupplementLabelResponse
+     * @description What was read on the photo, for the user to check. Nothing is saved.
+     */
+    SupplementLabelResponse: {
+      /** Name */
+      name: string;
+      /** Brand */
+      brand: string;
+      /** Posology */
+      posology: string;
+      /** Ingredients */
+      ingredients: string[];
+      /** Nutrients */
+      nutrients: string[];
     };
     /** SymptomRequest */
     SymptomRequest: {
@@ -6735,6 +6881,269 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['MedicationSearchResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  food_supplement_sources_api_food_supplement_sources_get: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MedicationSourceResponse'][];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  search_food_supplements_api_food_supplements_search_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FoodSupplementSearchRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FoodSupplementSearchResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  read_supplement_label_api_food_supplements_label_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-csrf-token'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/octet-stream': string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SupplementLabelResponse'];
         };
       };
       /** @description Unauthorized */

@@ -11,6 +11,7 @@ import {
   PersonStanding,
   Pill,
   Plus,
+  Salad,
   Settings,
   Sparkles,
   Users,
@@ -43,6 +44,7 @@ const pages = {
   appointments: { path: '/appointments', icon: CalendarDays },
   documents: { path: '/documents', icon: FileText },
   medications: { path: '/medications', icon: Pill },
+  foodSupplements: { path: '/food-supplements', icon: Salad },
   agent: { path: '/agent', icon: Sparkles },
   admin: { path: '/admin', icon: Users },
 } as const;
